@@ -194,6 +194,235 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.15); outline: none;
         }
         #passwordMandatoryOverlay label { color: #475569; }
+
+        /* =========================================================
+           RESPONSIVE MOBILE & TABLET – RS AIRAN RAYA
+           ========================================================= */
+        * { box-sizing: border-box; }
+        html { width: 100%; min-height: 100%; }
+        img, video, canvas, iframe { max-width: 100%; }
+
+        @media (max-width: 767px) {
+            html, body {
+                width: 100%;
+                height: 100%;
+                min-height: 100%;
+                overflow: hidden;
+                overscroll-behavior: none;
+            }
+            body {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                font-size: 13px;
+            }
+
+            /* Navigasi: sidebar desktop diganti drawer mobile */
+            body > aside,
+            aside.gradient-sidebar { display: none !important; }
+            main {
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100vw !important;
+                height: 100dvh !important;
+                min-height: 0 !important;
+                flex: 1 1 auto !important;
+                overflow: hidden !important;
+            }
+            #mobile-nav-drawer {
+                width: min(82vw, 310px) !important;
+                max-width: 310px;
+                padding-bottom: env(safe-area-inset-bottom);
+            }
+            #mobile-nav-backdrop { z-index: 89; }
+            .mobile-nav-trigger {
+                position: absolute !important;
+                top: 10px !important;
+                left: 12px !important;
+                width: 42px !important;
+                height: 42px !important;
+                z-index: 80 !important;
+            }
+
+            /* Header dan area konten */
+            main > header {
+                min-height: 62px;
+                padding: 10px 12px 10px 62px !important;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+            main > header > div {
+                min-width: 0;
+                max-width: 100%;
+            }
+            main > header #pageTitle {
+                font-size: 15px !important;
+                line-height: 1.3;
+            }
+            main > header #currentDate {
+                font-size: 10px !important;
+            }
+            main > header .text-xs,
+            main > header .text-sm { font-size: 10px; }
+            main > .flex-1.overflow-y-auto {
+                min-height: 0;
+                padding: 12px !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch;
+            }
+            .page-section { min-width: 0; width: 100%; }
+            .page-section > * { max-width: 100%; }
+            .page-section .p-8 { padding: 14px !important; }
+            .page-section .p-6 { padding: 13px !important; }
+            .page-section .mb-8 { margin-bottom: 14px !important; }
+            .page-section .mb-6 { margin-bottom: 12px !important; }
+            .page-section h1 { font-size: 21px; line-height: 1.25; }
+            .page-section h2 { font-size: 19px; line-height: 1.3; }
+            .page-section h3 { font-size: 16px; line-height: 1.35; }
+            .page-section h4 { font-size: 14px; }
+
+            /* Grid, flex, dan kartu agar tidak melebar keluar layar */
+            .page-section .grid {
+                grid-template-columns: minmax(0, 1fr) !important;
+            }
+            .page-section .flex.flex-wrap { gap: 8px; }
+            .page-section .glass-card,
+            .page-section .bg-white,
+            .page-section .wkd-hero,
+            .page-section .wkd-dashboard {
+                min-width: 0;
+                max-width: 100%;
+            }
+            .page-section [class*="col-span-"] {
+                grid-column: 1 / -1 !important;
+            }
+            .page-section .overflow-x-auto,
+            .table-container {
+                max-width: 100%;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+            }
+            table {
+                min-width: 620px;
+                font-size: 11px;
+            }
+            table th, table td {
+                padding: 9px 8px !important;
+                white-space: nowrap;
+            }
+
+            /* Form dan tombol */
+            input, select, textarea {
+                max-width: 100%;
+                min-width: 0;
+                font-size: 16px !important; /* mencegah auto-zoom iOS */
+            }
+            button, .button, a[role="button"] {
+                touch-action: manipulation;
+            }
+            .page-section button {
+                min-height: 38px;
+            }
+            .page-section .gap-6 { gap: 12px !important; }
+            .page-section .gap-5 { gap: 10px !important; }
+            .page-section .gap-4 { gap: 9px !important; }
+
+            /* Modal: ukuran mengikuti layar dan isi dapat digulir */
+            [id^="modal"],
+            #denahMesinModal,
+            #imageModal,
+            #armadaModal,
+            #previewBerkasModal,
+            #layananModal {
+                padding: 10px !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch;
+            }
+            [id^="modal"] > div,
+            #denahMesinModal > div,
+            #layananModal > div,
+            #previewBerkasModal > div {
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: calc(100dvh - 20px) !important;
+                overflow-y: auto !important;
+            }
+            #previewBerkasModal iframe { min-height: 65dvh; }
+            #layananModal > div { display: flex; flex-direction: column; }
+            #layananModal > div > div { width: 100% !important; }
+            #layananModal > div > div:first-child { height: 210px !important; }
+            #denahMesinModal .flex.flex-col.lg\:flex-row {
+                flex-direction: column !important;
+            }
+
+            /* Halaman login */
+            #auth-overlay {
+                min-height: 100dvh;
+                height: 100dvh;
+                overflow-x: hidden;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #auth-overlay > div:first-child {
+                padding-top: 4px !important;
+            }
+            #auth-overlay > div:first-child > div:first-child {
+                padding: 7px 12px !important;
+                font-size: 9px;
+            }
+            #auth-overlay > div:nth-child(2) {
+                margin-left: 10px !important;
+                margin-right: 10px !important;
+                padding: 10px 12px !important;
+                gap: 8px;
+            }
+            #auth-overlay > div:nth-child(2) img { height: 34px; }
+            #auth-overlay > div:nth-child(2) .text-lg,
+            #auth-overlay > div:nth-child(2) .md\:text-xl { font-size: 14px !important; }
+            #auth-overlay > div:nth-child(3) {
+                padding: 24px 12px 30px !important;
+                gap: 18px !important;
+            }
+            #auth-overlay form { width: 100%; }
+            #auth-overlay form button[type="submit"] { min-height: 48px; }
+            #auth-overlay .wkd-visual { max-width: 270px; }
+            #auth-overlay .wkd-campaign-logo { width: 88px; }
+            #auth-overlay .wkd-countdown { gap: 5px; }
+            #auth-overlay .wkd-count-unit { padding: 7px 3px; }
+            #auth-overlay .wkd-count-number { font-size: 19px !important; }
+
+            /* Elemen khusus dashboard */
+            .wkd-countdown { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .wkd-visual { max-width: 280px; }
+            #denahMesinModal .min-w-max { min-width: max-content; }
+            #systemOfflinePage .offline-shell { padding: 24px 18px; }
+        }
+
+        @media (max-width: 420px) {
+            main > header { padding-right: 8px !important; }
+            main > header #pageTitle { font-size: 13px !important; }
+            main > .flex-1.overflow-y-auto { padding: 9px !important; }
+            .page-section .rounded-3xl { border-radius: 16px !important; }
+            .page-section .rounded-2xl { border-radius: 13px !important; }
+            .page-section .text-2xl { font-size: 19px !important; }
+            .page-section .text-xl { font-size: 17px !important; }
+            .page-section button { padding-left: 10px !important; padding-right: 10px !important; }
+            #auth-overlay > div:nth-child(2) { flex-wrap: wrap; }
+            #auth-overlay > div:nth-child(2) > div:last-child { width: 100%; }
+            #auth-overlay .wkd-count-label { font-size: 8px !important; }
+            #auth-overlay .wkd-count-number { font-size: 17px !important; }
+        }
+
+        @media (min-width: 768px) and (max-width: 1024px) {
+            body > aside, aside.gradient-sidebar { width: 210px !important; }
+            main { min-width: 0; }
+            main > header { padding-left: 18px !important; padding-right: 18px !important; }
+            main > .flex-1.overflow-y-auto { padding: 18px !important; }
+            .page-section .p-8 { padding: 20px !important; }
+            .table-container { overflow-x: auto; }
+        }
+
     </style>
 </head>
 <body class="bg-gray-50 flex h-screen overflow-hidden text-sm font-sans text-gray-700 relative">
@@ -737,7 +966,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             </div>
                         </div>
                         <button type="submit" class="w-full bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-900 text-lg font-extrabold py-3.5 rounded-xl transition-all shadow-[0_0_18px_rgba(242,184,75,0.35)] hover:-translate-y-0.5 mt-4">LOG IN</button>
-                    <div id="systemDisabledMessage" class="hidden bg-red-100 border border-red-300 text-red-800 rounded-xl p-3 text-sm font-semibold">EROR: Sistem sedang dinonaktifkan oleh Admin. Silakan hubungi Administrator.</div>
+
             </form>
 
                 </div>
@@ -1032,11 +1261,22 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             <section id="akun" class="page-section">
                 <div class="bg-white rounded-2xl shadow-sm border border-amber-200 p-6 mb-6">
-                    <h3 class="font-bold text-lg text-brand-dark mb-2"><i class="fas fa-power-off text-amber-600 mr-2"></i>Kontrol Sistem</h3>
-                    <p class="text-sm text-gray-500 mb-4">Admin dapat menonaktifkan akses seluruh anggota. Saat sistem nonaktif, anggota tidak dapat login.</p>
-                    <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div><div id="systemStatusLabel" class="font-bold text-emerald-700">Sistem Aktif</div><div class="text-xs text-gray-500">Pengaturan berlaku untuk semua pengguna.</div></div>
-                        <button type="button" id="btnToggleSystem" onclick="toggleSystemStatus()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold"><i class="fas fa-power-off mr-2"></i>Nonaktifkan Sistem</button>
+                    <h3 class="font-bold text-lg text-brand-dark mb-2"><i class="fas fa-power-off text-amber-600 mr-2"></i>Kontrol Sistem / Web</h3>
+                    <p class="text-sm text-gray-500 mb-4">Admin dapat menonaktifkan akses seluruh anggota. Sebelum menonaktifkan web, pilih tampilan informasi yang akan dilihat pengguna.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-end">
+                        <div>
+                            <label for="offlineModeSelect">Tampilan saat web dinonaktifkan</label>
+                            <select id="offlineModeSelect" class="w-full">
+                                <option value="maintenance">Sedang dalam perbaikan</option>
+                                <option value="offline">Web sedang dimatikan</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-2">Pilihan ini akan menampilkan ilustrasi animasi yang sesuai pada halaman pengguna.</p>
+                        </div>
+                        <button type="button" id="btnToggleSystem" onclick="toggleSystemStatus()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold"><i class="fas fa-power-off mr-2"></i>Nonaktifkan Web</button>
+                    </div>
+                    <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div id="systemStatusLabel" class="font-bold text-emerald-700">Web Aktif</div>
+                        <div id="systemStatusDescription" class="text-xs text-gray-500 mt-1">Pengaturan berlaku untuk seluruh pengguna.</div>
                     </div>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8 hidden ring-2 ring-brand-neon" id="formTambahAkunContainer">
@@ -2041,23 +2281,121 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         document.getElementById('editPsnLahir').addEventListener('change', function() { if(this.value) { let birthDate = new Date(this.value); let ageDifMs = Date.now() - birthDate.getTime(); let ageDate = new Date(ageDifMs); document.getElementById('editPsnUmur').value = Math.abs(ageDate.getUTCFullYear() - 1970); } });
 
         function renderSystemSettings() {
-            const enabled = !(db.systemSettings && db.systemSettings.enabled === false);
+            const settings = db.systemSettings || {};
+            const enabled = settings.enabled !== false;
+            const mode = settings.offlineMode || 'offline';
             const label = document.getElementById('systemStatusLabel');
+            const description = document.getElementById('systemStatusDescription');
             const btn = document.getElementById('btnToggleSystem');
-            if (label) { label.textContent = enabled ? 'Sistem Aktif' : 'Sistem Nonaktif'; label.className = enabled ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'; }
-            if (btn) { btn.innerHTML = enabled ? '<i class="fas fa-power-off mr-2"></i>Nonaktifkan Sistem' : '<i class="fas fa-play mr-2"></i>Aktifkan Sistem'; btn.className = enabled ? 'px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold' : 'px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold'; }
+            const selector = document.getElementById('offlineModeSelect');
+            const modeLabel = mode === 'maintenance' ? 'Sedang dalam perbaikan' : 'Web sedang dimatikan';
+
+            if (label) {
+                label.textContent = enabled ? 'Web Aktif' : 'Web Nonaktif';
+                label.className = enabled ? 'font-bold text-emerald-700' : 'font-bold text-rose-700';
+            }
+            if (description) {
+                description.textContent = enabled
+                    ? 'Pengaturan berlaku untuk seluruh pengguna.'
+                    : 'Tampilan pengguna: ' + modeLabel + '. Admin tetap dapat masuk untuk mengelola sistem.';
+            }
+            if (selector) selector.value = mode;
+            if (btn) {
+                btn.innerHTML = enabled
+                    ? '<i class="fas fa-power-off mr-2"></i>Nonaktifkan Web'
+                    : '<i class="fas fa-play mr-2"></i>Aktifkan Web';
+                btn.className = enabled
+                    ? 'px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold'
+                    : 'px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold';
+            }
+        }
+
+        function renderSystemOfflinePage(mode) {
+            const page = document.getElementById('systemOfflinePage');
+            if (!page) return;
+
+            const isMaintenance = mode === 'maintenance';
+            const title = isMaintenance ? 'Sedang Dalam Perbaikan' : 'Web Sedang Dimatikan';
+            const message = isMaintenance
+                ? 'Kami sedang melakukan pemeliharaan sistem untuk meningkatkan kualitas layanan. Silakan coba kembali beberapa saat lagi.'
+                : 'Layanan web saat ini sedang dinonaktifkan sementara oleh Administrator. Silakan hubungi Administrator untuk informasi lebih lanjut.';
+            const illustration = isMaintenance
+                ? `<div class="offline-art maintenance-art" aria-hidden="true">
+                       <div class="gear gear-one"><i class="fas fa-cog"></i></div>
+                       <div class="gear gear-two"><i class="fas fa-cog"></i></div>
+                       <div class="tool-orbit"><i class="fas fa-wrench"></i></div>
+                       <div class="art-base"><i class="fas fa-laptop-medical"></i></div>
+                   </div>`
+                : `<div class="offline-art shutdown-art" aria-hidden="true">
+                       <div class="shutdown-halo"></div>
+                       <div class="shutdown-icon"><i class="fas fa-power-off"></i></div>
+                       <div class="shutdown-spark spark-one">✦</div>
+                       <div class="shutdown-spark spark-two">✧</div>
+                       <div class="shutdown-spark spark-three">·</div>
+                   </div>`;
+
+            page.innerHTML = `
+                <style>
+                    #systemOfflinePage { background: radial-gradient(circle at top, #164e63 0%, #0f172a 58%, #020617 100%); color: #f8fafc; overflow-y: auto; }
+                    .offline-shell { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:32px 20px; }
+                    .offline-brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; color:#e2e8f0; font-weight:700; letter-spacing:.08em; font-size:13px; }
+                    .offline-brand img { width:48px; height:48px; object-fit:contain; border-radius:50%; background:white; padding:4px; }
+                    .offline-art { width:260px; height:210px; position:relative; margin:0 auto 22px; display:flex; align-items:center; justify-content:center; }
+                    .art-base { width:145px; height:105px; border:3px solid #67e8f9; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:58px; color:#a5f3fc; background:rgba(8,145,178,.13); box-shadow:0 0 35px rgba(34,211,238,.18); animation:deviceFloat 3s ease-in-out infinite; }
+                    .gear { position:absolute; color:#fbbf24; font-size:48px; filter:drop-shadow(0 0 10px rgba(251,191,36,.3)); }
+                    .gear-one { top:12px; right:34px; animation:gearSpin 8s linear infinite; }
+                    .gear-two { bottom:18px; left:30px; font-size:34px; animation:gearSpin 6s linear infinite reverse; }
+                    .tool-orbit { position:absolute; top:28px; left:42px; color:#a7f3d0; font-size:27px; animation:toolMove 2.6s ease-in-out infinite; }
+                    .shutdown-halo { position:absolute; width:150px; height:150px; border:2px solid rgba(248,113,113,.5); border-radius:50%; animation:haloPulse 2s ease-out infinite; }
+                    .shutdown-icon { width:112px; height:112px; border-radius:32px; display:flex; align-items:center; justify-content:center; font-size:58px; color:#fecaca; background:rgba(239,68,68,.16); border:2px solid rgba(248,113,113,.65); box-shadow:0 0 40px rgba(239,68,68,.2); animation:powerPulse 2s ease-in-out infinite; }
+                    .shutdown-spark { position:absolute; color:#fca5a5; font-size:30px; animation:sparkFloat 2.5s ease-in-out infinite; }
+                    .spark-one { top:24px; left:42px; } .spark-two { right:34px; bottom:30px; animation-delay:.6s; } .spark-three { right:38px; top:30px; animation-delay:1s; }
+                    .offline-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid rgba(148,163,184,.35); background:rgba(15,23,42,.45); padding:8px 14px; border-radius:999px; color:#cbd5e1; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+                    .offline-title { font-size:clamp(25px,5vw,38px); line-height:1.15; font-weight:800; margin:18px 0 12px; color:#fff; }
+                    .offline-message { max-width:570px; color:#cbd5e1; line-height:1.8; font-size:14px; }
+                    .offline-footer { margin-top:34px; color:#94a3b8; font-size:11px; }
+                    @keyframes gearSpin { to { transform:rotate(360deg); } }
+                    @keyframes deviceFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-9px); } }
+                    @keyframes toolMove { 0%,100% { transform:translate(0,0) rotate(-18deg); } 50% { transform:translate(15px,-9px) rotate(18deg); } }
+                    @keyframes haloPulse { 0% { transform:scale(.75); opacity:.8; } 100% { transform:scale(1.45); opacity:0; } }
+                    @keyframes powerPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.07); } }
+                    @keyframes sparkFloat { 0%,100% { transform:translateY(0); opacity:.5; } 50% { transform:translateY(-12px); opacity:1; } }
+                    @media (prefers-reduced-motion:reduce) { .offline-art *, .offline-art { animation:none !important; } }
+                </style>
+                <div class="offline-shell">
+                    <div class="offline-brand"><img src="airanraya.png" alt="Logo RS Airan Raya"><span>RS AIRAN RAYA · SISTEM INFORMASI DIALISIS</span></div>
+                    ${illustration}
+                    <div class="offline-pill"><i class="fas ${isMaintenance ? 'fa-tools' : 'fa-power-off'}"></i>${isMaintenance ? 'Pemeliharaan Sistem' : 'Layanan Dinonaktifkan'}</div>
+                    <h1 class="offline-title">${title}</h1>
+                    <p class="offline-message">${message}</p>
+                    <div class="offline-footer">Terima kasih atas pengertian Anda.</div>
+                </div>`;
         }
 
         function toggleSystemStatus() {
             if (!currentUser || currentUser.role !== 'Admin') return alert('Akses ditolak. Hanya Admin yang dapat mengubah status sistem.');
             const enabled = !(db.systemSettings && db.systemSettings.enabled === false);
             const nextEnabled = !enabled;
-            const question = nextEnabled ? 'Aktifkan kembali sistem untuk seluruh anggota?' : 'Nonaktifkan sistem? Semua anggota akan ditolak saat login dan sesi aktif akan dihentikan.';
+            const selector = document.getElementById('offlineModeSelect');
+            const selectedMode = selector ? selector.value : 'offline';
+            const question = nextEnabled
+                ? 'Aktifkan kembali web untuk seluruh anggota?'
+                : 'Nonaktifkan web dan tampilkan halaman "' + (selectedMode === 'maintenance' ? 'Sedang dalam perbaikan' : 'Web sedang dimatikan') + '" kepada seluruh anggota?';
             if (!confirm(question)) return;
-            db.systemSettings = { enabled: nextEnabled, updatedAt: new Date().toISOString(), updatedBy: currentUser.username };
+
+            db.systemSettings = {
+                ...(db.systemSettings || {}),
+                enabled: nextEnabled,
+                offlineMode: selectedMode,
+                updatedAt: new Date().toISOString(),
+                updatedBy: currentUser.username
+            };
             database.ref('rs_airan_raya/systemSettings').set(db.systemSettings)
-                .then(() => { renderSystemSettings(); alert(nextEnabled ? 'Sistem berhasil diaktifkan.' : 'Sistem dinonaktifkan.'); })
-                .catch(err => alert('Gagal mengubah status sistem: ' + err.message));
+                .then(() => {
+                    renderSystemSettings();
+                    alert(nextEnabled ? 'Web berhasil diaktifkan.' : 'Web berhasil dinonaktifkan.');
+                })
+                .catch(err => alert('Gagal mengubah status web: ' + err.message));
         }
 
         function checkAuth() { if (!currentUser) { document.getElementById('auth-overlay').classList.remove('hidden'); document.getElementById('auth-overlay').style.display = 'flex'; } else { document.getElementById('auth-overlay').classList.add('hidden'); document.getElementById('auth-overlay').style.display = 'none'; applyRoleUI(); refreshUI(); } }
@@ -2101,6 +2439,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 sessionStorage.removeItem('rs_current_user');
                 document.getElementById('auth-overlay').classList.add('hidden');
                 document.getElementById('auth-overlay').style.display = 'none';
+                renderSystemOfflinePage((db.systemSettings && db.systemSettings.offlineMode) || 'offline');
                 document.getElementById('systemOfflinePage').classList.remove('hidden');
                 return;
             }
@@ -3157,10 +3496,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         checkAuth();
     </script>
 
-    <!-- HALAMAN SISTEM NONAKTIF FULLSCREEN -->
-    <div id="systemOfflinePage" class="hidden fixed inset-0 z-[99999] bg-black">
-        <img src="404.png" alt="System Offline" class="w-screen h-screen object-cover">
-    </div>
+    <!-- HALAMAN WEB NONAKTIF: konten dan animasi diisi sesuai pilihan Admin -->
+    <div id="systemOfflinePage" class="hidden fixed inset-0 z-[99999]" role="status" aria-live="polite"></div>
 
 
     <!-- Wajib ganti password: overlay tidak memiliki tombol tutup agar dashboard tidak dapat digunakan sebelum disimpan. -->
