@@ -4053,6 +4053,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         function getSavedActivePage() {
+            // Tidak memulihkan halaman privat jika belum ada sesi login.
+            if (!currentUser) return 'dashboard';
             const hashPage = String(location.hash || '').replace(/^#/, '');
             const sessionPage = (() => { try { return sessionStorage.getItem('rs_last_active_page') || ''; } catch (_) { return ''; } })();
             const localPage = (() => { try { return localStorage.getItem('rs_last_active_page') || ''; } catch (_) { return ''; } })();
@@ -4155,7 +4157,34 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             mandatoryPasswordCheck();
         }
 
-        function handleLogout() { document.body.classList.remove('register-admin'); currentUser = null; sessionStorage.removeItem('rs_current_user'); location.reload(); }
+        function handleLogout() {
+            // Logout selalu mengakhiri sesi dan menghapus preferensi halaman terakhir.
+            // Data register/Firebase tidak disentuh.
+            document.body.classList.remove('register-admin');
+            currentUser = null;
+
+            try {
+                sessionStorage.removeItem('rs_current_user');
+                sessionStorage.removeItem('rs_last_active_page');
+                localStorage.removeItem('rs_last_active_page');
+                sessionStorage.removeItem(REGISTER_NAV_STATE_KEY);
+                localStorage.removeItem(REGISTER_NAV_STATE_KEY);
+            } catch (error) {
+                console.warn('Tidak dapat membersihkan status navigasi:', error);
+            }
+
+            // Hilangkan hash halaman sebelumnya agar login berikutnya mulai dari Dashboard.
+            try {
+                history.replaceState({ pageId: 'dashboard' }, '', location.pathname + location.search);
+            } catch (error) {
+                location.hash = '';
+            }
+
+            // Kembali ke tampilan utama sebelum memuat ulang halaman login.
+            document.querySelectorAll('.page-section').forEach(section => section.classList.remove('active'));
+            document.getElementById('dashboard')?.classList.add('active');
+            location.reload();
+        }
         
         function applyRoleUI() {
             document.body.classList.toggle('register-admin', !!(currentUser && currentUser.role === 'Admin'));
