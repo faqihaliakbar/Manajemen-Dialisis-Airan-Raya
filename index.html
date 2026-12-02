@@ -2500,7 +2500,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         </div>
                         <span class="text-[10px] text-teal-700 bg-teal-50 border border-teal-100 rounded-lg px-3 py-2">Sumber: Register Pasien</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mb-5">
                         <div>
                             <label for="rekapPeriodeMode" class="block text-xs font-bold text-slate-600 mb-1">Tampilan Rekap</label>
                             <select id="rekapPeriodeMode" onchange="toggleRekapPeriodeMode()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
@@ -2511,6 +2511,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         <div>
                             <label for="rekapHarianTanggal" class="block text-xs font-bold text-slate-600 mb-1">Tanggal Rekap Harian</label>
                             <input id="rekapHarianTanggal" type="date" onchange="renderRekapHDBulanan()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label for="rekapBulananMesin" class="block text-xs font-bold text-slate-600 mb-1">Mesin HD</label>
+                            <select id="rekapBulananMesin" onchange="renderRekapHDBulanan()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                                <option value="Semua">Semua Mesin</option>
+                                <option value="Nipro">Nipro</option>
+                                <option value="Fresenius">Fresenius</option>
+                            </select>
                         </div>
                         <div>
                             <label for="rekapBulananJenis" class="block text-xs font-bold text-slate-600 mb-1">Jenis Perawatan</label>
@@ -2548,9 +2556,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     <div class="mt-5 overflow-x-auto">
                         <table class="w-full min-w-[650px] text-left text-xs">
                             <thead><tr class="bg-slate-50 text-slate-500">
-                                <th class="p-3">Tanggal</th><th class="p-3">Jumlah Pelayanan</th><th class="p-3">Sesi HD</th><th class="p-3">Rawat Jalan</th><th class="p-3">Rawat Inap</th>
+                                <th class="p-3">Tanggal</th><th class="p-3">Jumlah Pelayanan</th><th class="p-3">Nipro</th><th class="p-3">Fresenius</th><th class="p-3">Sesi HD</th><th class="p-3">Rawat Jalan</th><th class="p-3">Rawat Inap</th>
                             </tr></thead>
-                            <tbody id="rekapBulananTabel"><tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data untuk periode ini.</td></tr></tbody>
+                            <tbody id="rekapBulananTabel"><tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada data untuk periode ini.</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -4033,7 +4041,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         function getSavedActivePage() {
             const hashPage = String(location.hash || '').replace(/^#/, '');
             const sessionPage = (() => { try { return sessionStorage.getItem('rs_last_active_page') || ''; } catch (_) { return ''; } })();
-            const candidate = hashPage || sessionPage || 'dashboard';
+            const localPage = (() => { try { return localStorage.getItem('rs_last_active_page') || ''; } catch (_) { return ''; } })();
+            const candidate = sessionPage || localPage || hashPage || 'dashboard';
             const page = document.getElementById(candidate);
             if (!page || !page.classList.contains('page-section')) return 'dashboard';
             const allowed = {
@@ -4049,6 +4058,16 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!currentUser) return;
             const pageId = getSavedActivePage();
             if (pageId !== 'dashboard') switchPage(pageId, null, { fromHistory: true });
+            if (pageId === 'registerPasien') {
+                const restored = restoreRegisterNavigationState();
+                if (restored) {
+                    requestAnimationFrame(() => {
+                        if (document.getElementById('registerPasien')?.classList.contains('active')) {
+                            restoreRegisterNavigationState();
+                        }
+                    });
+                }
+            }
         }
 
         function checkAuth() {
@@ -4325,6 +4344,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         function renderRekapHDBulanan() {
             const allRecords = Array.isArray(db.patients) ? db.patients : [];
             const typeSelect = document.getElementById('rekapBulananJenis');
+            const machineSelect = document.getElementById('rekapBulananMesin');
             const yearSelect = document.getElementById('rekapBulananTahun');
             const monthSelect = document.getElementById('rekapBulananBulan');
             const mode = document.getElementById('rekapPeriodeMode')?.value || 'bulanan';
@@ -4357,6 +4377,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             let selectedYear = Number(yearSelect.value);
             let selectedMonth = Number(monthSelect.value);
             const selectedType = typeSelect.value;
+            const selectedMachine = machineSelect?.value || 'Semua';
             const selectedDate = dailyDate?.value || '';
             if (mode === 'harian' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
                 const dateParts = selectedDate.split('-').map(Number);
@@ -4368,16 +4389,19 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     ? `${item.date.year}-${String(item.date.month).padStart(2,'0')}-${String(item.date.day).padStart(2,'0')}` === selectedDate
                     : item.date.year === selectedYear && item.date.month === selectedMonth;
                 return matchesPeriod &&
-                    (selectedType === 'Semua' || rekapNormalizeCareType(item.record.jenisPerawatan) === selectedType);
+                    (selectedType === 'Semua' || rekapNormalizeCareType(item.record.jenisPerawatan) === selectedType) &&
+                    (selectedMachine === 'Semua' || item.record.mesin === selectedMachine);
             });
 
             const byDay = new Map();
             filtered.forEach(({record, date}) => {
                 if (!date.day) return;
-                if (!byDay.has(date.day)) byDay.set(date.day, { day: date.day, sessions: 0, jalan: 0, inap: 0 });
+                if (!byDay.has(date.day)) byDay.set(date.day, { day: date.day, sessions: 0, jalan: 0, inap: 0, nipro: 0, fresenius: 0 });
                 const row = byDay.get(date.day);
                 // Satu baris register = satu kunjungan/pelayanan HD, termasuk pasien berulang.
                 row.sessions += 1;
+                if (record.mesin === 'Nipro') row.nipro += 1;
+                if (record.mesin === 'Fresenius') row.fresenius += 1;
                 if (rekapNormalizeCareType(record.jenisPerawatan) === 'Rawat Inap') row.inap += 1;
                 else row.jalan += 1;
             });
@@ -4388,12 +4412,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 rekapNormalizeCareType(item.record.jenisPerawatan) !== 'Rawat Inap').length;
             const inapVisits = filtered.filter(item =>
                 rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap').length;
+            const niproVisits = filtered.filter(item => item.record.mesin === 'Nipro').length;
+            const freseniusVisits = filtered.filter(item => item.record.mesin === 'Fresenius').length;
             const summary = document.getElementById('rekapBulananSummary');
             if (summary) summary.innerHTML = `
-                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total pelayanan HD · ${selectedType === 'Semua' ? 'Semua perawatan' : selectedType}</span></div>
+                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total pelayanan · ${selectedMachine === 'Semua' ? 'Semua mesin' : selectedMachine}</span></div>
+                <div class="rekap-stat"><strong>${niproVisits}</strong><span>Pelayanan Nipro</span></div>
+                <div class="rekap-stat"><strong>${freseniusVisits}</strong><span>Pelayanan Fresenius</span></div>
                 <div class="rekap-stat"><strong>${jalanVisits}</strong><span>Kunjungan Rawat Jalan</span></div>
-                <div class="rekap-stat"><strong>${inapVisits}</strong><span>Kunjungan Rawat Inap</span></div>
-                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total kunjungan / sesi HD</span></div>`;
+                <div class="rekap-stat"><strong>${inapVisits}</strong><span>Kunjungan Rawat Inap</span></div>`;
             renderRekapMonthlyMiniChart('rekapBulananChartPasien', rows, 'patients', '#0d9488');
             renderRekapMonthlyMiniChart('rekapBulananChartSesi', rows, 'sessions', '#6366f1');
 
@@ -4401,8 +4428,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (table) table.innerHTML = rows.length ? rows.map(row => `
                 <tr class="border-b border-slate-100">
                     <td class="p-3 font-semibold text-slate-700">${String(row.day).padStart(2,'0')} ${rekapNamaBulan[selectedMonth-1]} ${selectedYear}</td>
-                    <td class="p-3">${row.patients}</td><td class="p-3">${row.sessions}</td><td class="p-3">${row.jalan}</td><td class="p-3">${row.inap}</td>
-                </tr>`).join('') : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data untuk ${mode === 'harian' ? 'tanggal' : 'periode'} yang dipilih.</td></tr>`;
+                    <td class="p-3">${row.patients}</td><td class="p-3">${row.nipro}</td><td class="p-3">${row.fresenius}</td><td class="p-3">${row.sessions}</td><td class="p-3">${row.jalan}</td><td class="p-3">${row.inap}</td>
+                </tr>`).join('') : `<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada data untuk ${mode === 'harian' ? 'tanggal' : 'periode'} yang dipilih.</td></tr>`;
         }
 
         function renderRekapHDPatientList() {
@@ -4590,6 +4617,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!validPage) pageId = 'dashboard';
             if (!options.fromHistory) {
                 try { sessionStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
+                try { localStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
                 if (location.hash !== '#' + pageId) {
                     history.replaceState({ pageId }, '', '#' + pageId);
                 }
@@ -4616,11 +4644,18 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
 
             if (pageId === 'registerPasien') {
-                setRegisterStep('machine');
-                registerMesinTerpilih = '';
-                registerTahunTerpilih = '';
-                registerBulanTerpilih = '';
-                registerJenisPerawatanTerpilih = '';
+                const hasSavedRegisterState = (() => {
+                    try { return !!sessionStorage.getItem(REGISTER_NAV_STATE_KEY); } catch (_) { return false; }
+                })();
+                if (!hasSavedRegisterState) {
+                    registerMesinTerpilih = '';
+                    registerTahunTerpilih = '';
+                    registerBulanTerpilih = '';
+                    registerJenisPerawatanTerpilih = '';
+                    setRegisterStep('machine');
+                } else {
+                    restoreRegisterNavigationState();
+                }
             }
             refreshUI();
         }
@@ -4818,6 +4853,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
         function pilihMesinRegister(mesin) {
             registerMesinTerpilih = mesin;
+            saveRegisterNavigationState('year');
             registerTahunTerpilih = '';
             setRegisterStep('year');
             document.getElementById('registerSelectedMachine').textContent = 'Mesin: ' + mesin;
@@ -4855,6 +4891,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return;
             }
             registerTahunTerpilih = Number(tahun);
+            saveRegisterNavigationState('care');
             registerBulanTerpilih = '';
             registerJenisPerawatanTerpilih = '';
             setRegisterStep('care');
@@ -4863,6 +4900,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
         function pilihJenisPerawatanRegister(jenis) {
             registerJenisPerawatanTerpilih = jenis;
+            saveRegisterNavigationState('month');
             setRegisterStep('month');
             document.getElementById('registerSelectedYear').textContent = `Tahun ${registerTahunTerpilih} · ${jenis}`;
         }
@@ -4897,7 +4935,54 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         });
 
-        function setRegisterStep(step) {
+        const REGISTER_NAV_STATE_KEY = 'rs_register_navigation_state_v1';
+        function saveRegisterNavigationState(step) {
+            const state = {
+                step,
+                mesin: registerMesinTerpilih || '',
+                tahun: registerTahunTerpilih || '',
+                bulan: registerBulanTerpilih || '',
+                jenisPerawatan: registerJenisPerawatanTerpilih || '',
+                updatedAt: Date.now()
+            };
+            const serialized = JSON.stringify(state);
+            try { sessionStorage.setItem(REGISTER_NAV_STATE_KEY, serialized); } catch (_) {}
+            try { localStorage.setItem(REGISTER_NAV_STATE_KEY, serialized); } catch (_) {}
+        }
+        function restoreRegisterNavigationState() {
+            let state = null;
+            try {
+                const sessionState = JSON.parse(sessionStorage.getItem(REGISTER_NAV_STATE_KEY) || 'null');
+                const localState = JSON.parse(localStorage.getItem(REGISTER_NAV_STATE_KEY) || 'null');
+                state = [sessionState, localState].filter(Boolean)
+                    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))[0] || null;
+            } catch (_) {
+                try { state = JSON.parse(localStorage.getItem(REGISTER_NAV_STATE_KEY) || 'null'); } catch (_) {}
+            }
+            if (!state || !['machine', 'year', 'care', 'month', 'form'].includes(state.step)) return false;
+            registerMesinTerpilih = state.mesin || '';
+            registerTahunTerpilih = state.tahun ? Number(state.tahun) : '';
+            registerBulanTerpilih = state.bulan ? Number(state.bulan) : '';
+            registerJenisPerawatanTerpilih = state.jenisPerawatan || '';
+            if (state.step === 'form' && registerMesinTerpilih && registerTahunTerpilih &&
+                registerBulanTerpilih && registerJenisPerawatanTerpilih) {
+                setRegisterStep('form', { skipSave: true });
+                const machineBadge = document.getElementById('registerMachineBadge');
+                if (machineBadge) machineBadge.textContent = registerMesinTerpilih;
+                const yearBadge = document.getElementById('registerYearBadge');
+                if (yearBadge) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
+                const monthBadge = document.getElementById('registerMonthBadge');
+                if (monthBadge) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
+                renderRegisterSheetRows();
+                renderRegisterPatientSearch();
+            } else {
+                setRegisterStep(state.step, { skipSave: true });
+            }
+            return true;
+        }
+
+        function setRegisterStep(step, options = {}) {
+            if (!options.skipSave) saveRegisterNavigationState(step);
             const selection = document.getElementById('registerSelectionStep');
             const machine = document.getElementById('registerMachineStep');
             const year = document.getElementById('registerYearStep');
@@ -4945,6 +5030,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
 
             registerBulanTerpilih = nomorBulan;
+            saveRegisterNavigationState('form');
             document.getElementById('registerYearBadge').textContent = 'Tahun ' + registerTahunTerpilih;
             document.getElementById('registerMonthBadge').textContent = namaBulanRegister[registerBulanTerpilih];
 
@@ -6260,11 +6346,17 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const { r1, r2, c1, c2 } = registerSelectionRange;
                 const isDraggedRange = r1 !== r2 || c1 !== c2;
 
-                // Jangan mengganggu Backspace saat pengguna sedang mengedit satu sel.
-                if (!isDraggedRange) return;
+                if (event.key === 'Backspace') {
+                    // Backspace pada blok drag menghapus seluruh baris yang tersentuh.
+                    // Untuk satu sel biasa, perilaku hapus karakter tetap normal.
+                    if (!isDraggedRange) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    deleteRegisterSelectedRows();
+                    return;
+                }
 
-                // Backspace dan Delete sama-sama mengosongkan isi rentang yang diseret.
-                // Penghapusan baris tetap dilakukan melalui perintah hapus baris tersendiri.
+                // Delete hanya mengosongkan isi sel terpilih; warna dan format dipertahankan.
                 event.preventDefault();
                 event.stopPropagation();
                 clearRegisterSelectedCells();
@@ -8136,6 +8228,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const page = document.getElementById(pageId);
             if (page?.classList.contains('page-section') && typeof switchPage === 'function') {
                 try { sessionStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
+                try { localStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
                 switchPage(pageId, null, { fromHistory: true });
             }
         });
