@@ -1646,7 +1646,15 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             outline:none;
         }
 
-</style>
+
+        /* Register: input angka tanpa spinner; dropdown tetap ringkas. */
+        .register-sheet input[type="number"]::-webkit-inner-spin-button,
+        .register-sheet input[type="number"]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+        .register-sheet input[type="number"] { -moz-appearance:textfield; appearance:textfield; }
+        .register-sheet select.register-cell { appearance:none !important; -webkit-appearance:none !important; background-image:none !important; }
+        #registerManualSaveButton:disabled { opacity:.65; cursor:wait; }
+
+    </style>
 </head>
 <body class="bg-gray-50 flex h-screen overflow-hidden text-sm font-sans text-gray-700 relative">
 
@@ -2913,10 +2921,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             <div class="register-sheet-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
                                 <div>
                                     <div class="text-sm font-semibold text-gray-700"><i class="fas fa-table mr-2 text-emerald-600"></i>Data Pasien</div>
-                                    <div class="text-xs text-gray-500 mt-1">Data tersimpan otomatis. Warna baris mengikuti shift sebelum/sesudah pukul 12.00. Gunakan Copy di samping No. untuk menyalin seluruh tabel.</div>
+                                    <div class="text-xs text-gray-500 mt-1">Data tersimpan otomatis. Tekan Simpan untuk memastikan perubahan tersimpan ke server.</div>
                                 </div>
                                 <div class="flex flex-wrap gap-2 items-center">
                                     <input id="registerPatientSearch" type="search" oninput="renderRegisterPatientSearch()" placeholder="Cari pasien di tabel..." class="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-xs">
+                                    <button type="button" id="registerManualSaveButton" onclick="saveRegisterNow()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"><i class="fas fa-save mr-1"></i> Simpan</button>
                                     <button type="button" onclick="undoRegisterChange()" class="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold" title="Undo (Ctrl+Z)"><i class="fas fa-undo mr-1"></i> Undo</button>
                                     <button type="button" onclick="redoRegisterChange()" class="px-3 py-2 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold" title="Redo (Ctrl+Y)"><i class="fas fa-redo mr-1"></i> Redo</button>
                                     <button type="button" onclick="toggleRegisterPatientPicker()" class="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs font-semibold hover:bg-cyan-800"><i class="fas fa-user-plus mr-1"></i> Tambah Pasien</button>
@@ -5183,7 +5192,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     ? 'Dihitung otomatis: BB Pre HD − (UF Goal ÷ 1.000).'
                     : '';
             const readOnly = field.key === 'bbPostHD' ? 'readonly' : '';
-            return `<input class="register-cell" data-field="${field.key}" type="${field.type}" ${field.type === 'number' ? 'min="0" step="any"' : ''} value="${safe}" aria-label="${field.key}" ${readOnly} ${title ? `title="${title}"` : ''}>`;
+            const numericInput = field.type === 'number';
+            return `<input class="register-cell" data-field="${field.key}" type="${numericInput ? 'text' : field.type}" ${numericInput ? 'inputmode="decimal" autocomplete="off"' : ''} value="${safe}" aria-label="${field.key}" ${readOnly} ${title ? `title="${title}"` : ''}>`;
         }
 
         function parseRegisterNumericValue(value) {
@@ -5570,6 +5580,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         let registerAutoSaveInProgress = false;
         let registerSaveQueued = false;
         let registerSavePromise = Promise.resolve();
+        let registerLastSaveError = null;
 
         function getRegisterShiftInfo() {
             const now = new Date();
@@ -5772,6 +5783,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!body || !registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) return;
             registerAutoSaveInProgress = true;
             registerSaveQueued = false;
+            registerLastSaveError = null;
 
             const existingRecords = Array.isArray(db.patients) ? db.patients : [];
             const deletedIds = new Set(
@@ -5835,6 +5847,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const status = document.getElementById('server-status');
                 if (status) { status.innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan'; status.className = 'text-brand-neon flex items-center gap-1.5 font-medium'; }
             } catch (error) {
+                registerLastSaveError = error;
                 console.error('Gagal menyimpan register pasien:', error);
                 const status = document.getElementById('server-status');
                 if (status) { status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan'; status.className = 'text-red-500 flex items-center gap-1.5 font-medium'; }
@@ -5903,6 +5916,39 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const copied = document.execCommand('copy');
                 helper.remove();
                 if (!copied) alert('Browser tidak mengizinkan copy otomatis. Silakan gunakan Ctrl+A lalu Ctrl+C.');
+            }
+        }
+
+        async function saveRegisterNow() {
+            const button = document.getElementById('registerManualSaveButton');
+            const status = document.getElementById('server-status');
+            if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) {
+                alert('Pilih jenis mesin, tahun, dan bulan terlebih dahulu.');
+                return;
+            }
+            if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
+            if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...'; }
+            if (status) { status.textContent = 'Menyimpan data register...'; status.className = 'text-yellow-600 flex items-center gap-1.5 font-medium'; }
+            try {
+                // Tunggu penulisan yang sedang berjalan, lalu paksa satu penyimpanan terbaru.
+                if (registerAutoSaveInProgress) await registerSavePromise;
+                await autoSaveRegisterSheet();
+                await registerSavePromise;
+                if (registerLastSaveError) throw registerLastSaveError;
+                if (registerSaveQueued) {
+                    if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
+                    await autoSaveRegisterSheet();
+                    await registerSavePromise;
+                    if (registerLastSaveError) throw registerLastSaveError;
+                }
+                if (status) { status.innerHTML = '<i class="fas fa-check-circle"></i> Data register berhasil disimpan'; status.className = 'text-emerald-600 flex items-center gap-1.5 font-semibold'; }
+                if (typeof window.showToast === 'function') window.showToast('Data register berhasil disimpan.');
+            } catch (error) {
+                console.error('Penyimpanan manual register gagal:', error);
+                if (status) { status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan. Coba lagi.'; status.className = 'text-red-600 flex items-center gap-1.5 font-semibold'; }
+                alert('Data belum berhasil disimpan. Periksa koneksi internet lalu tekan Simpan kembali.');
+            } finally {
+                if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan'; }
             }
         }
 
@@ -6011,9 +6057,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 handle.className = 'register-fill-handle';
                 handle.title = 'Tarik untuk mengisi urutan atau menyalin pola';
                 handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
-                handle.addEventListener('mousedown', event => {
+                handle.addEventListener('pointerdown', event => {
                     event.preventDefault(); event.stopPropagation();
-                    registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:c2} };
+                    handle.setPointerCapture?.(event.pointerId);
+                    registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:c2}, pointerId: event.pointerId };
                 });
                 cornerTd.appendChild(handle);
             }
@@ -6031,29 +6078,28 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             for (let c = src.c1; c <= endCol; c++) {
                 const sourceCol = src.c1 + ((c - src.c1) % (src.c2 - src.c1 + 1));
                 const sourceValues = [];
-                for (let r = src.r1; r <= src.r2; r++) {
-                    const v = getRegisterCellAt(r, sourceCol)?.value ?? '';
-                    sourceValues.push(v);
-                }
-                const numeric = sourceValues.map(v => v.trim() === '' ? NaN : Number(v));
+                for (let r = src.r1; r <= src.r2; r++) sourceValues.push(getRegisterCellAt(r, sourceCol)?.value ?? '');
+                const numeric = sourceValues.map(v => String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.')));
                 const canSeries = sourceValues.length >= 2 && numeric.every(Number.isFinite);
                 const step = canSeries ? numeric[numeric.length - 1] - numeric[numeric.length - 2] : 0;
                 for (let r = src.r1; r <= endRow; r++) {
                     if (r <= src.r2 && c <= src.c2) continue;
                     const cell = getRegisterCellAt(r, c);
                     if (!cell) continue;
-                    let value;
-                    if (canSeries && c === src.c1) value = String(numeric[numeric.length - 1] + step * (r - src.r2));
-                    else value = sourceValues[(r - src.r1) % sourceValues.length];
+                    let value = canSeries && c === src.c1
+                        ? String(numeric[numeric.length - 1] + step * (r - src.r2))
+                        : sourceValues[(r - src.r1) % sourceValues.length];
                     if (cell.tagName === 'SELECT' && !Array.from(cell.options).some(o => o.value === value)) continue;
                     cell.value = value;
                     cell.dispatchEvent(new Event('input', {bubbles:true}));
+                    cell.dispatchEvent(new Event('change', {bubbles:true}));
                 }
             }
             applyRegisterCapacityFill();
             ensureRegisterTrailingRows();
             queueRegisterAutoSave();
             endRegisterUndoTransaction();
+            setRegisterSelection({row:src.r1,col:src.c1},{row:endRow,col:endCol});
         }
 
         function clearRegisterSelectedCells() {
@@ -6154,12 +6200,17 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             body.addEventListener('mouseover', event => {
                 if (!event.target.classList.contains('register-cell')) return;
                 const pos = getRegisterGridCoordinates(event.target);
-                if (registerFillDrag && pos) { registerFillDrag.target = pos; return; }
                 if (!registerDragStart) return;
                 if (pos) setRegisterSelection(registerDragStart, pos);
             });
 
-            document.addEventListener('mouseup', () => {
+            document.addEventListener('pointermove', event => {
+                if (!registerFillDrag) return;
+                const el = document.elementFromPoint(event.clientX, event.clientY);
+                const pos = getRegisterGridCoordinates(el);
+                if (pos) registerFillDrag.target = pos;
+            });
+            document.addEventListener('pointerup', () => {
                 registerDragStart = null;
                 if (registerFillDrag) {
                     const drag = registerFillDrag;
@@ -6167,6 +6218,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     applyRegisterSeriesFill(drag.target);
                 }
             });
+            document.addEventListener('mouseup', () => { registerDragStart = null; });
 
             body.addEventListener('input', event => {
                 if (!event.target.classList.contains('register-cell')) return;
@@ -6267,7 +6319,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!pos) pos = getRegisterGridCoordinates(registerSelectedCell);
             if (!pos) pos = { row: 0, col: 0 };
             const normalized = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n+$/, '');
-            const matrix = normalized.split('\n').map(line => line.split('\t'));
+            let matrix = normalized.split('\n').map(line => line.split('\t'));
+            // Satu kalimat/nilai yang ditempel ke rentang terpilih akan mengisi semua sel dalam rentang.
+            if (matrix.length === 1 && matrix[0].length === 1 && registerSelectionRange &&
+                (registerSelectionRange.r1 !== registerSelectionRange.r2 || registerSelectionRange.c1 !== registerSelectionRange.c2)) {
+                const {r1, r2, c1, c2} = registerSelectionRange;
+                const value = matrix[0][0];
+                matrix = Array.from({length: r2-r1+1}, () => Array(c2-c1+1).fill(value));
+                pos = {row:r1, col:c1};
+            }
             const requiredRows = pos.row + matrix.length;
             while (body.children.length < requiredRows) body.appendChild(createRegisterSheetRow());
 
