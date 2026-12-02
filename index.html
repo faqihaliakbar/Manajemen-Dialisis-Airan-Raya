@@ -4504,13 +4504,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap').length;
             const niproVisits = filtered.filter(item => item.record.mesin === 'Nipro').length;
             const freseniusVisits = filtered.filter(item => item.record.mesin === 'Fresenius').length;
-            const uniqueInpatientPatients = machine => new Set(filtered
-                .filter(item => item.record.mesin === machine &&
-                    rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap')
-                .map(item => String(item.record.rm || '').trim().toUpperCase())
-                .filter(Boolean)).size;
-            const niproInpatientPatients = uniqueInpatientPatients('Nipro');
-            const freseniusInpatientPatients = uniqueInpatientPatients('Fresenius');
+            // Hitung jumlah pasien yang menjalani HD pada periode yang dipilih
+            // berdasarkan setiap entri register, bukan No. RM unik.
+            // Pasien yang sama HD pada tanggal berbeda dihitung kembali pada tanggal tersebut.
+            const inpatientHDCount = machine => filtered.filter(item =>
+                item.record.mesin === machine &&
+                rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap'
+            ).length;
+            const niproInpatientPatients = inpatientHDCount('Nipro');
+            const freseniusInpatientPatients = inpatientHDCount('Fresenius');
             const summary = document.getElementById('rekapBulananSummary');
             if (summary) {
                 if (mode === 'harian') {
@@ -4520,7 +4522,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                         <div class="rekap-stat"><strong>${dailyMachineVisits}</strong><span>Total pelayanan ${selectedMachine} · Harian</span></div>
                         <div class="rekap-stat"><strong>${jalanVisits}</strong><span>Rawat Jalan ${selectedMachine}</span></div>
                         <div class="rekap-stat"><strong>${inapVisits}</strong><span>Rawat Inap ${selectedMachine}</span></div>
-                        <div class="rekap-stat"><strong>${dailyInpatientPatients}</strong><span>Total pasien Rawat Inap ${selectedMachine} (No. RM unik)</span></div>`;
+                        <div class="rekap-stat"><strong>${dailyInpatientPatients}</strong><span>Pasien Rawat Inap ${selectedMachine} yang HD pada tanggal tersebut</span></div>`;
                 } else {
                     summary.innerHTML = `
                         <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total pelayanan · ${selectedMachine === 'Semua' ? 'Semua mesin' : selectedMachine}</span></div>
@@ -4528,8 +4530,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                         <div class="rekap-stat"><strong>${freseniusVisits}</strong><span>Pelayanan Fresenius</span></div>
                         <div class="rekap-stat"><strong>${jalanVisits}</strong><span>Kunjungan Rawat Jalan</span></div>
                         <div class="rekap-stat"><strong>${inapVisits}</strong><span>Kunjungan Rawat Inap</span></div>
-                        <div class="rekap-stat"><strong>${niproInpatientPatients}</strong><span>Total pasien Rawat Inap Nipro (No. RM unik)</span></div>
-                        <div class="rekap-stat"><strong>${freseniusInpatientPatients}</strong><span>Total pasien Rawat Inap Fresenius (No. RM unik)</span></div>`;
+                        <div class="rekap-stat"><strong>${niproInpatientPatients}</strong><span>Pasien Rawat Inap Nipro yang menjalani HD pada periode ini</span></div>
+                        <div class="rekap-stat"><strong>${freseniusInpatientPatients}</strong><span>Pasien Rawat Inap Fresenius yang menjalani HD pada periode ini</span></div>`;
                 }
             }
             const chartsWrap = document.getElementById('rekapBulananChartPasien')?.parentElement?.parentElement;
