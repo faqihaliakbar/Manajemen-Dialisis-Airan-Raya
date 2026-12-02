@@ -2952,8 +2952,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 </div>
                             </div>
                             <div id="registerPatientPicker" class="hidden mb-3 p-3 rounded-xl border border-cyan-200 bg-cyan-50">
-                                <label class="block text-xs font-semibold text-gray-700 mb-1" for="registerPatientPickerSearch">Cari pasien dari riwayat sebelumnya</label>
-                                <input id="registerPatientPickerSearch" type="search" oninput="renderRegisterPatientPickerResults()" placeholder="Ketik nama atau No. RM pasien..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1" for="registerPatientPickerSearch">Cari pasien dari rekapan seluruh mesin dan jenis perawatan</label>
+                                <input id="registerPatientPickerSearch" type="search" oninput="renderRegisterPatientPickerResults()" placeholder="Ketik nama atau No. RM pasien dari Nipro/Fresenius..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
                                 <div id="registerPatientPickerResults" class="mt-2 max-h-56 overflow-y-auto divide-y divide-cyan-100">
                                     <p class="text-xs text-gray-500 py-2">Ketik nama atau No. RM untuk menampilkan pasien.</p>
                                 </div>
@@ -3510,6 +3510,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (document.getElementById('server-status')) document.getElementById('server-status').className = 'text-brand-neon flex items-center gap-1.5 font-medium';
             document.getElementById('loading-data').style.display = 'none';
 
+            updateDashboardPatientCounts();
+            if (!document.getElementById('registerPatientPicker')?.classList.contains('hidden')) renderRegisterPatientPickerResults();
             const editingRegisterNow = !!document.activeElement?.classList?.contains('register-cell');
             if(currentUser) { applyRoleUI(); if (!editingRegisterNow) refreshUI(); }
             mandatoryPasswordCheck();
@@ -4028,7 +4030,39 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 .catch(err => alert('Gagal mengubah status web: ' + err.message));
         }
 
-        function checkAuth() { if (!currentUser) { document.getElementById('auth-overlay').classList.remove('hidden'); document.getElementById('auth-overlay').style.display = 'flex'; } else { document.getElementById('auth-overlay').classList.add('hidden'); document.getElementById('auth-overlay').style.display = 'none'; applyRoleUI(); refreshUI(); } }
+        function getSavedActivePage() {
+            const hashPage = String(location.hash || '').replace(/^#/, '');
+            const sessionPage = (() => { try { return sessionStorage.getItem('rs_last_active_page') || ''; } catch (_) { return ''; } })();
+            const candidate = hashPage || sessionPage || 'dashboard';
+            const page = document.getElementById(candidate);
+            if (!page || !page.classList.contains('page-section')) return 'dashboard';
+            const allowed = {
+                'Admin': ['dashboard', 'akun', 'pasien', 'registerPasien', 'perawatChoice', 'perawat', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                'Ka Tim': ['dashboard', 'pasien', 'registerPasien', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                'Perawat': ['dashboard', 'registerPasien', 'jadwal', 'lembur', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                'Pramusiwi': ['dashboard', 'lembur', 'galeri']
+            };
+            return (allowed[currentUser?.role] || ['dashboard']).includes(candidate) ? candidate : 'dashboard';
+        }
+
+        function restoreSavedActivePage() {
+            if (!currentUser) return;
+            const pageId = getSavedActivePage();
+            if (pageId !== 'dashboard') switchPage(pageId, null, { fromHistory: true });
+        }
+
+        function checkAuth() {
+            if (!currentUser) {
+                document.getElementById('auth-overlay').classList.remove('hidden');
+                document.getElementById('auth-overlay').style.display = 'flex';
+            } else {
+                document.getElementById('auth-overlay').classList.add('hidden');
+                document.getElementById('auth-overlay').style.display = 'none';
+                applyRoleUI();
+                refreshUI();
+                restoreSavedActivePage();
+            }
+        }
         
         function handleLogin(e) {
             e.preventDefault();
@@ -4551,7 +4585,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         }
 
-        function switchPage(pageId, element) {
+        function switchPage(pageId, element, options = {}) {
+            const validPage = document.getElementById(pageId)?.classList.contains('page-section');
+            if (!validPage) pageId = 'dashboard';
+            if (!options.fromHistory) {
+                try { sessionStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
+                if (location.hash !== '#' + pageId) {
+                    history.replaceState({ pageId }, '', '#' + pageId);
+                }
+            }
             if (pageId !== 'rekapRiwayat') closeRekapHDModal();
             document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active')); 
             document.getElementById(pageId).classList.add('active');
@@ -5388,43 +5430,77 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!input || !results) return;
             const query = input.value.trim().toLowerCase();
             if (!query) {
-                results.innerHTML = '<p class="text-xs text-gray-500 py-2">Ketik nama atau No. RM untuk menampilkan pasien.</p>';
+                results.innerHTML = '<p class="text-xs text-gray-500 py-2">Ketik nama atau No. RM untuk mencari pada seluruh rekapan pasien Nipro dan Fresenius, rawat jalan maupun rawat inap.</p>';
                 return;
             }
 
-            const source = (db.patients || []).filter(p =>
-                String(p.mesin || '') === String(registerMesinTerpilih || '') &&
-                String(p.nama || '').toLowerCase().includes(query) ||
-                (String(p.mesin || '') === String(registerMesinTerpilih || '') &&
-                 String(p.rm || '').toLowerCase().includes(query))
-            );
-            const latestByRm = new Map();
-            source.forEach(p => {
-                const key = String(p.rm || p.id);
-                const previous = latestByRm.get(key);
-                const stamp = `${p.tanggal || ''}_${p.inputTime || ''}`;
-                const previousStamp = previous ? `${previous.tanggal || ''}_${previous.inputTime || ''}` : '';
-                if (!previous || stamp > previousStamp) latestByRm.set(key, p);
+            // db.patients adalah sumber rekapan seluruh entri register. Jangan batasi
+            // pencarian berdasarkan mesin, tahun, bulan, atau jenis perawatan yang sedang dibuka.
+            const allRecords = Array.isArray(db.patients) ? db.patients : [];
+            const source = allRecords.filter(p => {
+                const name = String(p.nama || '').trim();
+                const rm = String(p.rm || '').trim();
+                const hasIdentity = name || rm;
+                const matches = name.toLowerCase().includes(query) || rm.toLowerCase().includes(query);
+                return hasIdentity && matches &&
+                    (p.mesin === 'Nipro' || p.mesin === 'Fresenius');
             });
-            const list = Array.from(latestByRm.values()).sort((a,b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+
+            // Satu pilihan per No. RM: ambil rekaman terakhir agar data identitas terbaru
+            // yang sudah tersimpan dapat dipakai kembali di mesin/perawatan lain.
+            const latestByPatient = new Map();
+            source.forEach(p => {
+                const rmKey = String(p.rm || '').trim().toUpperCase().replace(/[\s.-]/g, '');
+                const nameKey = String(p.nama || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                const addressKey = String(p.alamat || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                const key = rmKey ? `rm:${rmKey}` : `fallback:${nameKey}|${addressKey}`;
+                const previous = latestByPatient.get(key);
+                const stamp = `${p.tanggal || ''}_${p.inputTime || ''}_${p.id || ''}`;
+                const previousStamp = previous
+                    ? `${previous.tanggal || ''}_${previous.inputTime || ''}_${previous.id || ''}`
+                    : '';
+                if (!previous || stamp > previousStamp) latestByPatient.set(key, p);
+            });
+
+            const list = Array.from(latestByPatient.values())
+                .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id'));
+
             if (!list.length) {
-                results.innerHTML = '<p class="text-xs text-gray-500 py-2">Pasien tidak ditemukan pada riwayat mesin ini.</p>';
+                results.innerHTML = '<p class="text-xs text-gray-500 py-2">Pasien tidak ditemukan pada seluruh rekapan Nipro maupun Fresenius.</p>';
                 return;
             }
-            results.innerHTML = list.map((p, i) => `
-                <button type="button" class="w-full text-left px-3 py-2 hover:bg-cyan-100 rounded-lg flex justify-between items-center gap-3" onclick="selectRegisterPatientHistory('${String(p.id).replace(/'/g, "\\'")}')">
-                    <span><strong class="block text-sm text-gray-800">${escapeRegisterHtml(p.nama || '-')}</strong><small class="text-xs text-gray-500">No. RM: ${escapeRegisterHtml(p.rm || '-')} · Terakhir: ${escapeRegisterHtml(p.tanggal || '-')}</small></span>
-                    <i class="fas fa-plus-circle text-cyan-700"></i>
-                </button>
-            `).join('');
+
+            results.innerHTML = list.map(p => {
+                const careType = String(p.jenisPerawatan || 'Rawat Jalan');
+                const machine = String(p.mesin || '-');
+                const safeId = String(p.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const isSameContext = machine === registerMesinTerpilih &&
+                    careType === (registerJenisPerawatanTerpilih || 'Rawat Jalan');
+                return `
+                    <button type="button"
+                        class="w-full text-left px-3 py-2 hover:bg-cyan-100 rounded-lg flex justify-between items-center gap-3"
+                        onclick="selectRegisterPatientHistory('${safeId}')">
+                        <span class="min-w-0">
+                            <strong class="block text-sm text-gray-800">${escapeRegisterHtml(p.nama || '-')}</strong>
+                            <small class="block text-xs text-gray-500">No. RM: ${escapeRegisterHtml(p.rm || '-')} · ${escapeRegisterHtml(machine)} · ${escapeRegisterHtml(careType)} · Terakhir: ${escapeRegisterHtml(p.tanggal || '-')}</small>
+                        </span>
+                        <span class="text-xs font-semibold ${isSameContext ? 'text-cyan-700' : 'text-emerald-700'} whitespace-nowrap">
+                            ${isSameContext ? 'Gunakan' : 'Lintas register'} <i class="fas fa-plus-circle"></i>
+                        </span>
+                    </button>
+                `;
+            }).join('');
         }
 
         function selectRegisterPatientHistory(recordId) {
-            const history = (db.patients || []).find(p =>
-                String(p.id) === String(recordId) &&
-                String(p.mesin || '') === String(registerMesinTerpilih || '')
-            );
-            if (!history) return;
+            // Pilih berdasarkan ID rekaman saja. Sumber boleh berasal dari mesin
+            // dan jenis perawatan lain; autosave akan menempatkan salinan pada konteks aktif.
+            const history = (Array.isArray(db.patients) ? db.patients : [])
+                .find(p => String(p.id) === String(recordId));
+            if (!history) {
+                alert('Data pasien tidak ditemukan. Muat ulang rekapan lalu coba kembali.');
+                return;
+            }
 
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
@@ -5433,22 +5509,29 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 || createRegisterSheetRow();
             if (!row.isConnected) body.appendChild(row);
 
+            // Salin data identitas dan informasi dasar pasien.
+            // Data tindakan/sesi HD dikosongkan karena harus diisi sesuai pelayanan baru.
             const template = {};
             registerSheetFields.forEach(field => { template[field.key] = history[field.key] ?? ''; });
-            ['bbPreHD', 'bbPostHD', 'ufGoal', 'qb', 'heparin', 'ktv'].forEach(key => template[key] = '');
+            [
+                'bbPreHD', 'bbPostHD', 'ufGoal', 'qb', 'qd',
+                'waktu', 'dializer', 'jenisHD', 'heparin', 'akses', 'ktv'
+            ].forEach(key => { template[key] = ''; });
+
             const now = new Date();
-            template.tanggal = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            template.tanggal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             template.nomor = '';
             template.id = '';
-            template.cellFillColors = {};
 
             registerSheetFields.forEach(field => {
                 const cell = row.querySelector(`[data-field="${field.key}"]`);
-                if (cell) {
-                    cell.value = template[field.key] ?? '';
-                    cell.dispatchEvent(new Event('change', { bubbles: true }));
-                }
+                if (!cell) return;
+                cell.value = template[field.key] ?? '';
+                cell.dispatchEvent(new Event('input', { bubbles: true }));
+                cell.dispatchEvent(new Event('change', { bubbles: true }));
             });
+
+            // Pastikan salinan menjadi entri kunjungan baru, bukan menimpa rekaman asal.
             row.dataset.recordId = '';
             row.classList.remove('register-empty-row');
             row.querySelectorAll('.register-cell').forEach(cell => {
@@ -5456,12 +5539,20 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     cell.style.removeProperty('background-color');
                     delete cell.dataset.fillColor;
                 }
+                const td = cell.closest('td');
+                if (td?.dataset.fillColor) {
+                    td.style.removeProperty('background-color');
+                    delete td.dataset.fillColor;
+                }
             });
+            delete row.dataset.manualFill;
             markRegisterRowShift(row);
 
             document.getElementById('registerPatientPicker')?.classList.add('hidden');
             updateRegisterRowNumbers();
             ensureRegisterTrailingRows();
+            applyRegisterCapacityFill();
+
             const focus = row.querySelector('[data-field="bbPreHD"]') || row.querySelector('[data-field="tanggal"]');
             focus?.focus();
             queueRegisterAutoSave();
@@ -5774,7 +5865,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             registerAutoSaveTimer = setTimeout(() => {
                 autoSaveRegisterSheet();
-            }, 180);
+            }, 70);
         }
 
         async function autoSaveRegisterSheet() {
@@ -5831,6 +5922,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             });
 
             db.patients = updatedRecords;
+            updateDashboardPatientCounts();
             applyRegisterCapacityFill();
             body.querySelectorAll('tr[data-pending-delete="1"]').forEach(tr => {
                 tr.removeAttribute('data-pending-delete');
@@ -5844,6 +5936,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             );
             try {
                 await registerSavePromise;
+                updateDashboardPatientCounts();
                 const status = document.getElementById('server-status');
                 if (status) { status.innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan'; status.className = 'text-brand-neon flex items-center gap-1.5 font-medium'; }
             } catch (error) {
@@ -6897,6 +6990,57 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             `).join('');
         }
 
+
+        // Hitung dashboard langsung dari tanggal pada setiap baris Buku Register.
+        // Gunakan tanggal lokal perangkat agar tidak bergeser akibat konversi UTC.
+        function getRegisterLocalDateKey(date = new Date()) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        function updateDashboardPatientCounts() {
+            const records = Array.isArray(db.patients) ? db.patients : [];
+            const todayKey = getRegisterLocalDateKey();
+            const todayPatients = records.filter(p => {
+                const name = String(p.nama || '').trim();
+                const rm = String(p.rm || '').trim();
+                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
+                const registerDate = String(p.tanggal || p.tgl || '').trim().slice(0, 10);
+                return name !== '' && rm !== '' && machineValid && registerDate === todayKey;
+            });
+
+            const niproToday = todayPatients.filter(p => p.mesin === 'Nipro').length;
+            const freseniusToday = todayPatients.filter(p => p.mesin === 'Fresenius').length;
+            const setText = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(value);
+            };
+            setText('dashPasienHariIni', todayPatients.length);
+            setText('dashPasienAktif', todayPatients.length);
+            setText('dashPasienNiproHariIni', niproToday);
+            setText('dashPasienFreseniusHariIni', freseniusToday);
+            setText('dashPerawatAktif', (db.nurses || []).length);
+
+            const now = new Date();
+            const monthRecords = records.filter(p => {
+                const name = String(p.nama || '').trim();
+                const rm = String(p.rm || '').trim();
+                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
+                const dateText = String(p.tanggal || p.tgl || '').trim().slice(0, 10);
+                if (!name || !rm || !machineValid || !/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return false;
+                const [year, month] = dateText.split('-').map(Number);
+                return year === now.getFullYear() && month === now.getMonth() + 1;
+            });
+            const monthlyNipro = new Set(monthRecords.filter(p => p.mesin === 'Nipro').map(p => String(p.rm).trim())).size;
+            const monthlyFresenius = new Set(monthRecords.filter(p => p.mesin === 'Fresenius').map(p => String(p.rm).trim())).size;
+            setText('dashPasienBulan', monthlyNipro + monthlyFresenius);
+            setText('dashPasienNiproBulan', monthlyNipro);
+            setText('dashPasienFreseniusBulan', monthlyFresenius);
+            const monthlyInpatient = new Set(monthRecords
+                .filter(p => String(p.jenisPerawatan || 'Rawat Jalan') === 'Rawat Inap')
+                .map(p => String(p.rm || p.id))).size;
+            setText('dashPasienRawatInapBulan', monthlyInpatient);
+        }
+
         function refreshUI() {
             if (!currentUser || !db.users) return;
             
@@ -7048,51 +7192,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             let listPeringkat = document.getElementById('listPeringkatLembur');
             if(listPeringkat) listPeringkat.innerHTML = peringkatHtml;
 
-            // Dashboard harian mengikuti jumlah baris pelayanan yang benar-benar tersimpan
-            // di Register Pasien pada tanggal lokal hari ini. Setiap kunjungan dihitung.
-            const localNow = new Date();
-            const localToday = `${localNow.getFullYear()}-${String(localNow.getMonth()+1).padStart(2,'0')}-${String(localNow.getDate()).padStart(2,'0')}`;
-            const todayPatients = (db.patients || []).filter(p => {
-                const hasIdentity = String(p.nama || '').trim() !== '' && String(p.rm || '').trim() !== '';
-                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
-                const recordDate = String(p.tanggal || p.tgl || '').slice(0, 10);
-                return hasIdentity && machineValid && recordDate === localToday;
-            });
-            const niproToday = todayPatients.filter(p => p.mesin === 'Nipro').length;
-            const freseniusToday = todayPatients.filter(p => p.mesin === 'Fresenius').length;
-            const totalToday = todayPatients.length;
-            const dashDailyScheduleEl = document.getElementById('dashPasienHariIni');
-            if (dashDailyScheduleEl) dashDailyScheduleEl.innerText = totalToday;
-            document.getElementById('dashPasienAktif').innerText = totalToday;
-            const niproEl = document.getElementById('dashPasienNiproHariIni');
-            const freseniusEl = document.getElementById('dashPasienFreseniusHariIni');
-            if (niproEl) niproEl.innerText = niproToday;
-            if (freseniusEl) freseniusEl.innerText = freseniusToday;
-            document.getElementById('dashPerawatAktif').innerText = db.nurses.length;
-            const dashboardNow = new Date();
-            const monthlyRegisterRecords = (db.patients || []).filter(p => {
-                // Hanya hitung catatan pasien yang benar-benar terisi, bukan objek kosong/parsial.
-                const hasIdentity = String(p.nama || '').trim() !== '' && String(p.rm || '').trim() !== '';
-                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
-                const d = p.tanggal || p.tgl || '';
-                if (!hasIdentity || !machineValid || !d) return false;
-                const parsed = new Date(d + (String(d).length === 10 ? 'T00:00:00' : ''));
-                return !Number.isNaN(parsed.getTime()) &&
-                    parsed.getMonth() === dashboardNow.getMonth() &&
-                    parsed.getFullYear() === dashboardNow.getFullYear();
-            });
-            const monthlyNipro = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Nipro').map(p => String(p.rm).trim())).size;
-            const monthlyFresenius = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Fresenius').map(p => String(p.rm).trim())).size;
-            document.getElementById('dashPasienBulan').innerText = monthlyNipro + monthlyFresenius;
-            const monthlyNiproEl = document.getElementById('dashPasienNiproBulan');
-            const monthlyFreseniusEl = document.getElementById('dashPasienFreseniusBulan');
-            if (monthlyNiproEl) monthlyNiproEl.innerText = monthlyNipro;
-            if (monthlyFreseniusEl) monthlyFreseniusEl.innerText = monthlyFresenius;
-            const monthlyInpatient = new Set(monthlyRegisterRecords
-                .filter(p => String(p.jenisPerawatan || 'Rawat Jalan') === 'Rawat Inap')
-                .map(p => String(p.rm || p.id))).size;
-            const inpatientMonthlyEl = document.getElementById('dashPasienRawatInapBulan');
-            if (inpatientMonthlyEl) inpatientMonthlyEl.innerText = monthlyInpatient;
+            updateDashboardPatientCounts();
 
             let tbNP = '', tbNS = '', tbFP = '', tbFS = '', tbRanap = '';
             db.schedules.filter(s => s.date === today).forEach(s => { 
@@ -7239,7 +7339,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         return !!document.body && document.body.classList.contains('register-admin');
     }
     function columnKey(th) {
-        return (th.dataset.widthKey || th.textContent || '')
+        if (th.dataset.widthKey) return th.dataset.widthKey;
+        const table = th.closest('table');
+        const index = Array.from(th.parentElement?.children || []).indexOf(th);
+        const firstRowCell = table?.querySelector('tbody tr td:nth-child(' + (index + 1) + ')');
+        const field = firstRowCell?.querySelector('[data-field]')?.dataset.field;
+        if (field) return 'field:' + field;
+        return 'header:' + String(th.textContent || '')
             .replace(/\s+/g, ' ').trim().toLowerCase();
     }
     function readLocalWidths() {
@@ -7278,9 +7384,11 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
         applySharedWidthsToAllTables();
 
-        // Node khusus agar penyimpanan tidak menimpa data pasien atau konfigurasi lain.
+        // Simpan hanya kolom yang berubah agar tidak menimpa perubahan kolom lain.
         if (typeof database !== 'undefined' && database) {
-            database.ref(FIREBASE_PATH).set(sharedWidths).catch(error => {
+            database.ref(FIREBASE_PATH + '/' + key).set(numericWidth).then(() => {
+                console.info('Lebar kolom tersinkronisasi:', key, numericWidth);
+            }).catch(error => {
                 console.error('Gagal menyimpan lebar kolom register ke Firebase:', error);
             });
         }
@@ -7338,7 +7446,9 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         database.ref(FIREBASE_PATH).on('value', snapshot => {
             const remote = snapshot.val();
             if (remote && typeof remote === 'object') {
-                sharedWidths = remote;
+                sharedWidths = Object.fromEntries(Object.entries(remote)
+                    .filter(([key, value]) => key && Number(value) >= 38 && Number(value) <= 600)
+                    .map(([key, value]) => [key, Number(value)]));
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
             } else {
                 // Migrasi setelan lama milik admin jika node Firebase belum berisi data.
@@ -8017,5 +8127,19 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         })();
     </script>
 
+
+    <script>
+    (function initPersistentPageNavigation() {
+        window.addEventListener('hashchange', () => {
+            if (!window.currentUser && !sessionStorage.getItem('rs_current_user')) return;
+            const pageId = String(location.hash || '').replace(/^#/, '');
+            const page = document.getElementById(pageId);
+            if (page?.classList.contains('page-section') && typeof switchPage === 'function') {
+                try { sessionStorage.setItem('rs_last_active_page', pageId); } catch (_) {}
+                switchPage(pageId, null, { fromHistory: true });
+            }
+        });
+    })();
+    </script>
 </body>
 </html>
