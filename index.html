@@ -2486,8 +2486,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-5 md:p-6 mb-6" id="rekapHDBulanan">
                     <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 mb-5">
                         <div>
-                            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2"><i class="fas fa-calendar-alt text-teal-600"></i> Rekap Pasien Bulanan</h3>
-                            <p class="text-xs text-slate-500 mt-1">Rekap keseluruhan dari Register Pasien, mencakup Rawat Jalan dan Rawat Inap.</p>
+                            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2"><i class="fas fa-calendar-alt text-teal-600"></i> Rekap Pelayanan Bulanan</h3>
+                            <p class="text-xs text-slate-500 mt-1">Rekap jumlah kunjungan/pelayanan HD berdasarkan setiap baris yang tersimpan di Register Pasien, mencakup Rawat Jalan dan Rawat Inap.</p>
                         </div>
                         <span class="text-[10px] text-teal-700 bg-teal-50 border border-teal-100 rounded-lg px-3 py-2">Sumber: Register Pasien</span>
                     </div>
@@ -2528,7 +2528,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     <div id="rekapBulananSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5"></div>
                     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
                         <div class="rekap-chart-card">
-                            <h4>Grafik Jumlah Pasien per Hari</h4>
+                            <h4>Grafik Jumlah Pelayanan HD per Hari</h4>
                             <div id="rekapBulananChartPasien"><p class="text-xs text-slate-400 text-center py-8">Pilih periode untuk melihat grafik.</p></div>
                         </div>
                         <div class="rekap-chart-card">
@@ -2539,7 +2539,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     <div class="mt-5 overflow-x-auto">
                         <table class="w-full min-w-[650px] text-left text-xs">
                             <thead><tr class="bg-slate-50 text-slate-500">
-                                <th class="p-3">Tanggal</th><th class="p-3">Pasien Unik</th><th class="p-3">Sesi HD</th><th class="p-3">Rawat Jalan</th><th class="p-3">Rawat Inap</th>
+                                <th class="p-3">Tanggal</th><th class="p-3">Jumlah Pelayanan</th><th class="p-3">Sesi HD</th><th class="p-3">Rawat Jalan</th><th class="p-3">Rawat Inap</th>
                             </tr></thead>
                             <tbody id="rekapBulananTabel"><tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data untuk periode ini.</td></tr></tbody>
                         </table>
@@ -4272,7 +4272,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (monthWrap) monthWrap.style.display = mode === 'bulanan' ? '' : 'none';
             const title = document.querySelector('#rekapHDBulanan h3');
             if (title) title.innerHTML = mode === 'harian'
-                ? '<i class="fas fa-calendar-day text-teal-600"></i> Rekap Pasien Harian'
+                ? '<i class="fas fa-calendar-day text-teal-600"></i> Rekap Pelayanan Harian'
                 : '<i class="fas fa-calendar-alt text-teal-600"></i> Rekap Pasien Bulanan';
             renderRekapHDBulanan();
         }
@@ -4291,7 +4291,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
 
             const parsed = allRecords.map(record => ({ record, date: rekapGetDateParts(record) }))
-                .filter(item => item.date.year && item.date.month >= 1 && item.date.month <= 12);
+                .filter(item => {
+                    const hasIdentity = String(item.record.nama || '').trim() !== '' &&
+                        String(item.record.rm || '').trim() !== '';
+                    const machineValid = item.record.mesin === 'Nipro' || item.record.mesin === 'Fresenius';
+                    return hasIdentity && machineValid &&
+                        item.date.year && item.date.month >= 1 && item.date.month <= 12;
+                });
             const fixedYears = Array.from({ length: 8 }, (_, index) => 2023 + index);
             const previousYear = yearSelect.value;
             if (!yearSelect.dataset.ready) {
@@ -4323,24 +4329,26 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const byDay = new Map();
             filtered.forEach(({record, date}) => {
                 if (!date.day) return;
-                if (!byDay.has(date.day)) byDay.set(date.day, { day: date.day, keys: new Set(), sessions: 0, jalan: 0, inap: 0 });
+                if (!byDay.has(date.day)) byDay.set(date.day, { day: date.day, sessions: 0, jalan: 0, inap: 0 });
                 const row = byDay.get(date.day);
+                // Satu baris register = satu kunjungan/pelayanan HD, termasuk pasien berulang.
                 row.sessions += 1;
-                row.keys.add(rekapPatientKey(record));
                 if (rekapNormalizeCareType(record.jenisPerawatan) === 'Rawat Inap') row.inap += 1;
                 else row.jalan += 1;
             });
-            const rows = [...byDay.values()].sort((a,b) => a.day-b.day).map(row => ({...row, patients: row.keys.size}));
-            const patientKeys = new Set(filtered.map(item => rekapPatientKey(item.record)));
-            const jalanKeys = new Set(filtered.filter(item => rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Jalan').map(item => rekapPatientKey(item.record)));
-            const inapKeys = new Set(filtered.filter(item => rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap').map(item => rekapPatientKey(item.record)));
+            const rows = [...byDay.values()].sort((a,b) => a.day-b.day)
+                .map(row => ({ ...row, patients: row.sessions }));
             const totalSessions = filtered.length;
+            const jalanVisits = filtered.filter(item =>
+                rekapNormalizeCareType(item.record.jenisPerawatan) !== 'Rawat Inap').length;
+            const inapVisits = filtered.filter(item =>
+                rekapNormalizeCareType(item.record.jenisPerawatan) === 'Rawat Inap').length;
             const summary = document.getElementById('rekapBulananSummary');
             if (summary) summary.innerHTML = `
-                <div class="rekap-stat"><strong>${patientKeys.size}</strong><span>Total pasien unik · ${selectedType === 'Semua' ? 'Semua perawatan' : selectedType}</span></div>
-                <div class="rekap-stat"><strong>${jalanKeys.size}</strong><span>Pasien Rawat Jalan</span></div>
-                <div class="rekap-stat"><strong>${inapKeys.size}</strong><span>Pasien Rawat Inap</span></div>
-                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total sesi HD tercatat</span></div>`;
+                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total pelayanan HD · ${selectedType === 'Semua' ? 'Semua perawatan' : selectedType}</span></div>
+                <div class="rekap-stat"><strong>${jalanVisits}</strong><span>Kunjungan Rawat Jalan</span></div>
+                <div class="rekap-stat"><strong>${inapVisits}</strong><span>Kunjungan Rawat Inap</span></div>
+                <div class="rekap-stat"><strong>${totalSessions}</strong><span>Total kunjungan / sesi HD</span></div>`;
             renderRekapMonthlyMiniChart('rekapBulananChartPasien', rows, 'patients', '#0d9488');
             renderRekapMonthlyMiniChart('rekapBulananChartSesi', rows, 'sessions', '#6366f1');
 
@@ -5099,6 +5107,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     delete td.dataset.capacityOriginalPriority;
                     const tr = td.parentElement;
                     tr.dataset.manualFill = '1';
+                    if (cell.dataset.field === 'nomor') {
+                        const accountTd = tr.querySelector('td.register-input-by-cell');
+                        if (accountTd) accountTd.style.setProperty('background-color', color, 'important');
+                    }
                 }
             }
             queueRegisterAutoSave();
@@ -5316,7 +5328,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 tr.dataset.capacityGroup = String(index + 1);
                 tr.dataset.capacityColorIndex = String(colorIndex);
 
-                tr.querySelectorAll('td:not(.register-action-cell), .register-cell').forEach(cell => {
+                tr.querySelectorAll('td:not(.register-action-cell):not(.register-input-by-cell), .register-cell').forEach(cell => {
                     // Isi manual pada sel dipertahankan; warna otomatis hanya untuk sel tanpa fill manual.
                     if (cell.dataset.fillColor) return;
                     if (cell.dataset.autoCapacityFill !== '1') {
@@ -5326,6 +5338,17 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     cell.style.setProperty('background-color', fillColor, 'important');
                     cell.dataset.autoCapacityFill = '1';
                 });
+
+                // Kolom akun input selalu mengikuti warna sel Nomor pada baris yang sama.
+                const nomorCell = tr.querySelector('[data-field="nomor"]');
+                const nomorTd = nomorCell?.closest('td');
+                const accountTd = tr.querySelector('td.register-input-by-cell');
+                const rowFill = nomorCell?.dataset.fillColor ||
+                    nomorCell?.style.getPropertyValue('background-color') ||
+                    nomorTd?.style.getPropertyValue('background-color') || fillColor;
+                if (accountTd && rowFill) {
+                    accountTd.style.setProperty('background-color', rowFill, 'important');
+                }
             });
         }
 
@@ -6010,18 +6033,22 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             body.addEventListener('keydown', event => {
                 if (event.key !== 'Delete' && event.key !== 'Backspace') return;
                 if (!registerSelectionRange) return;
+
                 const active = document.activeElement;
                 if (!active || !active.classList.contains('register-cell')) return;
+
                 const { r1, r2, c1, c2 } = registerSelectionRange;
                 const isDraggedRange = r1 !== r2 || c1 !== c2;
-                // Single-cell editing: let the browser remove one character normally.
+
+                // Jangan mengganggu Backspace saat pengguna sedang mengedit satu sel.
                 if (!isDraggedRange) return;
+
+                // Backspace dan Delete sama-sama mengosongkan isi rentang yang diseret.
+                // Penghapusan baris tetap dilakukan melalui perintah hapus baris tersendiri.
                 event.preventDefault();
-                if (event.key === 'Backspace' && r1 !== r2) {
-                    deleteRegisterSelectedRows();
-                } else if (event.key === 'Delete') {
-                    clearRegisterSelectedCells();
-                }
+                event.stopPropagation();
+                clearRegisterSelectedCells();
+                registerSelectedCell?.focus();
             });
 
             body.addEventListener('focusin', event => {
@@ -6871,11 +6898,21 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             let listPeringkat = document.getElementById('listPeringkatLembur');
             if(listPeringkat) listPeringkat.innerHTML = peringkatHtml;
 
-            document.getElementById('dashPasienHariIni').innerText = db.schedules.filter(s => s.date === today).length;
-            const todayPatients = (db.patients || []).filter(p => p.tanggal === today || p.tgl === today);
-            const niproToday = new Set(todayPatients.filter(p => p.mesin === 'Nipro').map(p => String(p.rm || p.patientId || p.id))).size;
-            const freseniusToday = new Set(todayPatients.filter(p => p.mesin === 'Fresenius').map(p => String(p.rm || p.patientId || p.id))).size;
-            const totalToday = niproToday + freseniusToday;
+            // Dashboard harian mengikuti jumlah baris pelayanan yang benar-benar tersimpan
+            // di Register Pasien pada tanggal lokal hari ini. Setiap kunjungan dihitung.
+            const localNow = new Date();
+            const localToday = `${localNow.getFullYear()}-${String(localNow.getMonth()+1).padStart(2,'0')}-${String(localNow.getDate()).padStart(2,'0')}`;
+            const todayPatients = (db.patients || []).filter(p => {
+                const hasIdentity = String(p.nama || '').trim() !== '' && String(p.rm || '').trim() !== '';
+                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
+                const recordDate = String(p.tanggal || p.tgl || '').slice(0, 10);
+                return hasIdentity && machineValid && recordDate === localToday;
+            });
+            const niproToday = todayPatients.filter(p => p.mesin === 'Nipro').length;
+            const freseniusToday = todayPatients.filter(p => p.mesin === 'Fresenius').length;
+            const totalToday = todayPatients.length;
+            const dashDailyScheduleEl = document.getElementById('dashPasienHariIni');
+            if (dashDailyScheduleEl) dashDailyScheduleEl.innerText = totalToday;
             document.getElementById('dashPasienAktif').innerText = totalToday;
             const niproEl = document.getElementById('dashPasienNiproHariIni');
             const freseniusEl = document.getElementById('dashPasienFreseniusHariIni');
