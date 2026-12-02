@@ -1014,6 +1014,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
         /* Placeholder sel kosong tidak menampilkan keterangan bantuan */
         .register-sheet .register-cell::placeholder { color: transparent !important; opacity: 0 !important; }
+        .register-fill-handle { border-radius: 1px; box-shadow: 0 0 0 1px rgba(15,118,110,.25); }
         .register-sheet select.register-cell option[value=""] { color: transparent !important; }
         /* Hanya Admin yang melihat dan dapat menggunakan pengatur lebar kolom */
         body:not(.register-admin) .register-column-resizer { display: none !important; pointer-events: none !important; }
@@ -3500,7 +3501,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (document.getElementById('server-status')) document.getElementById('server-status').className = 'text-brand-neon flex items-center gap-1.5 font-medium';
             document.getElementById('loading-data').style.display = 'none';
 
-            if(currentUser) { applyRoleUI(); refreshUI(); }
+            const editingRegisterNow = !!document.activeElement?.classList?.contains('register-cell');
+            if(currentUser) { applyRoleUI(); if (!editingRegisterNow) refreshUI(); }
             mandatoryPasswordCheck();
             renderDenahMesin(); 
         });
@@ -3518,7 +3520,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 request = database.ref('rs_airan_raya').set(db);
             }
 
-            request.then(() => {
+            return request.then(() => {
                 if (document.getElementById('server-status')) document.getElementById('server-status').innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan';
                 if (document.getElementById('server-status')) document.getElementById('server-status').className = 'text-brand-neon flex items-center gap-1.5 font-medium';
             }).catch((error) => {
@@ -4998,6 +5000,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         let registerDragStart = null;
         let registerFillSource = null;
         let registerIsFilling = false;
+        let registerFillDrag = null;
 
         function toggleRegisterTableSettings() {
             document.getElementById('registerTableSettings')?.classList.toggle('hidden');
@@ -5010,6 +5013,31 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             registerHeaderColor: '#eaf2f8',
             registerBorderColor: '#cbd5e1'
         };
+        const REGISTER_TABLE_SETTINGS_FIREBASE_PATH = 'rs_airan_raya/registerSettings/tableAppearance';
+        let registerTableSettingsApplyingRemote = false;
+        let registerTableSettingsListenerReady = false;
+        function saveSharedRegisterTableSettings(settings) {
+            if (!document.body.classList.contains('register-admin') || registerTableSettingsApplyingRemote) return;
+            try { localStorage.setItem(REGISTER_TABLE_SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
+            if (typeof database !== 'undefined' && database) {
+                database.ref(REGISTER_TABLE_SETTINGS_FIREBASE_PATH).set(settings).catch(error =>
+                    console.error('Gagal menyimpan setelan tampilan register:', error)
+                );
+            }
+        }
+        function initSharedRegisterTableSettings() {
+            if (registerTableSettingsListenerReady || typeof database === 'undefined' || !database) return;
+            registerTableSettingsListenerReady = true;
+            database.ref(REGISTER_TABLE_SETTINGS_FIREBASE_PATH).on('value', snapshot => {
+                const remote = snapshot.val();
+                if (!remote || typeof remote !== 'object') return;
+                registerTableSettingsApplyingRemote = true;
+                try { localStorage.setItem(REGISTER_TABLE_SETTINGS_KEY, JSON.stringify({...REGISTER_TABLE_SETTINGS_DEFAULTS, ...remote})); } catch (_) {}
+                applyRegisterTableSettings(false);
+                registerTableSettingsApplyingRemote = false;
+            }, error => console.error('Gagal membaca setelan tampilan register:', error));
+        }
+
 
         function readRegisterTableSettings() {
             try {
@@ -5033,7 +5061,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
             if (saveSettings && !document.body.classList.contains('register-admin')) return;
             if (saveSettings) {
-                try { localStorage.setItem(REGISTER_TABLE_SETTINGS_KEY, JSON.stringify(settings)); } catch (error) {}
+                saveSharedRegisterTableSettings(settings);
             }
 
             Object.entries(settings).forEach(([id, value]) => {
@@ -5068,6 +5096,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         function applySavedRegisterTableSettings() {
+            initSharedRegisterTableSettings();
             applyRegisterTableSettings(false);
         }
 
@@ -5116,6 +5145,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             queueRegisterAutoSave();
             endRegisterUndoTransaction();
         }
+
+
+        document.addEventListener('change', event => {
+            if (!document.body.classList.contains('register-admin')) return;
+            if (!['registerFontSize','registerRowHeight','registerHeaderColor','registerBorderColor'].includes(event.target?.id)) return;
+            applyRegisterTableSettings(true);
+        });
 
         function resetRegisterTableSettings() {
             const defaults = {
@@ -5284,70 +5320,40 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         function applyRegisterCapacityFill() {
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
-
             const machine = String(registerMesinTerpilih || '').trim().toLowerCase();
+            const palette = ['#FFF2B2','#DCEBFF','#DDF3DF','#FCE0E8','#E9E0FF','#FFE5CC','#D5F2F0','#F4E4C8','#E1E8F0','#F3DDF5','#E8F0C9','#FFDDE0','#D8E8E8','#F7E2D0','#E3E0D2'];
+            const enabled = machine === 'nipro' || machine === 'fresenius';
             const rows = Array.from(body.querySelectorAll('tr.register-data-row'));
-            const populatedRows = rows.filter(tr => registerRowHasData(tr));
-
-            // Palet pastel: setiap pasien mendapat warna fill berbeda secara berurutan.
-            const capacityPalette = [
-                '#FFF2B2', '#DCEBFF', '#DDF3DF', '#FCE0E8', '#E9E0FF',
-                '#FFE5CC', '#D5F2F0', '#F4E4C8', '#E1E8F0', '#F3DDF5',
-                '#E8F0C9', '#FFDDE0', '#D8E8E8', '#F7E2D0', '#E3E0D2',
-                '#DCE0F7', '#E8D8CC', '#D9F0E5', '#F5E5A8', '#E2DDF0',
-                '#D7EAF4', '#F2DCE2', '#E5EBCF', '#EADFCF', '#D5E4D8',
-                '#F0E0F0', '#DCE6E0', '#F6E8D5', '#D9E2EF', '#E9E2D8'
-            ];
-            const palette = (machine === 'nipro' || machine === 'fresenius')
-                ? capacityPalette : [];
-
-            // Bersihkan warna otomatis sebelumnya dan pulihkan warna asli sel.
+            let groupIndex = -1;
+            let activeColor = '';
             rows.forEach(tr => {
-                tr.classList.remove('register-capacity-nipro', 'register-capacity-fresenius');
-                delete tr.dataset.capacityGroup;
-                tr.querySelectorAll('td:not(.register-action-cell), .register-cell').forEach(cell => {
-                    if (cell.dataset.autoCapacityFill === '1') {
-                        const original = cell.dataset.capacityOriginalColor || '';
-                        const priority = cell.dataset.capacityOriginalPriority || '';
-                        if (original) cell.style.setProperty('background-color', original, priority);
-                        else cell.style.removeProperty('background-color');
-                        delete cell.dataset.autoCapacityFill;
-                        delete cell.dataset.capacityOriginalColor;
-                        delete cell.dataset.capacityOriginalPriority;
-                    }
-                });
-            });
-
-            if (!palette.length) return;
-
-            populatedRows.forEach((tr, index) => {
-                // Baris pertama (No. 1) memakai warna pertama, lalu berganti pada setiap pasien.
-                const colorIndex = index;
-                const fillColor = palette[colorIndex % palette.length];
-
-                tr.dataset.capacityGroup = String(index + 1);
-                tr.dataset.capacityColorIndex = String(colorIndex);
-
+                const hasData = registerRowHasData(tr);
+                const number = String(tr.querySelector('[data-field="nomor"]')?.value || '').trim();
+                if (hasData && (number === '1' || groupIndex < 0)) {
+                    groupIndex++;
+                    activeColor = palette[groupIndex % palette.length];
+                }
                 tr.querySelectorAll('td:not(.register-action-cell):not(.register-input-by-cell), .register-cell').forEach(cell => {
-                    // Isi manual pada sel dipertahankan; warna otomatis hanya untuk sel tanpa fill manual.
-                    if (cell.dataset.fillColor) return;
-                    if (cell.dataset.autoCapacityFill !== '1') {
-                        cell.dataset.capacityOriginalColor = cell.style.getPropertyValue('background-color');
-                        cell.dataset.capacityOriginalPriority = cell.style.getPropertyPriority('background-color');
+                    if (cell.dataset.fillColor) {
+                        cell.style.setProperty('background-color', cell.dataset.fillColor, 'important');
+                        return;
                     }
-                    cell.style.setProperty('background-color', fillColor, 'important');
+                    if (!hasData || !enabled || !activeColor) {
+                        if (cell.dataset.autoCapacityFill === '1') cell.style.removeProperty('background-color');
+                        delete cell.dataset.autoCapacityFill;
+                        return;
+                    }
+                    cell.style.setProperty('background-color', activeColor, 'important');
                     cell.dataset.autoCapacityFill = '1';
                 });
-
-                // Kolom akun input selalu mengikuti warna sel Nomor pada baris yang sama.
-                const nomorCell = tr.querySelector('[data-field="nomor"]');
-                const nomorTd = nomorCell?.closest('td');
-                const accountTd = tr.querySelector('td.register-input-by-cell');
-                const rowFill = nomorCell?.dataset.fillColor ||
-                    nomorCell?.style.getPropertyValue('background-color') ||
-                    nomorTd?.style.getPropertyValue('background-color') || fillColor;
-                if (accountTd && rowFill) {
-                    accountTd.style.setProperty('background-color', rowFill, 'important');
+                if (hasData && enabled && activeColor) {
+                    tr.dataset.capacityGroup = String(groupIndex + 1);
+                    tr.dataset.capacityColorIndex = String(groupIndex);
+                    const account = tr.querySelector('td.register-input-by-cell');
+                    if (account) account.style.setProperty('background-color', activeColor, 'important');
+                } else {
+                    delete tr.dataset.capacityGroup;
+                    delete tr.dataset.capacityColorIndex;
                 }
             });
         }
@@ -5540,8 +5546,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     return;
                 }
                 if (hasPatientData && index >= startAtIndex) {
-                    numberCell.value = String(nextNumber);
-                    nextNumber += 1;
+                    numberCell.value = String(nextNumber++);
                 }
             });
         }
@@ -5563,6 +5568,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
         let registerAutoSaveTimer = null;
         let registerAutoSaveInProgress = false;
+        let registerSaveQueued = false;
+        let registerSavePromise = Promise.resolve();
 
         function getRegisterShiftInfo() {
             const now = new Date();
@@ -5756,14 +5763,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             registerAutoSaveTimer = setTimeout(() => {
                 autoSaveRegisterSheet();
-            }, 450);
+            }, 180);
         }
 
-        function autoSaveRegisterSheet() {
-            if (registerAutoSaveInProgress) return;
+        async function autoSaveRegisterSheet() {
+            if (registerAutoSaveInProgress) { registerSaveQueued = true; return registerSavePromise; }
             const body = document.getElementById('registerSheetBody');
             if (!body || !registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) return;
             registerAutoSaveInProgress = true;
+            registerSaveQueued = false;
 
             const existingRecords = Array.isArray(db.patients) ? db.patients : [];
             const deletedIds = new Set(
@@ -5817,9 +5825,24 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             });
 
             // Persist the patients node only; do not rebuild the sheet while a user is typing.
-            saveData('patients');
-            renderRegisterPatientSearch();
-            registerAutoSaveInProgress = false;
+            // Serialize writes so rapid edits cannot finish out of order.
+            const payload = updatedRecords;
+            registerSavePromise = registerSavePromise.catch(() => {}).then(() =>
+                database.ref('rs_airan_raya/patients').set(payload)
+            );
+            try {
+                await registerSavePromise;
+                const status = document.getElementById('server-status');
+                if (status) { status.innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan'; status.className = 'text-brand-neon flex items-center gap-1.5 font-medium'; }
+            } catch (error) {
+                console.error('Gagal menyimpan register pasien:', error);
+                const status = document.getElementById('server-status');
+                if (status) { status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan'; status.className = 'text-red-500 flex items-center gap-1.5 font-medium'; }
+            } finally {
+                registerAutoSaveInProgress = false;
+                renderRegisterPatientSearch();
+                if (registerSaveQueued) queueRegisterAutoSave();
+            }
         }
 
         async function copyRegisterPatientRow(button) {
@@ -5921,6 +5944,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 );
                 if (duplicate) return alert(`No. RM ${record.rm} sudah memiliki input pada tanggal ${record.tanggal}.`);
                 record.id = tr.dataset.recordId || ('reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8));
+                tr.dataset.recordId = record.id;
+                record.inputBy = tr.dataset.inputBy || getRegisterInputAccount();
+                record.shiftLabel = tr.dataset.shiftLabel || '';
+                record.shiftColor = tr.dataset.shiftColor || '';
+                record.inputTime = tr.dataset.inputTime || '';
+                record.cellFillColors = {};
+                tr.querySelectorAll('.register-cell').forEach(cell => { const color = normalizeRegisterColor(cell.dataset.fillColor || ''); if (color) record.cellFillColors[cell.dataset.field] = color; });
                 record.mesin = registerMesinTerpilih;
                 record.tahun = registerTahunTerpilih;
                 record.bulan = registerBulanTerpilih;
@@ -5935,7 +5965,6 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             });
             db.patients = existingRecords.filter(p => !deletedIds.has(String(p.id)));
             saveData('patients');
-            renderRegisterSheetRows();
             renderRegisterPatientSearch();
             alert(`${staged.length} data pasien berhasil disimpan.`);
         }
@@ -5973,6 +6002,58 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             registerSelectionRange = { r1, r2, c1, c2 };
             registerSelectedCell = getRegisterCellAt(start.row, start.col) || null;
+            body.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
+            const corner = getRegisterCellAt(r2, c2);
+            const cornerTd = corner?.closest('td');
+            if (cornerTd) {
+                cornerTd.style.position = 'relative';
+                const handle = document.createElement('span');
+                handle.className = 'register-fill-handle';
+                handle.title = 'Tarik untuk mengisi urutan atau menyalin pola';
+                handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
+                handle.addEventListener('mousedown', event => {
+                    event.preventDefault(); event.stopPropagation();
+                    registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:c2} };
+                });
+                cornerTd.appendChild(handle);
+            }
+        }
+
+        function applyRegisterSeriesFill(target) {
+            if (!registerFillDrag || !target) return;
+            const src = registerFillDrag.source;
+            const body = document.getElementById('registerSheetBody');
+            if (!body) return;
+            const endRow = Math.max(src.r2, target.row);
+            const endCol = Math.max(src.c2, target.col);
+            while (body.children.length <= endRow) body.appendChild(createRegisterSheetRow());
+            beginRegisterUndoTransaction();
+            for (let c = src.c1; c <= endCol; c++) {
+                const sourceCol = src.c1 + ((c - src.c1) % (src.c2 - src.c1 + 1));
+                const sourceValues = [];
+                for (let r = src.r1; r <= src.r2; r++) {
+                    const v = getRegisterCellAt(r, sourceCol)?.value ?? '';
+                    sourceValues.push(v);
+                }
+                const numeric = sourceValues.map(v => v.trim() === '' ? NaN : Number(v));
+                const canSeries = sourceValues.length >= 2 && numeric.every(Number.isFinite);
+                const step = canSeries ? numeric[numeric.length - 1] - numeric[numeric.length - 2] : 0;
+                for (let r = src.r1; r <= endRow; r++) {
+                    if (r <= src.r2 && c <= src.c2) continue;
+                    const cell = getRegisterCellAt(r, c);
+                    if (!cell) continue;
+                    let value;
+                    if (canSeries && c === src.c1) value = String(numeric[numeric.length - 1] + step * (r - src.r2));
+                    else value = sourceValues[(r - src.r1) % sourceValues.length];
+                    if (cell.tagName === 'SELECT' && !Array.from(cell.options).some(o => o.value === value)) continue;
+                    cell.value = value;
+                    cell.dispatchEvent(new Event('input', {bubbles:true}));
+                }
+            }
+            applyRegisterCapacityFill();
+            ensureRegisterTrailingRows();
+            queueRegisterAutoSave();
+            endRegisterUndoTransaction();
         }
 
         function clearRegisterSelectedCells() {
@@ -6071,12 +6152,21 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             });
 
             body.addEventListener('mouseover', event => {
-                if (!registerDragStart || !event.target.classList.contains('register-cell')) return;
+                if (!event.target.classList.contains('register-cell')) return;
                 const pos = getRegisterGridCoordinates(event.target);
+                if (registerFillDrag && pos) { registerFillDrag.target = pos; return; }
+                if (!registerDragStart) return;
                 if (pos) setRegisterSelection(registerDragStart, pos);
             });
 
-            document.addEventListener('mouseup', () => { registerDragStart = null; });
+            document.addEventListener('mouseup', () => {
+                registerDragStart = null;
+                if (registerFillDrag) {
+                    const drag = registerFillDrag;
+                    registerFillDrag = null;
+                    applyRegisterSeriesFill(drag.target);
+                }
+            });
 
             body.addEventListener('input', event => {
                 if (!event.target.classList.contains('register-cell')) return;
@@ -6176,7 +6266,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             let pos = getRegisterGridCoordinates(pasteTarget);
             if (!pos) pos = getRegisterGridCoordinates(registerSelectedCell);
             if (!pos) pos = { row: 0, col: 0 };
-            const normalized = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n$/, '');
+            const normalized = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n+$/, '');
             const matrix = normalized.split('\n').map(line => line.split('\t'));
             const requiredRows = pos.row + matrix.length;
             while (body.children.length < requiredRows) body.appendChild(createRegisterSheetRow());
