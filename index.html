@@ -2491,7 +2491,18 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         </div>
                         <span class="text-[10px] text-teal-700 bg-teal-50 border border-teal-100 rounded-lg px-3 py-2">Sumber: Register Pasien</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
+                        <div>
+                            <label for="rekapPeriodeMode" class="block text-xs font-bold text-slate-600 mb-1">Tampilan Rekap</label>
+                            <select id="rekapPeriodeMode" onchange="toggleRekapPeriodeMode()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                                <option value="bulanan">Bulanan</option>
+                                <option value="harian">Harian</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="rekapHarianTanggal" class="block text-xs font-bold text-slate-600 mb-1">Tanggal Rekap Harian</label>
+                            <input id="rekapHarianTanggal" type="date" onchange="renderRekapHDBulanan()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                        </div>
                         <div>
                             <label for="rekapBulananJenis" class="block text-xs font-bold text-slate-600 mb-1">Jenis Perawatan</label>
                             <select id="rekapBulananJenis" onchange="renderRekapHDBulanan()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
@@ -4251,12 +4262,33 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             </svg>`;
         }
 
+        function toggleRekapPeriodeMode() {
+            const mode = document.getElementById('rekapPeriodeMode')?.value || 'bulanan';
+            const dailyDate = document.getElementById('rekapHarianTanggal');
+            const yearWrap = document.getElementById('rekapBulananTahun')?.parentElement;
+            const monthWrap = document.getElementById('rekapBulananBulan')?.parentElement;
+            if (dailyDate) dailyDate.parentElement.style.display = mode === 'harian' ? '' : 'none';
+            if (yearWrap) yearWrap.style.display = mode === 'bulanan' ? '' : 'none';
+            if (monthWrap) monthWrap.style.display = mode === 'bulanan' ? '' : 'none';
+            const title = document.querySelector('#rekapHDBulanan h3');
+            if (title) title.innerHTML = mode === 'harian'
+                ? '<i class="fas fa-calendar-day text-teal-600"></i> Rekap Pasien Harian'
+                : '<i class="fas fa-calendar-alt text-teal-600"></i> Rekap Pasien Bulanan';
+            renderRekapHDBulanan();
+        }
+
         function renderRekapHDBulanan() {
             const allRecords = Array.isArray(db.patients) ? db.patients : [];
             const typeSelect = document.getElementById('rekapBulananJenis');
             const yearSelect = document.getElementById('rekapBulananTahun');
             const monthSelect = document.getElementById('rekapBulananBulan');
+            const mode = document.getElementById('rekapPeriodeMode')?.value || 'bulanan';
+            const dailyDate = document.getElementById('rekapHarianTanggal');
             if (!typeSelect || !yearSelect || !monthSelect) return;
+            if (dailyDate && !dailyDate.value) {
+                const now = new Date();
+                dailyDate.value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            }
 
             const parsed = allRecords.map(record => ({ record, date: rekapGetDateParts(record) }))
                 .filter(item => item.date.year && item.date.month >= 1 && item.date.month <= 12);
@@ -4271,12 +4303,22 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 yearSelect.value = previousYear;
             }
 
-            const selectedYear = Number(yearSelect.value);
-            const selectedMonth = Number(monthSelect.value);
+            let selectedYear = Number(yearSelect.value);
+            let selectedMonth = Number(monthSelect.value);
             const selectedType = typeSelect.value;
-            const filtered = parsed.filter(item => item.date.year === selectedYear &&
-                item.date.month === selectedMonth &&
-                (selectedType === 'Semua' || rekapNormalizeCareType(item.record.jenisPerawatan) === selectedType));
+            const selectedDate = dailyDate?.value || '';
+            if (mode === 'harian' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+                const dateParts = selectedDate.split('-').map(Number);
+                selectedYear = dateParts[0];
+                selectedMonth = dateParts[1];
+            }
+            const filtered = parsed.filter(item => {
+                const matchesPeriod = mode === 'harian'
+                    ? `${item.date.year}-${String(item.date.month).padStart(2,'0')}-${String(item.date.day).padStart(2,'0')}` === selectedDate
+                    : item.date.year === selectedYear && item.date.month === selectedMonth;
+                return matchesPeriod &&
+                    (selectedType === 'Semua' || rekapNormalizeCareType(item.record.jenisPerawatan) === selectedType);
+            });
 
             const byDay = new Map();
             filtered.forEach(({record, date}) => {
@@ -4307,7 +4349,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 <tr class="border-b border-slate-100">
                     <td class="p-3 font-semibold text-slate-700">${String(row.day).padStart(2,'0')} ${rekapNamaBulan[selectedMonth-1]} ${selectedYear}</td>
                     <td class="p-3">${row.patients}</td><td class="p-3">${row.sessions}</td><td class="p-3">${row.jalan}</td><td class="p-3">${row.inap}</td>
-                </tr>`).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data untuk pilihan perawatan, tahun, dan bulan ini.</td></tr>';
+                </tr>`).join('') : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data untuk ${mode === 'harian' ? 'tanggal' : 'periode'} yang dipilih.</td></tr>`;
         }
 
         function renderRekapHDPatientList() {
@@ -4506,7 +4548,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
 
             if (pageId === 'rekapLayanan') {
-                renderRekapHDBulanan();
+                toggleRekapPeriodeMode();
             }
             if (pageId === 'rekapRiwayat') {
                 renderRekapHDPatientList();
@@ -5048,6 +5090,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     cell.style.setProperty('background-color', color, 'important');
                     cell.dataset.fillColor = color;
                     td.dataset.fillColor = color;
+                    // Warna manual harus menang dari warna otomatis pada baris.
+                    delete cell.dataset.autoCapacityFill;
+                    delete cell.dataset.capacityOriginalColor;
+                    delete cell.dataset.capacityOriginalPriority;
+                    delete td.dataset.autoCapacityFill;
+                    delete td.dataset.capacityOriginalColor;
+                    delete td.dataset.capacityOriginalPriority;
                     const tr = td.parentElement;
                     tr.dataset.manualFill = '1';
                 }
@@ -5218,8 +5267,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             return registerSheetFields.some(field => record[field.key] !== undefined && record[field.key] !== '');
         }
 
-        // Warna otomatis dibagi per kelompok 15 pasien berdasarkan urutan baris.
-        // Kelompok pertama kuning, kelompok kedua warna berbeda, dan seterusnya.
+        // Warna otomatis berubah pada setiap baris pasien, dimulai dari nomor 1.
+        // Urutan warna mengikuti urutan baris register dari atas ke bawah.
         function applyRegisterCapacityFill() {
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
@@ -5228,7 +5277,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const rows = Array.from(body.querySelectorAll('tr.register-data-row'));
             const populatedRows = rows.filter(tr => registerRowHasData(tr));
 
-            // Palet pastel dengan banyak variasi: satu warna untuk setiap kelompok 15 pasien.
+            // Palet pastel: setiap pasien mendapat warna fill berbeda secara berurutan.
             const capacityPalette = [
                 '#FFF2B2', '#DCEBFF', '#DDF3DF', '#FCE0E8', '#E9E0FF',
                 '#FFE5CC', '#D5F2F0', '#F4E4C8', '#E1E8F0', '#F3DDF5',
@@ -5260,13 +5309,16 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!palette.length) return;
 
             populatedRows.forEach((tr, index) => {
-                const groupIndex = Math.floor(index / 15);
-                const fillColor = palette[groupIndex % palette.length];
+                // Baris pertama (No. 1) memakai warna pertama, lalu berganti pada setiap pasien.
+                const colorIndex = index;
+                const fillColor = palette[colorIndex % palette.length];
 
-                tr.classList.add(machine === 'nipro' ? 'register-capacity-nipro' : 'register-capacity-fresenius');
-                tr.dataset.capacityGroup = String(groupIndex + 1);
+                tr.dataset.capacityGroup = String(index + 1);
+                tr.dataset.capacityColorIndex = String(colorIndex);
 
                 tr.querySelectorAll('td:not(.register-action-cell), .register-cell').forEach(cell => {
+                    // Isi manual pada sel dipertahankan; warna otomatis hanya untuk sel tanpa fill manual.
+                    if (cell.dataset.fillColor) return;
                     if (cell.dataset.autoCapacityFill !== '1') {
                         cell.dataset.capacityOriginalColor = cell.style.getPropertyValue('background-color');
                         cell.dataset.capacityOriginalPriority = cell.style.getPropertyPriority('background-color');
@@ -6832,13 +6884,18 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             document.getElementById('dashPerawatAktif').innerText = db.nurses.length;
             const dashboardNow = new Date();
             const monthlyRegisterRecords = (db.patients || []).filter(p => {
+                // Hanya hitung catatan pasien yang benar-benar terisi, bukan objek kosong/parsial.
+                const hasIdentity = String(p.nama || '').trim() !== '' && String(p.rm || '').trim() !== '';
+                const machineValid = p.mesin === 'Nipro' || p.mesin === 'Fresenius';
                 const d = p.tanggal || p.tgl || '';
-                if (!d) return false;
+                if (!hasIdentity || !machineValid || !d) return false;
                 const parsed = new Date(d + (String(d).length === 10 ? 'T00:00:00' : ''));
-                return parsed.getMonth() === dashboardNow.getMonth() && parsed.getFullYear() === dashboardNow.getFullYear();
+                return !Number.isNaN(parsed.getTime()) &&
+                    parsed.getMonth() === dashboardNow.getMonth() &&
+                    parsed.getFullYear() === dashboardNow.getFullYear();
             });
-            const monthlyNipro = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Nipro').map(p => String(p.rm || p.id))).size;
-            const monthlyFresenius = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Fresenius').map(p => String(p.rm || p.id))).size;
+            const monthlyNipro = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Nipro').map(p => String(p.rm).trim())).size;
+            const monthlyFresenius = new Set(monthlyRegisterRecords.filter(p => p.mesin === 'Fresenius').map(p => String(p.rm).trim())).size;
             document.getElementById('dashPasienBulan').innerText = monthlyNipro + monthlyFresenius;
             const monthlyNiproEl = document.getElementById('dashPasienNiproBulan');
             const monthlyFreseniusEl = document.getElementById('dashPasienFreseniusBulan');
@@ -6981,60 +7038,73 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
 <script>
 (function initRegisterColumnResizing() {
-    // Satu konfigurasi lebar bersama untuk semua mesin, tahun, dan bulan pada browser ini.
+    // Lebar kolom disimpan di Firebase agar berlaku lintas perangkat dan akun.
     const STORAGE_KEY = 'airan_register_global_column_widths_v2';
+    const FIREBASE_PATH = 'rs_airan_raya/registerSettings/columnWidths';
     const TABLE_SELECTOR = '#formRegisterPasien .register-sheet';
+    let sharedWidths = {};
+    let firebaseListenerAttached = false;
 
     function getTables() {
         return Array.from(document.querySelectorAll(TABLE_SELECTOR));
     }
     function isAdmin() {
-        // Role class is set by the main application from its authenticated currentUser.
         return !!document.body && document.body.classList.contains('register-admin');
-    }
-    function updateAdminClass() {
-        // Do not infer roles from browser globals; applyRoleUI owns this class.
     }
     function columnKey(th) {
         return (th.dataset.widthKey || th.textContent || '')
             .replace(/\s+/g, ' ').trim().toLowerCase();
     }
-    function readWidths() {
+    function readLocalWidths() {
         try {
             const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
             return value && typeof value === 'object' ? value : {};
         } catch (_) { return {}; }
     }
     function applyWidthToColumn(table, key, width) {
-        if (!(width >= 38 && width <= 600)) return;
+        const numericWidth = Number(width);
+        if (!(numericWidth >= 38 && numericWidth <= 600)) return;
         const headers = Array.from(table.querySelectorAll('thead th'));
         const index = headers.findIndex(th => columnKey(th) === key);
         if (index < 0) return;
         const th = headers[index];
         [th, ...Array.from(table.querySelectorAll('tbody tr')).map(tr => tr.children[index]).filter(Boolean)]
             .forEach(cell => {
-                cell.style.setProperty('width', width + 'px', 'important');
-                cell.style.setProperty('min-width', width + 'px', 'important');
-                cell.style.setProperty('max-width', width + 'px', 'important');
+                cell.style.setProperty('width', numericWidth + 'px', 'important');
+                cell.style.setProperty('min-width', numericWidth + 'px', 'important');
+                cell.style.setProperty('max-width', numericWidth + 'px', 'important');
                 cell.style.setProperty('box-sizing', 'border-box', 'important');
             });
     }
     function restoreWidths(table) {
-        const saved = readWidths();
-        Object.entries(saved).forEach(([key, width]) => applyWidthToColumn(table, key, Number(width)));
+        Object.entries(sharedWidths).forEach(([key, width]) => applyWidthToColumn(table, key, width));
+    }
+    function applySharedWidthsToAllTables() {
+        getTables().forEach(restoreWidths);
     }
     function saveWidthForAllTables(key, width) {
-        const saved = readWidths();
-        saved[key] = Math.round(width);
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (_) {}
-        getTables().forEach(table => applyWidthToColumn(table, key, width));
+        if (!isAdmin()) return;
+        const numericWidth = Math.round(Number(width));
+        if (!(numericWidth >= 38 && numericWidth <= 600)) return;
+
+        sharedWidths = { ...sharedWidths, [key]: numericWidth };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
+        applySharedWidthsToAllTables();
+
+        // Node khusus agar penyimpanan tidak menimpa data pasien atau konfigurasi lain.
+        if (typeof database !== 'undefined' && database) {
+            database.ref(FIREBASE_PATH).set(sharedWidths).catch(error => {
+                console.error('Gagal menyimpan lebar kolom register ke Firebase:', error);
+            });
+        }
     }
     function attach(table) {
-        updateAdminClass();
         if (!isAdmin()) {
             table.querySelectorAll('.register-column-resizer').forEach(el => el.remove());
+            restoreWidths(table);
             return;
         }
+
         const headers = Array.from(table.querySelectorAll('thead th'));
         headers.forEach(th => {
             if (th.querySelector('.register-column-resizer')) return;
@@ -7046,7 +7116,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
             const grip = document.createElement('span');
             grip.className = 'register-column-resizer';
-            grip.title = 'Geser untuk mengatur lebar kolom (berlaku untuk semua mesin, tahun, dan bulan)';
+            grip.title = 'Geser untuk mengatur lebar kolom (berlaku untuk semua akun, mesin, tahun, dan bulan)';
             grip.setAttribute('aria-label', 'Atur lebar kolom');
             grip.style.cssText = 'position:absolute;top:0;right:-2px;width:8px;height:100%;cursor:col-resize;z-index:20;touch-action:none;';
             grip.addEventListener('pointerdown', event => {
@@ -7058,8 +7128,9 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const move = e => {
                     const width = Math.max(38, Math.min(600, startWidth + e.clientX - startX));
                     applyWidthToColumn(table, key, width);
-                    // Keep the same named column synchronized if the view has more than one table.
-                    getTables().forEach(other => { if (other !== table) applyWidthToColumn(other, key, width); });
+                    getTables().forEach(other => {
+                        if (other !== table) applyWidthToColumn(other, key, width);
+                    });
                 };
                 const up = () => {
                     document.removeEventListener('pointermove', move);
@@ -7073,10 +7144,52 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         });
         restoreWidths(table);
     }
-    function init() {
-        updateAdminClass();
-        getTables().forEach(attach);
+    function initFirebaseSync() {
+        if (firebaseListenerAttached || typeof database === 'undefined' || !database) return;
+        firebaseListenerAttached = true;
+
+        database.ref(FIREBASE_PATH).on('value', snapshot => {
+            const remote = snapshot.val();
+            if (remote && typeof remote === 'object') {
+                sharedWidths = remote;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
+            } else {
+                // Migrasi setelan lama milik admin jika node Firebase belum berisi data.
+                const legacy = readLocalWidths();
+                if (isAdmin() && Object.keys(legacy).length) {
+                    sharedWidths = legacy;
+                    database.ref(FIREBASE_PATH).set(sharedWidths).catch(error => {
+                        console.error('Gagal migrasi lebar kolom register:', error);
+                    });
+                } else {
+                    sharedWidths = {};
+                }
+            }
+            applySharedWidthsToAllTables();
+        }, error => {
+            console.error('Gagal membaca lebar kolom register dari Firebase:', error);
+            sharedWidths = readLocalWidths();
+            applySharedWidthsToAllTables();
+        });
     }
+    function init() {
+        initFirebaseSync();
+
+        // Jika Firebase belum memiliki konfigurasi, migrasikan lebar lokal saat admin masuk.
+        if (firebaseListenerAttached && isAdmin() && !Object.keys(sharedWidths).length) {
+            const legacy = readLocalWidths();
+            if (Object.keys(legacy).length) {
+                sharedWidths = legacy;
+                database.ref(FIREBASE_PATH).set(sharedWidths).catch(error => {
+                    console.error('Gagal menyinkronkan setelan lebar kolom lama:', error);
+                });
+            }
+        }
+
+        getTables().forEach(attach);
+        applySharedWidthsToAllTables();
+    }
+
     window.refreshRegisterColumnPermissions = init;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
@@ -7089,10 +7202,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver);
     else startObserver();
 
-    // If a table is re-rendered after switching machine/year/month, reapply shared widths.
     window.addEventListener('storage', event => {
         if (event.key !== STORAGE_KEY) return;
-        getTables().forEach(restoreWidths);
+        sharedWidths = readLocalWidths();
+        applySharedWidthsToAllTables();
     });
 })();
 </script>
