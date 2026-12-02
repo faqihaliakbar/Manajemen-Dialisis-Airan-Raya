@@ -3521,7 +3521,21 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             updateDashboardPatientCounts();
             if (!document.getElementById('registerPatientPicker')?.classList.contains('hidden')) renderRegisterPatientPickerResults();
             const editingRegisterNow = !!document.activeElement?.classList?.contains('register-cell');
-            if(currentUser) { applyRoleUI(); if (!editingRegisterNow) refreshUI(); }
+            if(currentUser) {
+                applyRoleUI();
+                if (!editingRegisterNow) refreshUI();
+
+                // Saat halaman direfresh, navigasi register dapat pulih lebih dahulu
+                // daripada data Firebase. Setelah data pasien diterima, render ulang
+                // lembar pengisian dari rekaman tersimpan agar tidak tampak kosong.
+                const registerPageActive = document.getElementById('registerPasien')?.classList.contains('active');
+                const registerFormVisible = document.getElementById('registerFormStep') &&
+                    !document.getElementById('registerFormStep').classList.contains('hidden');
+                if (registerPageActive && registerFormVisible && !editingRegisterNow &&
+                    registerMesinTerpilih && registerTahunTerpilih && registerBulanTerpilih) {
+                    renderRegisterSheetRows();
+                }
+            }
             mandatoryPasswordCheck();
             renderDenahMesin(); 
         });
@@ -5955,7 +5969,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         async function autoSaveRegisterSheet() {
-            if (registerAutoSaveInProgress) { registerSaveQueued = true; return registerSavePromise; }
+            if (registerAutoSaveInProgress) {
+                registerSaveQueued = true;
+                return registerSavePromise;
+            }
             const body = document.getElementById('registerSheetBody');
             if (!body || !registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) return;
             registerAutoSaveInProgress = true;
@@ -6016,7 +6033,17 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
             // Persist the patients node only; do not rebuild the sheet while a user is typing.
             // Serialize writes so rapid edits cannot finish out of order.
-            const payload = updatedRecords;
+            const payload = updatedRecords.map(record => ({ ...record }));
+            if (typeof database === 'undefined' || !database) {
+                registerLastSaveError = new Error('Koneksi database belum tersedia');
+                const status = document.getElementById('server-status');
+                if (status) {
+                    status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Belum tersimpan';
+                    status.className = 'text-red-500 flex items-center gap-1.5 font-medium';
+                }
+                registerAutoSaveInProgress = false;
+                return;
+            }
             registerSavePromise = registerSavePromise.catch(() => {}).then(() =>
                 database.ref('rs_airan_raya/patients').set(payload)
             );
@@ -6303,31 +6330,60 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             endRegisterUndoTransaction();
         }
 
-        function deleteRegisterSelectedRows() {
-            pushRegisterUndoState();
+        async function deleteRegisterSelectedRows() {
             const body = document.getElementById('registerSheetBody');
             if (!body || !registerSelectionRange) return;
+
             const { r1, r2 } = registerSelectionRange;
-            const selectedRows = Array.from(body.querySelectorAll('tr')).slice(r1, r2 + 1);
+            const allRows = Array.from(body.querySelectorAll('tr.register-data-row'));
+            const selectedRows = allRows.slice(Math.max(0, r1), Math.min(allRows.length, r2 + 1));
             const rowsWithData = selectedRows.filter(registerRowHasData);
-            if (!rowsWithData.length) return;
+            if (!rowsWithData.length) {
+                registerSelectionRange = null;
+                registerSelectedCell = null;
+                return;
+            }
 
             if (!confirm(`Hapus ${rowsWithData.length} baris pasien beserta seluruh isinya?`)) return;
+
             if (registerAutoSaveTimer) {
                 clearTimeout(registerAutoSaveTimer);
                 registerAutoSaveTimer = null;
             }
+
             const ids = new Set(rowsWithData.map(tr => String(tr.dataset.recordId || '')).filter(Boolean));
+            // Remove rows from the visible sheet first, then persist the full remaining
+            // patient collection so deleted rows cannot reappear after a refresh.
+            rowsWithData.forEach(tr => tr.remove());
             if (ids.size) {
-                db.patients = (db.patients || []).filter(p => !ids.has(String(p.id)));
-                saveData('patients');
+                db.patients = (db.patients || []).filter(record => !ids.has(String(record.id)));
             }
-            selectedRows.forEach(tr => tr.remove());
+
             registerSelectionRange = null;
+            registerSelectedCell = null;
             registerSelectedCell = null;
             ensureRegisterTrailingRows();
             updateRegisterRowNumbers();
+            applyRegisterCapacityFill();
             renderRegisterPatientSearch();
+
+            try {
+                if (typeof database === 'undefined' || !database) throw new Error('Database tidak tersedia');
+                await database.ref('rs_airan_raya/patients').set(db.patients || []);
+                const status = document.getElementById('server-status');
+                if (status) {
+                    status.innerHTML = '<i class="fas fa-check-circle"></i> Baris berhasil dihapus';
+                    status.className = 'text-brand-neon flex items-center gap-1.5 font-medium';
+                }
+            } catch (error) {
+                console.error('Gagal menyimpan penghapusan baris:', error);
+                const status = document.getElementById('server-status');
+                if (status) {
+                    status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan penghapusan';
+                    status.className = 'text-red-500 flex items-center gap-1.5 font-medium';
+                }
+                alert('Baris sudah dihapus dari tampilan, tetapi perubahan belum tersimpan ke server. Periksa koneksi lalu coba simpan kembali.');
+            }
         }
 
         function initRegisterSpreadsheetClipboard() {
@@ -6336,32 +6392,33 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!sheet || !body || sheet.dataset.clipboardReady === '1') return;
             sheet.dataset.clipboardReady = '1';
 
-            body.addEventListener('keydown', event => {
+            document.addEventListener('keydown', event => {
                 if (event.key !== 'Delete' && event.key !== 'Backspace') return;
                 if (!registerSelectionRange) return;
+                const registerPage = document.getElementById('registerPasien');
+                if (!registerPage?.classList.contains('active')) return;
 
                 const active = document.activeElement;
-                if (!active || !active.classList.contains('register-cell')) return;
+                const isRegisterCellFocused = !!active?.classList?.contains('register-cell');
+                const isRegisterSelectionFocused = !!active?.closest?.('#registerSheetBody');
+                if (!isRegisterCellFocused && !isRegisterSelectionFocused) return;
 
                 const { r1, r2, c1, c2 } = registerSelectionRange;
                 const isDraggedRange = r1 !== r2 || c1 !== c2;
 
                 if (event.key === 'Backspace') {
-                    // Backspace pada blok drag menghapus seluruh baris yang tersentuh.
-                    // Untuk satu sel biasa, perilaku hapus karakter tetap normal.
                     if (!isDraggedRange) return;
                     event.preventDefault();
-                    event.stopPropagation();
+                    event.stopImmediatePropagation();
                     deleteRegisterSelectedRows();
                     return;
                 }
 
-                // Delete hanya mengosongkan isi sel terpilih; warna dan format dipertahankan.
                 event.preventDefault();
-                event.stopPropagation();
+                event.stopImmediatePropagation();
                 clearRegisterSelectedCells();
                 registerSelectedCell?.focus();
-            });
+            }, true);
 
             body.addEventListener('focusin', event => {
                 if (event.target.classList.contains('register-cell')) {
@@ -6387,6 +6444,14 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const pos = getRegisterGridCoordinates(event.target);
                 if (!registerDragStart) return;
                 if (pos) setRegisterSelection(registerDragStart, pos);
+            });
+
+            // Simpan elemen fokus terakhir pada sheet agar shortcut tetap bekerja
+            // sesudah pointer dilepas dari area seleksi.
+            body.addEventListener('mouseup', () => {
+                if (registerSelectedCell && document.activeElement !== registerSelectedCell) {
+                    registerSelectedCell.focus({ preventScroll: true });
+                }
             });
 
             document.addEventListener('pointermove', event => {
