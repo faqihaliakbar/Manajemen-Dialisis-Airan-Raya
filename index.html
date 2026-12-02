@@ -1609,8 +1609,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             position:relative;
             display:block;
             width:100%;
-            min-height:116px;
-            padding:16px 17px;
+            min-height:148px;
+            padding:19px 19px;
             border:1.5px solid #d7e1ea !important;
             border-radius:16px !important;
             background:linear-gradient(145deg,#ffffff 0%,#f8fbfd 100%) !important;
@@ -1631,7 +1631,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
         #rekapRiwayat .rekap-patient-card strong {
             color:#172b3c;
-            font-size:13px;
+            font-size:14px;
             line-height:1.4;
             letter-spacing:-.01em;
         }
@@ -1851,19 +1851,19 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
         #rekapRiwayat .rekap-riwayat-back:hover { background:#f8fafc; border-color:#b9cbd6; color:#0f766e; }
         #rekapRiwayat .rekap-riwayat-overview {
-            display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:15px;
+            display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; margin-bottom:18px;
         }
         #rekapRiwayat .rekap-riwayat-overview-card {
             display:grid; grid-template-columns:35px minmax(0,1fr); grid-template-rows:auto auto;
-            align-items:center; column-gap:10px; row-gap:2px; padding:12px 13px;
-            border:1px solid #e5edf1; border-radius:14px; background:#fff; min-width:0;
+            align-items:center; column-gap:12px; row-gap:4px; padding:16px 15px;
+            min-height:88px; border:1px solid #e5edf1; border-radius:15px; background:#fff; min-width:0;
         }
         #rekapRiwayat .rekap-riwayat-overview-icon {
-            grid-row:1 / span 2; display:grid; place-items:center; width:35px; height:35px;
-            border-radius:10px; background:#f0fdfa; color:#0d9488; font-size:13px;
+            grid-row:1 / span 2; display:grid; place-items:center; width:42px; height:42px;
+            border-radius:12px; background:#f0fdfa; color:#0d9488; font-size:15px;
         }
-        #rekapRiwayat .rekap-riwayat-overview-label { color:#64748b; font-size:9px; font-weight:800; line-height:1.3; }
-        #rekapRiwayat .rekap-riwayat-overview-card strong { color:#183548; font-size:21px; line-height:1.15; font-weight:900; font-variant-numeric:tabular-nums; }
+        #rekapRiwayat .rekap-riwayat-overview-label { color:#64748b; font-size:10px; font-weight:800; line-height:1.35; }
+        #rekapRiwayat .rekap-riwayat-overview-card strong { color:#183548; font-size:25px; line-height:1.15; font-weight:900; font-variant-numeric:tabular-nums; }
         #rekapRiwayat .rekap-overview-active .rekap-riwayat-overview-icon { color:#15803d; background:#ecfdf3; }
         #rekapRiwayat .rekap-overview-inactive .rekap-riwayat-overview-icon { color:#b45309; background:#fff7e8; }
         #rekapRiwayat .rekap-overview-moved .rekap-riwayat-overview-icon { color:#475569; background:#f1f5f9; }
@@ -1890,7 +1890,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         #rekapRiwayat .rekap-riwayat-search-field label { display:block; margin-bottom:6px; color:#536579; font-size:10px; font-weight:800; }
         #rekapRiwayat .rekap-riwayat-input-wrap { position:relative; }
         #rekapRiwayat .rekap-riwayat-input-wrap > i {
-            position:absolute; left:13px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:12px; pointer-events:none;
+            position:absolute; left:15px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:13px; pointer-events:none;
         }
         #rekapRiwayat #rekapHDSearch,
         #rekapRiwayat #rekapHDPatientSelect {
@@ -1898,7 +1898,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             border-radius:11px; background:#fff; color:#334155; font-size:11px; outline:none;
             box-shadow:0 1px 2px rgba(15,23,42,.025); transition:border-color .15s,box-shadow .15s;
         }
-        #rekapRiwayat #rekapHDSearch { padding-left:36px; }
+        #rekapRiwayat #rekapHDSearch { padding-left:44px; }
         #rekapRiwayat #rekapHDSearch:focus,
         #rekapRiwayat #rekapHDPatientSelect:focus { border-color:#14b8a6; box-shadow:0 0 0 3px rgba(20,184,166,.11); }
         #rekapRiwayat .rekap-riwayat-list-heading { align-items:center; margin:22px 0 11px; }
@@ -1907,7 +1907,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         #rekapRiwayat #rekapHDPatientResultCount { color:#64748b; font-size:9px; font-weight:800; }
         #rekapRiwayat .rekap-riwayat-patient-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
         #rekapRiwayat .rekap-patient-card {
-            display:block; width:100%; min-width:0; min-height:130px; padding:14px;
+            display:block; width:100%; min-width:0; min-height:145px; padding:16px;
             border:1px solid #e1e9ee !important; border-radius:14px !important; background:#fff !important;
             box-shadow:0 2px 7px rgba(15,23,42,.035); text-align:left; transition:.18s ease;
         }
@@ -2045,6 +2045,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             #rekapRiwayat .rekap-riwayat-search-grid { grid-template-columns:1fr; }
             #rekapRiwayat .rekap-riwayat-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
             #rekapRiwayat .rekap-riwayat-patient-grid { grid-template-columns:1fr; }
+            #rekapRiwayat .rekap-patient-card { min-height:136px; padding:16px; }
             .rekap-hd-modal .rekap-patient-profile-top { align-items:flex-start; flex-wrap:wrap; }
             .rekap-hd-modal .rekap-patient-profile-status { margin-left:61px; align-items:flex-start; max-width:none; text-align:left; }
             .rekap-hd-modal .rekap-patient-identity-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -2061,8 +2062,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             #rekapRiwayat .rekap-riwayat-heading h3 { font-size:18px; }
             #rekapRiwayat .rekap-riwayat-heading p { font-size:10px; }
             #rekapRiwayat .rekap-riwayat-back { padding:8px 9px; font-size:9px; }
-            #rekapRiwayat .rekap-riwayat-overview-card { padding:10px; column-gap:7px; }
-            #rekapRiwayat .rekap-riwayat-overview-card strong { font-size:19px; }
+            #rekapRiwayat .rekap-riwayat-overview-card { min-height:78px; padding:12px 11px; column-gap:8px; }
+            #rekapRiwayat .rekap-riwayat-overview-icon { width:36px; height:36px; }
+            #rekapRiwayat .rekap-riwayat-overview-card strong { font-size:22px; }
+            #rekapRiwayat #rekapHDSearch { padding-left:42px; }
             #rekapRiwayat .rekap-riwayat-search-count { display:none; }
             .rekap-hd-modal .rekap-patient-profile-card { padding:13px; }
             .rekap-hd-modal .rekap-patient-profile-name h3 { font-size:15px; }
@@ -2081,6 +2084,33 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
             padding:5px 9px; border:1px solid transparent; border-radius:999px;
             font-size:9px; font-weight:850; line-height:1.2; white-space:nowrap;
+        }
+
+    
+        #rekapRiwayat .rekap-riwayat-overview-card {
+            width:100%; text-align:left; cursor:pointer; color:inherit;
+            transition:border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+        }
+        #rekapRiwayat .rekap-riwayat-overview-card:hover {
+            border-color:#99d9ce; box-shadow:0 5px 15px rgba(13,148,136,.09); transform:translateY(-1px);
+        }
+        #rekapRiwayat .rekap-riwayat-overview-card.is-filter-selected {
+            border:1.5px solid #0d9488; box-shadow:0 0 0 3px rgba(13,148,136,.09);
+            background:#f5fcfa;
+        }
+        #rekapRiwayat .rekap-patient-card-status-note {
+            display:block; margin-top:8px; padding-top:7px; border-top:1px dashed #e7edf1;
+            color:#718096; font-size:8px; line-height:1.45; overflow-wrap:anywhere;
+        }
+        #rekapRiwayat .rekap-patient-card-status-note:empty { display:none; }
+
+    
+        /* Jarak ikon pencarian dari teks placeholder dibuat konsisten di desktop dan mobile. */
+        #rekapRiwayat .rekap-riwayat-input-wrap > #rekapHDSearch {
+            padding-left:56px !important;
+        }
+        #rekapRiwayat .rekap-riwayat-input-wrap > i {
+            left:17px;
         }
 
     </style>
@@ -3256,7 +3286,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <div class="register-guide-content">
                                                         <div class="register-guide-sequence">
                                 <b>Urutan menu yang ditekan</b>
-                                <p>Dashboard → <strong>Register Pasien</strong> → <strong>Pilih Mesin</strong> → <strong>Pilih Tahun</strong> → <strong>Jenis Perawatan</strong> → <strong>Pilih Bulan</strong> → <strong>Isi Spreadsheet</strong>.</p>
+                                <p>Dashboard → <strong>Register Pasien</strong> → <strong>Pilih Mesin</strong> → <strong>Pilih Tahun</strong> → <strong>Pilih Bulan</strong> → <strong>Jenis Perawatan</strong> → <strong>Isi Spreadsheet</strong>.</p>
                                 <small>Setiap pilihan akan membuka tahap berikutnya. Gunakan tombol Kembali jika ingin mengubah pilihan sebelumnya.</small>
                             </div>
 <div class="register-guide-alert">
@@ -3268,8 +3298,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             <ol>
                                 <li><b>Pilih mesin:</b> pilih <b>Nipro</b> atau <b>Fresenius</b> sesuai mesin yang digunakan pasien.</li>
                                 <li><b>Pilih tahun:</b> pilih tahun pencatatan yang sesuai.</li>
-                                <li><b>Pilih jenis perawatan:</b> pilih <b>Rawat Jalan</b> atau <b>Rawat Inap</b>.</li>
-                                <li><b>Pilih bulan:</b> pilih bulan pelayanan yang akan dicatat. Sistem kemudian membuka lembar register sesuai pilihan tersebut.</li>
+                                <li><b>Pilih bulan:</b> pilih bulan pelayanan yang akan dicatat.</li>
+                                <li><b>Pilih jenis perawatan:</b> pilih <b>Rawat Jalan</b> atau <b>Rawat Inap</b>. Lembar register yang sesuai akan langsung terbuka.</li>
                             </ol>
 
                             <h4><span>2</span> Isi data pada spreadsheet</h4>
@@ -3336,29 +3366,29 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <div class="min-w-0 flex-1">
                                     <div class="register-eyebrow">UNIT HEMODIALISIS</div>
                                     <h3 class="font-bold text-2xl text-slate-800 tracking-tight">Register Pasien</h3>
-                                    <p class="text-sm text-slate-500 mt-1">Pilih mesin, periode, dan jenis perawatan untuk membuka lembar registrasi.</p>
+                                    <p class="text-sm text-slate-500 mt-1">Pilih mesin, tahun, bulan, dan jenis perawatan untuk membuka lembar registrasi.</p>
                                 </div>
                                 <div class="hidden sm:flex register-secure-label"><i class="fas fa-shield-alt mr-2"></i> Data pasien</div>
                             </div>
                         </div>
 
                         <div class="register-stepper mb-8" aria-label="Tahapan registrasi">
-                            <div class="register-step-indicator is-active" data-register-step="machine"><span>1</span><small>Mesin</small></div>
+                            <div class="register-step-indicator is-active is-current" data-register-step="machine" aria-current="step"><span>1</span><small>Mesin</small></div>
                             <div class="register-step-line"></div>
-                            <div class="register-step-indicator" data-register-step="year"><span>2</span><small>Tahun</small></div>
+                            <div class="register-step-indicator" data-register-step="year" aria-current="false"><span>2</span><small>Tahun</small></div>
                             <div class="register-step-line"></div>
-                            <div class="register-step-indicator" data-register-step="care"><span>3</span><small>Perawatan</small></div>
+                            <div class="register-step-indicator" data-register-step="month" aria-current="false"><span>3</span><small>Bulan</small></div>
                             <div class="register-step-line"></div>
-                            <div class="register-step-indicator" data-register-step="month"><span>4</span><small>Bulan</small></div>
+                            <div class="register-step-indicator" data-register-step="care" aria-current="false"><span>4</span><small>Perawatan</small></div>
                         </div>
 
                         <div id="registerMachineStep" class="mb-7">
                             <div class="register-section-heading"><span class="register-section-number">01</span><div><h4>Pilih Jenis Mesin</h4><p>Tentukan perangkat dialisis yang digunakan.</p></div></div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <button type="button" id="btnRegisterNipro" onclick="pilihMesinRegister('Nipro')" class="register-machine-card register-machine-nipro">
+                            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                                <button type="button" id="btnRegisterNipro" data-register-machine="Nipro" aria-pressed="false" onclick="pilihMesinRegister('Nipro')" class="register-machine-card register-machine-nipro">
                                     <span class="register-machine-icon"><i class="fas fa-hospital"></i></span><span class="register-machine-copy"><strong>Nipro</strong><small>Sistem mesin dialisis Nipro</small></span><i class="fas fa-arrow-right register-machine-arrow"></i>
                                 </button>
-                                <button type="button" id="btnRegisterFresenius" onclick="pilihMesinRegister('Fresenius')" class="register-machine-card register-machine-fresenius">
+                                <button type="button" id="btnRegisterFresenius" data-register-machine="Fresenius" aria-pressed="false" onclick="pilihMesinRegister('Fresenius')" class="register-machine-card register-machine-fresenius">
                                     <span class="register-machine-icon"><i class="fas fa-hospital"></i></span><span class="register-machine-copy"><strong>Fresenius</strong><small>Sistem mesin dialisis Fresenius</small></span><i class="fas fa-arrow-right register-machine-arrow"></i>
                                 </button>
                             </div>
@@ -3369,49 +3399,55 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <div class="register-section-heading"><span class="register-section-number">02</span><div><h4>Pilih Tahun Registrasi</h4><p>Tentukan tahun pencatatan pasien.</p></div></div>
                                 <span id="registerSelectedMachine" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
                             </div>
-                            <div id="registerYearButtons" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                <button type="button" onclick="pilihTahunRegister(2023)" class="register-year-btn">2023</button>
-                                <button type="button" onclick="pilihTahunRegister(2024)" class="register-year-btn">2024</button>
-                                <button type="button" onclick="pilihTahunRegister(2025)" class="register-year-btn">2025</button>
-                                <button type="button" onclick="pilihTahunRegister(2026)" class="register-year-btn">2026</button>
-                                <button type="button" onclick="pilihTahunRegister(2027)" class="register-year-btn">2027</button>
-                                <button type="button" onclick="pilihTahunRegister(2028)" class="register-year-btn">2028</button>
-                                <button type="button" onclick="pilihTahunRegister(2029)" class="register-year-btn">2029</button>
-                                <button type="button" onclick="pilihTahunRegister(2030)" class="register-year-btn">2030</button>
-                            </div>
-                        </div>
-
-                        <div id="registerCareTypeStep" class="mb-7 hidden">
-                            <div class="flex items-center justify-between gap-3 mb-3">
-                                <div class="register-section-heading"><span class="register-section-number">03</span><div><h4>Pilih Jenis Perawatan</h4><p>Pilih kategori layanan pasien.</p></div></div>
-                                <span id="registerCareYearLabel" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <button type="button" onclick="pilihJenisPerawatanRegister('Rawat Jalan')" class="rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-700 p-4 font-bold hover:bg-emerald-100">Rawat Jalan</button>
-                                <button type="button" onclick="pilihJenisPerawatanRegister('Rawat Inap')" class="rounded-xl border-2 border-violet-200 bg-violet-50 text-violet-700 p-4 font-bold hover:bg-violet-100">Rawat Inap</button>
+                            <div id="registerYearButtons" class="grid grid-cols-4 gap-2 sm:gap-3">
+                                <button type="button" data-register-year="2023" aria-pressed="false" onclick="pilihTahunRegister(2023)" class="register-year-btn">2023</button>
+                                <button type="button" data-register-year="2024" aria-pressed="false" onclick="pilihTahunRegister(2024)" class="register-year-btn">2024</button>
+                                <button type="button" data-register-year="2025" aria-pressed="false" onclick="pilihTahunRegister(2025)" class="register-year-btn">2025</button>
+                                <button type="button" data-register-year="2026" aria-pressed="false" onclick="pilihTahunRegister(2026)" class="register-year-btn">2026</button>
+                                <button type="button" data-register-year="2027" aria-pressed="false" onclick="pilihTahunRegister(2027)" class="register-year-btn">2027</button>
+                                <button type="button" data-register-year="2028" aria-pressed="false" onclick="pilihTahunRegister(2028)" class="register-year-btn">2028</button>
+                                <button type="button" data-register-year="2029" aria-pressed="false" onclick="pilihTahunRegister(2029)" class="register-year-btn">2029</button>
+                                <button type="button" data-register-year="2030" aria-pressed="false" onclick="pilihTahunRegister(2030)" class="register-year-btn">2030</button>
                             </div>
                         </div>
 
                         <div id="registerMonthStep" class="mb-7 hidden">
                             <div class="flex items-center justify-between gap-3 mb-3">
-                                <div>
-                                    <div class="register-section-heading"><span class="register-section-number">04</span><div><h4>Pilih Bulan Registrasi</h4><p>Pilih bulan untuk membuka lembar data pasien.</p></div></div>
-                                </div>
+                                <div class="register-section-heading"><span class="register-section-number">03</span><div><h4>Pilih Bulan Registrasi</h4><p>Pilih bulan pelayanan yang akan dicatat.</p></div></div>
                                 <span id="registerSelectedYear" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
                             </div>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" id="registerMonthButtons">
-                                <button type="button" onclick="pilihBulanRegister(1)" class="register-month-btn">Januari</button>
-                                <button type="button" onclick="pilihBulanRegister(2)" class="register-month-btn">Februari</button>
-                                <button type="button" onclick="pilihBulanRegister(3)" class="register-month-btn">Maret</button>
-                                <button type="button" onclick="pilihBulanRegister(4)" class="register-month-btn">April</button>
-                                <button type="button" onclick="pilihBulanRegister(5)" class="register-month-btn">Mei</button>
-                                <button type="button" onclick="pilihBulanRegister(6)" class="register-month-btn">Juni</button>
-                                <button type="button" onclick="pilihBulanRegister(7)" class="register-month-btn">Juli</button>
-                                <button type="button" onclick="pilihBulanRegister(8)" class="register-month-btn">Agustus</button>
-                                <button type="button" onclick="pilihBulanRegister(9)" class="register-month-btn">September</button>
-                                <button type="button" onclick="pilihBulanRegister(10)" class="register-month-btn">Oktober</button>
-                                <button type="button" onclick="pilihBulanRegister(11)" class="register-month-btn">November</button>
-                                <button type="button" onclick="pilihBulanRegister(12)" class="register-month-btn">Desember</button>
+                            <div class="grid grid-cols-4 gap-2 sm:gap-3" id="registerMonthButtons">
+                                <button type="button" data-register-month="1" aria-pressed="false" onclick="pilihBulanRegister(1)" class="register-month-btn">Januari</button>
+                                <button type="button" data-register-month="2" aria-pressed="false" onclick="pilihBulanRegister(2)" class="register-month-btn">Februari</button>
+                                <button type="button" data-register-month="3" aria-pressed="false" onclick="pilihBulanRegister(3)" class="register-month-btn">Maret</button>
+                                <button type="button" data-register-month="4" aria-pressed="false" onclick="pilihBulanRegister(4)" class="register-month-btn">April</button>
+                                <button type="button" data-register-month="5" aria-pressed="false" onclick="pilihBulanRegister(5)" class="register-month-btn">Mei</button>
+                                <button type="button" data-register-month="6" aria-pressed="false" onclick="pilihBulanRegister(6)" class="register-month-btn">Juni</button>
+                                <button type="button" data-register-month="7" aria-pressed="false" onclick="pilihBulanRegister(7)" class="register-month-btn">Juli</button>
+                                <button type="button" data-register-month="8" aria-pressed="false" onclick="pilihBulanRegister(8)" class="register-month-btn">Agustus</button>
+                                <button type="button" data-register-month="9" aria-pressed="false" onclick="pilihBulanRegister(9)" class="register-month-btn">September</button>
+                                <button type="button" data-register-month="10" aria-pressed="false" onclick="pilihBulanRegister(10)" class="register-month-btn">Oktober</button>
+                                <button type="button" data-register-month="11" aria-pressed="false" onclick="pilihBulanRegister(11)" class="register-month-btn">November</button>
+                                <button type="button" data-register-month="12" aria-pressed="false" onclick="pilihBulanRegister(12)" class="register-month-btn">Desember</button>
+                            </div>
+                        </div>
+
+                        <div id="registerCareTypeStep" class="mb-7 hidden">
+                            <div class="flex items-center justify-between gap-3 mb-3">
+                                <div class="register-section-heading"><span class="register-section-number">04</span><div><h4>Pilih Jenis Perawatan</h4><p>Register akan langsung terbuka setelah pilihan ditentukan.</p></div></div>
+                                <span id="registerCareYearLabel" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" data-register-care-type="Rawat Jalan" aria-pressed="false" onclick="pilihJenisPerawatanRegister('Rawat Jalan')" class="register-care-card register-care-outpatient">
+                                    <span class="register-care-icon"><i class="fas fa-user"></i></span>
+                                    <span class="register-care-copy"><strong>Rawat Jalan</strong><small>Pelayanan hemodialisis rawat jalan</small></span>
+                                    <i class="fas fa-arrow-right register-care-arrow"></i>
+                                </button>
+                                <button type="button" data-register-care-type="Rawat Inap" aria-pressed="false" onclick="pilihJenisPerawatanRegister('Rawat Inap')" class="register-care-card register-care-inpatient">
+                                    <span class="register-care-icon"><i class="fas fa-bed"></i></span>
+                                    <span class="register-care-copy"><strong>Rawat Inap</strong><small>Pelayanan hemodialisis rawat inap</small></span>
+                                    <i class="fas fa-arrow-right register-care-arrow"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -3431,6 +3467,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <span id="registerMachineBadge" class="text-xs font-bold px-3 py-1.5 rounded-full"></span>
                                 <span id="registerYearBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-gray-100 text-gray-700"></span>
                                 <span id="registerMonthBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700"></span>
+                                <span id="registerCareBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-700"></span>
                             </div>
                         </div>
 
@@ -5146,6 +5183,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         let selectedRekapHDKey = '';
+        let selectedRekapStatusFilter = 'Semua';
 
         function rekapEscapeHTML(value) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -5183,20 +5221,54 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         function rekapGetRecordDate(record) {
-            const raw = String(record?.tanggal || '').trim();
+            if (!record || typeof record !== 'object') return null;
+
+            // Register utama memakai field "tanggal". Alias hanya dibaca untuk
+            // kompatibilitas rekaman lama; tidak ada data yang ditulis ulang.
+            const rawValue = [record.tanggal, record.tgl, record.tanggalHD, record.date]
+                .find(value => value !== undefined && value !== null && String(value).trim() !== '') ?? '';
+            let raw = String(rawValue ?? '').trim();
             let year = 0, month = 0, day = 0;
-            const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-            const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+
+            // Nilai timestamp (detik atau milidetik) dari rekaman lama.
+            if (typeof rawValue === 'number' && Number.isFinite(rawValue)) {
+                const timestamp = rawValue < 100000000000 ? rawValue * 1000 : rawValue;
+                const parsedTimestamp = new Date(timestamp);
+                if (!Number.isNaN(parsedTimestamp.getTime())) {
+                    return new Date(parsedTimestamp.getFullYear(), parsedTimestamp.getMonth(), parsedTimestamp.getDate());
+                }
+            }
+
+            // ISO date / ISO datetime: gunakan bagian tanggal yang disimpan,
+            // bukan konversi UTC yang dapat menggeser tanggal kalender.
+            const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T|\s)/);
+            const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:$|\s)/);
+            const ymdSlash = raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+
             if (iso) {
                 year = Number(iso[1]); month = Number(iso[2]); day = Number(iso[3]);
             } else if (dmy) {
                 day = Number(dmy[1]); month = Number(dmy[2]); year = Number(dmy[3]);
-            } else {
-                const parts = rekapGetDateParts(record || {});
-                year = Number(parts.year) || 0;
-                month = Number(parts.month) || 0;
-                day = Number(parts.day) || 0;
+            } else if (ymdSlash) {
+                year = Number(ymdSlash[1]); month = Number(ymdSlash[2]); day = Number(ymdSlash[3]);
+            } else if (raw) {
+                // Fallback untuk tanggal teks/Date yang dapat dikenali browser.
+                const parsed = new Date(raw);
+                if (!Number.isNaN(parsed.getTime())) {
+                    year = parsed.getFullYear();
+                    month = parsed.getMonth() + 1;
+                    day = parsed.getDate();
+                }
             }
+
+            // Kompatibilitas dengan field tahun/bulan yang sudah ada.
+            if (!year || !month || !day) {
+                const parts = rekapGetDateParts(record);
+                year = year || Number(parts.year) || 0;
+                month = month || Number(parts.month) || 0;
+                day = day || Number(parts.day) || 0;
+            }
+
             if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
             if (year < 1900 || month < 1 || month > 12 || day < 1) return null;
             const maxDay = new Date(year, month, 0).getDate();
@@ -5251,11 +5323,11 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const saved = rekapPatientStatusOverrides?.[firebaseKey];
             const identityHash = rekapHashIdentity(group.key);
             const savedMatches = saved && (!saved.identityHash || saved.identityHash === identityHash);
-            if (savedMatches && ['Pindah', 'Meninggal Dunia'].includes(saved.status)) {
+            if (savedMatches && ['Aktif', 'Nonaktif', 'Pindah', 'Meninggal Dunia'].includes(saved.status)) {
                 return {
                     status: saved.status,
                     source: 'manual',
-                    note: `Ditetapkan oleh ${saved.updatedByName || saved.updatedBy || 'Admin/Ka Tim'}${saved.updatedAt ? ' pada ' + rekapFormatDate(new Date(saved.updatedAt)) : ''}.`,
+                    note: `Status ditetapkan manual oleh ${saved.updatedByName || saved.updatedBy || 'Admin/Ka Tim'}${saved.updatedAt ? ' pada ' + rekapFormatDate(new Date(saved.updatedAt)) : ''}. Status otomatis enam bulan tidak menimpa pilihan manual ini.`,
                     updatedAt: saved.updatedAt || '',
                     updatedBy: saved.updatedBy || ''
                 };
@@ -5265,18 +5337,24 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return {
                     status: 'Aktif',
                     source: 'default',
-                    note: 'Tanggal pelayanan belum dapat dibaca; pasien mengikuti status awal Aktif.'
+                    note: 'Tanggal Register belum dapat dibaca. Status sementara Aktif; periksa tanggal pada Register.'
                 };
             }
 
             const cutoff = rekapGetSixMonthCutoff(new Date());
-            const inactive = group.latestDate.getTime() <= cutoff.getTime();
+            // Tepat pada tanggal batas enam bulan masih dianggap Aktif.
+            // Nonaktif berlaku mulai sehari setelah batas tersebut terlewati.
+            const inactive = group.latestDate.getTime() < cutoff.getTime();
+            const latestDateLabel = rekapFormatDate(group.latestDate);
+            const cutoffLabel = rekapFormatDate(cutoff);
             return {
                 status: inactive ? 'Nonaktif' : 'Aktif',
                 source: 'automatic',
                 note: inactive
-                    ? 'Tidak ada catatan Register dalam 6 bulan terakhir.'
-                    : 'Memiliki catatan Register dalam 6 bulan terakhir.'
+                    ? `HD terakhir ${latestDateLabel}; lebih lama dari batas 6 bulan (${cutoffLabel}).`
+                    : `HD terakhir ${latestDateLabel}; masih dalam rentang 6 bulan (batas ${cutoffLabel}).`,
+                cutoffDate: cutoff,
+                latestDate: group.latestDate
             };
         }
 
@@ -5317,6 +5395,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 group.firstDate = datedRecords[0]?.date || null;
                 group.latestDate = datedRecords[datedRecords.length - 1]?.date || null;
                 group.latestRecord = datedRecords[datedRecords.length - 1]?.record || group.records[group.records.length - 1] || {};
+                group.latestMachine = String(group.latestRecord?.mesin || 'Mesin tidak tercatat').trim();
 
                 group.displayName = rekapGetLatestNonEmptyValue(group.records, 'nama') || Array.from(group.names)[0] || 'Nama belum diisi';
                 group.displayAddress = rekapGetLatestNonEmptyValue(group.records, 'alamat') || Array.from(group.addresses)[0] || 'Alamat belum diisi';
@@ -5646,27 +5725,40 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const summary = document.getElementById('rekapPatientStatusSummary');
             if (summary) {
                 const summaryItems = [
-                    ['Total Pasien', groups.length, 'fa-users', 'total'],
-                    ['Aktif', statusCounts['Aktif'], 'fa-user-check', 'active'],
-                    ['Nonaktif', statusCounts['Nonaktif'], 'fa-user-clock', 'inactive'],
-                    ['Pindah', statusCounts['Pindah'], 'fa-exchange-alt', 'moved'],
-                    ['Meninggal Dunia', statusCounts['Meninggal Dunia'], 'fa-heart-broken', 'deceased']
+                    ['Total Pasien', groups.length, 'fa-users', 'total', 'Semua'],
+                    ['Aktif', statusCounts['Aktif'], 'fa-user-check', 'active', 'Aktif'],
+                    ['Nonaktif', statusCounts['Nonaktif'], 'fa-user-clock', 'inactive', 'Nonaktif'],
+                    ['Pindah', statusCounts['Pindah'], 'fa-exchange-alt', 'moved', 'Pindah'],
+                    ['Meninggal Dunia', statusCounts['Meninggal Dunia'], 'fa-heart-broken', 'deceased', 'Meninggal Dunia']
                 ];
-                summary.innerHTML = summaryItems.map(([label, value, icon, tone]) => `
-                    <div class="rekap-riwayat-overview-card rekap-overview-${tone}">
+                summary.innerHTML = summaryItems.map(([label, value, icon, tone, filter]) => `
+                    <button type="button"
+                        class="rekap-riwayat-overview-card rekap-overview-${tone} ${selectedRekapStatusFilter === filter ? 'is-filter-selected' : ''}"
+                        data-rekap-status-filter="${rekapEscapeHTML(filter)}"
+                        aria-pressed="${selectedRekapStatusFilter === filter}"
+                        title="Tampilkan daftar pasien: ${rekapEscapeHTML(label)}">
                         <span class="rekap-riwayat-overview-icon"><i class="fas ${icon}"></i></span>
                         <span class="rekap-riwayat-overview-label">${label}</span>
                         <strong>${Number(value).toLocaleString('id-ID')}</strong>
-                    </div>`).join('');
+                    </button>`).join('');
+
+                summary.querySelectorAll('[data-rekap-status-filter]').forEach(button => {
+                    button.addEventListener('click', () => {
+                        selectedRekapStatusFilter = button.dataset.rekapStatusFilter || 'Semua';
+                        renderRekapHDPatientList();
+                    });
+                });
             }
 
             const filtered = groups.filter(group => {
+                const statusMatches = selectedRekapStatusFilter === 'Semua' ||
+                    group.statusInfo?.status === selectedRekapStatusFilter;
                 const haystack = [
                     group.displayName, group.displayAddress, group.rm, group.profileAge,
                     group.profileGender, group.profileDisease, group.statusInfo?.status,
                     ...group.names, ...group.addresses
                 ].join(' ').toLowerCase();
-                return !query || haystack.includes(query);
+                return statusMatches && (!query || haystack.includes(query));
             });
 
             const currentValue = selectedRekapHDKey;
@@ -5676,7 +5768,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (filtered.some(group => group.key === currentValue)) select.value = currentValue;
 
             const resultCount = document.getElementById('rekapHDPatientResultCount');
-            if (resultCount) resultCount.textContent = `${filtered.length.toLocaleString('id-ID')} dari ${groups.length.toLocaleString('id-ID')} pasien`;
+            if (resultCount) {
+                const filterLabel = selectedRekapStatusFilter === 'Semua' ? 'Semua status' : `Status: ${selectedRekapStatusFilter}`;
+                resultCount.textContent = `${filtered.length.toLocaleString('id-ID')} pasien · ${filterLabel}`;
+            }
 
             if (!filtered.length) {
                 list.innerHTML = '<div class="rekap-riwayat-empty"><i class="fas fa-user-search"></i><strong>Pasien tidak ditemukan</strong><span>Periksa kembali nama, nomor rekam medis, atau alamat yang dimasukkan.</span></div>';
@@ -5697,9 +5792,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                             <span><i class="fas fa-venus-mars"></i> ${rekapEscapeHTML(group.profileGender)}</span>
                         </span>
                         <span class="rekap-patient-card-footer">
-                            <span><i class="fas fa-calendar-check"></i> HD terakhir: ${rekapEscapeHTML(rekapFormatDate(group.latestDate))}</span>
+                            <span><i class="fas fa-calendar-check"></i> HD terakhir: ${rekapEscapeHTML(rekapFormatDate(group.latestDate))} · ${rekapEscapeHTML(group.latestMachine || '—')}</span>
                             <span><i class="fas fa-notes-medical"></i> ${group.sessionCount.toLocaleString('id-ID')} sesi</span>
                         </span>
+                        <span class="rekap-patient-card-status-note">${rekapEscapeHTML(status.note || '')}</span>
                     </button>`;
             }).join('');
 
@@ -5815,19 +5911,21 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const canEditStatus = canEditRekapPatientStatus();
             const savedOverride = rekapPatientStatusOverrides?.[rekapPatientStatusFirebaseKey(group)];
             const manualStatus = savedOverride &&
-                savedOverride.identityHash === rekapHashIdentity(group.key) &&
-                ['Pindah', 'Meninggal Dunia'].includes(savedOverride.status)
+                (!savedOverride.identityHash || savedOverride.identityHash === rekapHashIdentity(group.key)) &&
+                ['Aktif', 'Nonaktif', 'Pindah', 'Meninggal Dunia'].includes(savedOverride.status)
                 ? savedOverride.status : 'auto';
 
             const statusEditor = canEditStatus ? `
                 <div class="rekap-patient-status-editor">
                     <div>
                         <strong><i class="fas fa-user-shield mr-1"></i> Pengaturan Status Pasien</strong>
-                        <p>Aktif/Nonaktif mengikuti aktivitas Register. Pilih status manual untuk pasien pindah atau meninggal dunia.</p>
+                        <p>Pilih status manual untuk menetapkan kondisi pasien. Pilih Ikuti Status Otomatis agar status kembali dihitung berdasarkan aktivitas Register selama 6 bulan.</p>
                     </div>
                     <div class="rekap-patient-status-controls">
                         <select id="rekapPatientStatusChoice" aria-label="Pilih status pasien">
                             <option value="auto" ${manualStatus === 'auto' ? 'selected' : ''}>Ikuti Status Otomatis</option>
+                            <option value="Aktif" ${manualStatus === 'Aktif' ? 'selected' : ''}>Aktif (Manual)</option>
+                            <option value="Nonaktif" ${manualStatus === 'Nonaktif' ? 'selected' : ''}>Nonaktif (Manual)</option>
                             <option value="Pindah" ${manualStatus === 'Pindah' ? 'selected' : ''}>Pindah</option>
                             <option value="Meninggal Dunia" ${manualStatus === 'Meninggal Dunia' ? 'selected' : ''}>Meninggal Dunia</option>
                         </select>
@@ -5960,7 +6058,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return;
             }
             const choice = document.getElementById('rekapPatientStatusChoice')?.value || 'auto';
-            if (!['auto', 'Pindah', 'Meninggal Dunia'].includes(choice)) {
+            if (!['auto', 'Aktif', 'Nonaktif', 'Pindah', 'Meninggal Dunia'].includes(choice)) {
                 alert('Pilihan status tidak valid.');
                 return;
             }
@@ -5972,7 +6070,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             try {
                 if (choice === 'auto') {
                     const existing = rekapPatientStatusOverrides?.[statusKey];
-                    if (existing && ['Pindah', 'Meninggal Dunia'].includes(existing.status) &&
+                    if (existing && ['Aktif', 'Nonaktif', 'Pindah', 'Meninggal Dunia'].includes(existing.status) &&
                         !confirm('Hapus status manual dan kembalikan pasien ke perhitungan otomatis berdasarkan tanggal HD terakhir?')) {
                         if (saveButton) { saveButton.disabled = false; saveButton.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan Status'; }
                         return;
@@ -5980,8 +6078,14 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     await statusRef.remove();
                     delete rekapPatientStatusOverrides[statusKey];
                 } else {
-                    const actionLabel = choice === 'Pindah' ? 'menandai pasien sebagai Pindah' : 'menandai pasien sebagai Meninggal Dunia';
-                    if (!confirm(`Apakah Anda yakin ingin ${actionLabel}? Riwayat HD pasien tidak akan dihapus.`)) {
+                    const actionLabels = {
+                        'Aktif': 'menetapkan pasien sebagai Aktif secara manual',
+                        'Nonaktif': 'menetapkan pasien sebagai Nonaktif secara manual',
+                        'Pindah': 'menandai pasien sebagai Pindah',
+                        'Meninggal Dunia': 'menandai pasien sebagai Meninggal Dunia'
+                    };
+                    const actionLabel = actionLabels[choice];
+                    if (!confirm(`Apakah Anda yakin ingin ${actionLabel}? Pilihan ini akan mengesampingkan status otomatis sampai dikembalikan ke Ikuti Status Otomatis. Riwayat HD pasien tidak akan dihapus.`)) {
                         if (saveButton) { saveButton.disabled = false; saveButton.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan Status'; }
                         return;
                     }
@@ -6249,31 +6353,28 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
 
         function pilihMesinRegister(mesin) {
-            registerMesinTerpilih = mesin;
-            saveRegisterNavigationState('year');
-            registerTahunTerpilih = '';
-            setRegisterStep('year');
-            document.getElementById('registerSelectedMachine').textContent = 'Mesin: ' + mesin;
-
-            const nipro = document.getElementById('btnRegisterNipro');
-            const fresenius = document.getElementById('btnRegisterFresenius');
-            nipro.classList.remove('ring-4', 'ring-red-200', 'border-red-500');
-            fresenius.classList.remove('ring-4', 'ring-blue-200', 'border-blue-500');
-
-            if (mesin === 'Nipro') {
-                nipro.classList.add('ring-4', 'ring-red-200', 'border-red-500');
-            } else {
-                fresenius.classList.add('ring-4', 'ring-blue-200', 'border-blue-500');
+            if (!['Nipro', 'Fresenius'].includes(mesin)) {
+                alert('Jenis mesin tidak valid. Pilih Nipro atau Fresenius.');
+                return;
             }
 
-            document.getElementById('registerMachineBadge').textContent = mesin;
-            document.getElementById('registerMachineBadge').className = mesin === 'Nipro'
-                ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
-                : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
-            document.querySelectorAll('.register-year-btn').forEach(btn => {
-                btn.classList.remove('bg-cyan-700', 'text-white', 'border-cyan-700');
-                btn.classList.add('bg-white', 'text-gray-700', 'border-gray-200');
-            });
+            registerMesinTerpilih = mesin;
+            registerTahunTerpilih = '';
+            registerBulanTerpilih = '';
+            registerJenisPerawatanTerpilih = '';
+
+            const selectedMachine = document.getElementById('registerSelectedMachine');
+            if (selectedMachine) selectedMachine.textContent = 'Mesin: ' + mesin;
+
+            const machineBadge = document.getElementById('registerMachineBadge');
+            if (machineBadge) {
+                machineBadge.textContent = mesin;
+                machineBadge.className = mesin === 'Nipro'
+                    ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
+                    : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
+            }
+
+            setRegisterStep('year');
         }
 
         let registerMesinTerpilih = '';
@@ -6287,20 +6388,58 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 alert('Pilih jenis mesin terlebih dahulu.');
                 return;
             }
-            registerTahunTerpilih = Number(tahun);
-            updateRegisterCurrentPeriodHighlights();
-            saveRegisterNavigationState('care');
+            const selectedYear = Number(tahun);
+            if (!Number.isInteger(selectedYear) || selectedYear < 2023 || selectedYear > 2030) {
+                alert('Tahun register tidak valid. Pilih tahun 2023 sampai 2030.');
+                return;
+            }
+
+            registerTahunTerpilih = selectedYear;
             registerBulanTerpilih = '';
             registerJenisPerawatanTerpilih = '';
-            setRegisterStep('care');
-            document.getElementById('registerCareYearLabel').textContent = 'Tahun ' + tahun;
+
+            const selectedYearLabel = document.getElementById('registerSelectedYear');
+            if (selectedYearLabel) selectedYearLabel.textContent = `${registerMesinTerpilih} · Tahun ${selectedYear}`;
+
+            setRegisterStep('month');
         }
 
         function pilihJenisPerawatanRegister(jenis) {
+            if (!['Rawat Jalan', 'Rawat Inap'].includes(jenis)) {
+                alert('Jenis perawatan tidak valid.');
+                return;
+            }
+            if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) {
+                alert('Pilih mesin, tahun, dan bulan terlebih dahulu.');
+                return;
+            }
+
             registerJenisPerawatanTerpilih = jenis;
-            saveRegisterNavigationState('month');
-            setRegisterStep('month');
-            document.getElementById('registerSelectedYear').textContent = `Tahun ${registerTahunTerpilih} · ${jenis}`;
+
+            const machineBadge = document.getElementById('registerMachineBadge');
+            if (machineBadge) {
+                machineBadge.textContent = registerMesinTerpilih;
+                machineBadge.className = registerMesinTerpilih === 'Nipro'
+                    ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
+                    : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
+            }
+            const yearBadge = document.getElementById('registerYearBadge');
+            if (yearBadge) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
+            const monthBadge = document.getElementById('registerMonthBadge');
+            if (monthBadge) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
+            const careBadge = document.getElementById('registerCareBadge');
+            if (careBadge) careBadge.textContent = jenis;
+
+            // Pilihan terakhir membuka lembar register yang sudah ada; tidak mengubah
+            // struktur tabel, sumber data, atau mekanisme penyimpanan Firebase.
+            setRegisterStep('form');
+            renderRegisterSheetRows();
+            const searchInput = document.getElementById('registerPatientSearch');
+            if (searchInput) searchInput.value = '';
+            renderRegisterPatientSearch();
+
+            const formStep = document.getElementById('registerFormStep');
+            if (formStep) formStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         // Setiap tahapan ditampilkan bergantian pada area yang sama,
@@ -6336,6 +6475,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         const REGISTER_NAV_STATE_KEY = 'rs_register_navigation_state_v1';
         function saveRegisterNavigationState(step) {
             const state = {
+                flowVersion: 2,
                 step,
                 mesin: registerMesinTerpilih || '',
                 tahun: registerTahunTerpilih || '',
@@ -6357,24 +6497,76 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             } catch (_) {
                 try { state = JSON.parse(localStorage.getItem(REGISTER_NAV_STATE_KEY) || 'null'); } catch (_) {}
             }
-            if (!state || !['machine', 'year', 'care', 'month', 'form'].includes(state.step)) return false;
-            registerMesinTerpilih = state.mesin || '';
+
+            if (!state || !['machine', 'year', 'month', 'care', 'form'].includes(state.step)) return false;
+
+            registerMesinTerpilih = ['Nipro', 'Fresenius'].includes(state.mesin) ? state.mesin : '';
             registerTahunTerpilih = state.tahun ? Number(state.tahun) : '';
             registerBulanTerpilih = state.bulan ? Number(state.bulan) : '';
-            registerJenisPerawatanTerpilih = state.jenisPerawatan || '';
-            if (state.step === 'form' && registerMesinTerpilih && registerTahunTerpilih &&
-                registerBulanTerpilih && registerJenisPerawatanTerpilih) {
-                setRegisterStep('form', { skipSave: true });
-                const machineBadge = document.getElementById('registerMachineBadge');
-                if (machineBadge) machineBadge.textContent = registerMesinTerpilih;
-                const yearBadge = document.getElementById('registerYearBadge');
-                if (yearBadge) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
-                const monthBadge = document.getElementById('registerMonthBadge');
-                if (monthBadge) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
+            registerJenisPerawatanTerpilih = ['Rawat Jalan', 'Rawat Inap'].includes(state.jenisPerawatan)
+                ? state.jenisPerawatan : '';
+
+            let step = state.step;
+            const legacyFlow = Number(state.flowVersion || 1) < 2;
+
+            // State navigasi lama memiliki urutan Perawatan sebelum Bulan.
+            // Tahap antara dari versi lama diarahkan ke pilihan Bulan pada alur baru.
+            if (legacyFlow && step !== 'form' && ['care', 'month'].includes(step)) {
+                registerBulanTerpilih = '';
+                registerJenisPerawatanTerpilih = '';
+                step = registerTahunTerpilih ? 'month' : (registerMesinTerpilih ? 'year' : 'machine');
+            }
+
+            if (!registerMesinTerpilih) {
+                registerTahunTerpilih = '';
+                registerBulanTerpilih = '';
+                registerJenisPerawatanTerpilih = '';
+                step = 'machine';
+            } else if (!Number.isInteger(registerTahunTerpilih) || registerTahunTerpilih < 2023 || registerTahunTerpilih > 2030) {
+                registerTahunTerpilih = '';
+                registerBulanTerpilih = '';
+                registerJenisPerawatanTerpilih = '';
+                step = 'year';
+            } else if (['care', 'form'].includes(step) &&
+                (!Number.isInteger(registerBulanTerpilih) || registerBulanTerpilih < 1 || registerBulanTerpilih > 12)) {
+                registerBulanTerpilih = '';
+                registerJenisPerawatanTerpilih = '';
+                step = 'month';
+            } else if (step === 'form' && !registerJenisPerawatanTerpilih) {
+                step = 'care';
+            }
+
+            const selectedMachine = document.getElementById('registerSelectedMachine');
+            if (selectedMachine && registerMesinTerpilih) selectedMachine.textContent = 'Mesin: ' + registerMesinTerpilih;
+            const selectedYear = document.getElementById('registerSelectedYear');
+            if (selectedYear && registerTahunTerpilih) {
+                selectedYear.textContent = `${registerMesinTerpilih} · Tahun ${registerTahunTerpilih}`;
+            }
+            const careContext = document.getElementById('registerCareYearLabel');
+            if (careContext && registerTahunTerpilih && registerBulanTerpilih) {
+                careContext.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[registerBulanTerpilih]}`;
+            }
+
+            const machineBadge = document.getElementById('registerMachineBadge');
+            if (machineBadge && registerMesinTerpilih) {
+                machineBadge.textContent = registerMesinTerpilih;
+                machineBadge.className = registerMesinTerpilih === 'Nipro'
+                    ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
+                    : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
+            }
+            const yearBadge = document.getElementById('registerYearBadge');
+            if (yearBadge && registerTahunTerpilih) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
+            const monthBadge = document.getElementById('registerMonthBadge');
+            if (monthBadge && registerBulanTerpilih) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
+            const careBadge = document.getElementById('registerCareBadge');
+            if (careBadge && registerJenisPerawatanTerpilih) careBadge.textContent = registerJenisPerawatanTerpilih;
+
+            saveRegisterNavigationState(step);
+            setRegisterStep(step, { skipSave: true });
+
+            if (step === 'form') {
                 renderRegisterSheetRows();
                 renderRegisterPatientSearch();
-            } else {
-                setRegisterStep(state.step, { skipSave: true });
             }
             return true;
         }
@@ -6383,63 +6575,90 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const now = new Date();
             const currentYear = now.getFullYear();
             const currentMonth = now.getMonth() + 1;
-            document.querySelectorAll('#registerYearButtons .register-year-btn').forEach(button => {
-                const match = String(button.getAttribute('onclick') || '').match(/pilihTahunRegister\\((\\d+)\\)/);
-                const year = match ? Number(match[1]) : Number(button.textContent.trim());
-                button.classList.toggle('is-current-period', year === currentYear);
-                button.classList.toggle('is-selected-period', year === Number(registerTahunTerpilih));
+
+            document.querySelectorAll('#registerMachineStep [data-register-machine]').forEach(button => {
+                const selected = button.dataset.registerMachine === registerMesinTerpilih;
+                button.classList.toggle('is-selected', selected);
+                button.setAttribute('aria-pressed', String(selected));
             });
+
+            document.querySelectorAll('#registerYearButtons .register-year-btn').forEach(button => {
+                const year = Number(button.dataset.registerYear || button.textContent.trim());
+                const current = year === currentYear;
+                const selected = year === Number(registerTahunTerpilih);
+                button.classList.toggle('is-current-period', current);
+                button.classList.toggle('is-selected-period', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
+
             document.querySelectorAll('#registerMonthButtons .register-month-btn').forEach(button => {
-                const match = String(button.getAttribute('onclick') || '').match(/pilihBulanRegister\\((\\d+)\\)/);
-                const month = match ? Number(match[1]) : 0;
-                button.classList.toggle('is-current-period', month === currentMonth);
-                button.classList.toggle('is-selected-period', month === Number(registerBulanTerpilih));
+                const month = Number(button.dataset.registerMonth);
+                const current = month === currentMonth;
+                const selected = month === Number(registerBulanTerpilih);
+                button.classList.toggle('is-current-period', current);
+                button.classList.toggle('is-selected-period', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
+
+            document.querySelectorAll('#registerCareTypeStep [data-register-care-type]').forEach(button => {
+                const selected = button.dataset.registerCareType === registerJenisPerawatanTerpilih;
+                button.classList.toggle('is-selected', selected);
+                button.setAttribute('aria-pressed', String(selected));
             });
         }
 
         function setRegisterStep(step, options = {}) {
+            const validSteps = ['machine', 'year', 'month', 'care', 'form'];
+            if (!validSteps.includes(step)) step = 'machine';
             if (!options.skipSave) saveRegisterNavigationState(step);
+
             const selection = document.getElementById('registerSelectionStep');
             const machine = document.getElementById('registerMachineStep');
             const year = document.getElementById('registerYearStep');
-            const care = document.getElementById('registerCareTypeStep');
             const month = document.getElementById('registerMonthStep');
+            const care = document.getElementById('registerCareTypeStep');
             const form = document.getElementById('registerFormStep');
 
-            if (!selection || !machine || !year || !care || !month || !form) return;
+            if (!selection || !machine || !year || !month || !care || !form) return;
 
             selection.classList.remove('hidden');
-            [machine, year, care, month].forEach(el => el.classList.add('hidden'));
+            selection.dataset.registerStage = step;
+            [machine, year, month, care].forEach(el => el.classList.add('hidden'));
             form.classList.add('hidden');
 
             updateRegisterCurrentPeriodHighlights();
+
             if (step === 'machine') {
                 machine.classList.remove('hidden');
             } else if (step === 'year') {
                 year.classList.remove('hidden');
-            } else if (step === 'care') {
-                care.classList.remove('hidden');
             } else if (step === 'month') {
                 month.classList.remove('hidden');
+            } else if (step === 'care') {
+                care.classList.remove('hidden');
             } else if (step === 'form') {
                 selection.classList.add('hidden');
                 form.classList.remove('hidden');
             }
 
-            const progressStep = step === 'form' ? 'month' : step;
-            const progressOrder = ['machine', 'year', 'care', 'month'];
+            const progressStep = step === 'form' ? 'care' : step;
+            const progressOrder = ['machine', 'year', 'month', 'care'];
             const activeIndex = progressOrder.indexOf(progressStep);
             selection.querySelectorAll('[data-register-step]').forEach((item, index) => {
-                item.classList.toggle('is-active', index <= activeIndex);
-                item.classList.toggle('is-current', index === activeIndex);
+                const active = index <= activeIndex;
+                const current = index === activeIndex;
+                item.classList.toggle('is-active', active);
+                item.classList.toggle('is-current', current);
+                item.setAttribute('aria-current', current ? 'step' : 'false');
             });
         }
 
         function pilihBulanRegister(bulan) {
-            if (!registerMesinTerpilih || !registerTahunTerpilih || !registerJenisPerawatanTerpilih) {
-                alert('Pilih mesin, tahun, dan jenis perawatan terlebih dahulu.');
+            if (!registerMesinTerpilih || !registerTahunTerpilih) {
+                alert('Pilih mesin dan tahun terlebih dahulu.');
                 return;
             }
+
             const nomorBulan = Number(bulan);
             if (!Number.isInteger(nomorBulan) || nomorBulan < 1 || nomorBulan > 12) {
                 alert('Bulan registrasi tidak valid.');
@@ -6447,22 +6666,14 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
 
             registerBulanTerpilih = nomorBulan;
-            updateRegisterCurrentPeriodHighlights();
-            saveRegisterNavigationState('form');
-            document.getElementById('registerYearBadge').textContent = 'Tahun ' + registerTahunTerpilih;
-            document.getElementById('registerMonthBadge').textContent = namaBulanRegister[registerBulanTerpilih];
+            registerJenisPerawatanTerpilih = '';
 
-            const machineBadge = document.getElementById('registerMachineBadge');
-            machineBadge.textContent = registerMesinTerpilih;
-            machineBadge.className = registerMesinTerpilih === 'Nipro'
-                ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
-                : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
+            const careContext = document.getElementById('registerCareYearLabel');
+            if (careContext) {
+                careContext.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[registerBulanTerpilih]}`;
+            }
 
-            setRegisterStep('form');
-            renderRegisterSheetRows();
-            if (document.getElementById('registerPatientSearch')) document.getElementById('registerPatientSearch').value = '';
-            renderRegisterPatientSearch();
-            document.getElementById('registerFormStep').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setRegisterStep('care');
         }
 
         function kembaliRegisterSatuLangkah() {
@@ -6471,33 +6682,30 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return !!el && !el.classList.contains('hidden');
             };
 
-            // Jika lembar register sedang terbuka, tampilkan kembali parent
-            // registerSelectionStep sebelum membuka pilihan bulan. Ini mencegah layar blank.
             if (visible('registerFormStep')) {
-                setRegisterStep('month');
-                return;
-            }
-            if (visible('registerMonthStep')) {
                 setRegisterStep('care');
                 return;
             }
             if (visible('registerCareTypeStep')) {
+                setRegisterStep('month');
+                return;
+            }
+            if (visible('registerMonthStep')) {
                 setRegisterStep('year');
                 return;
             }
             if (visible('registerYearStep')) {
-                setRegisterStep('machine');
                 registerMesinTerpilih = '';
                 registerTahunTerpilih = '';
                 registerBulanTerpilih = '';
                 registerJenisPerawatanTerpilih = '';
+                setRegisterStep('machine');
                 return;
             }
             if (visible('registerSelectionStep')) {
                 switchPage('dashboard', null);
                 return;
             }
-            // Pemulihan defensif jika sebelumnya seluruh tahapan tidak sengaja tersembunyi.
             setRegisterStep('machine');
         }
 
@@ -9841,7 +10049,91 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         }
 
-</style>
+
+        /* Register selection: visual state, machine identity and mobile layout. */
+        #registerPasien .register-machine-card { min-width: 0; outline: none; }
+        #registerPasien .register-machine-nipro.is-selected {
+            border: 2px solid #DC2626 !important; background: #FEF2F2 !important;
+            box-shadow: 0 0 0 4px rgba(220,38,38,.10), 0 8px 20px rgba(127,29,29,.07) !important;
+        }
+        #registerPasien .register-machine-nipro.is-selected .register-machine-icon {
+            color: #fff !important; background: #DC2626 !important;
+        }
+        #registerPasien .register-machine-fresenius.is-selected {
+            border: 2px solid #2563EB !important; background: #EFF6FF !important;
+            box-shadow: 0 0 0 4px rgba(37,99,235,.10), 0 8px 20px rgba(30,64,175,.07) !important;
+        }
+        #registerPasien .register-machine-fresenius.is-selected .register-machine-icon {
+            color: #fff !important; background: #2563EB !important;
+        }
+        #registerPasien .register-machine-card:focus-visible,
+        #registerPasien .register-year-btn:focus-visible,
+        #registerPasien .register-month-btn:focus-visible,
+        #registerPasien .register-care-card:focus-visible {
+            outline: 3px solid rgba(13,148,136,.35) !important; outline-offset: 3px;
+        }
+        #registerPasien .register-year-btn.is-current-period:not(.is-selected-period),
+        #registerPasien .register-month-btn.is-current-period:not(.is-selected-period) {
+            background: #DCFCE7 !important; border: 2px solid #16A34A !important;
+            color: #166534 !important; box-shadow: 0 0 0 3px rgba(34,197,94,.10) !important;
+        }
+        #registerPasien .register-year-btn.is-selected-period,
+        #registerPasien .register-month-btn.is-selected-period {
+            background: #0D9488 !important; border: 2px solid #0D9488 !important;
+            color: #fff !important; outline: 2px solid rgba(13,148,136,.22) !important;
+            outline-offset: 2px; box-shadow: 0 5px 14px rgba(13,148,136,.18) !important;
+        }
+        #registerPasien .register-year-btn.is-current-period.is-selected-period::after,
+        #registerPasien .register-month-btn.is-current-period.is-selected-period::after { color: #fff !important; }
+        #registerPasien .register-care-card {
+            display:flex; align-items:center; gap:12px; width:100%; min-width:0; min-height:88px;
+            padding:16px; border:1px solid #dbe4ec; border-radius:14px; text-align:left;
+            box-shadow:0 2px 7px rgba(15,41,66,.035);
+            transition:border-color .18s ease,background .18s ease,box-shadow .18s ease,transform .18s ease;
+        }
+        #registerPasien .register-care-outpatient { border-color:#b9e5d2; background:#f4fbf7; color:#237a55; }
+        #registerPasien .register-care-inpatient { border-color:#d8c9f0; background:#f8f5fd; color:#7050a0; }
+        #registerPasien .register-care-icon {
+            display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px;
+            border-radius:12px; background:rgba(255,255,255,.78); font-size:17px;
+        }
+        #registerPasien .register-care-copy { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:4px; }
+        #registerPasien .register-care-copy strong { color:#26384b; font-size:14px; font-weight:800; }
+        #registerPasien .register-care-copy small { color:#718096; font-size:10px; line-height:1.35; }
+        #registerPasien .register-care-arrow { flex:0 0 auto; color:#94a3b8; font-size:12px; }
+        #registerPasien .register-care-card:hover { transform:translateY(-1px); box-shadow:0 7px 16px rgba(15,41,66,.07); }
+        #registerPasien .register-care-card.is-selected {
+            border:2px solid #0D9488 !important; background:#0D9488 !important;
+            color:#fff !important; box-shadow:0 0 0 4px rgba(13,148,136,.10) !important;
+        }
+        #registerPasien .register-care-card.is-selected .register-care-icon { background:rgba(255,255,255,.18); color:#fff; }
+        #registerPasien .register-care-card.is-selected .register-care-copy strong,
+        #registerPasien .register-care-card.is-selected .register-care-copy small,
+        #registerPasien .register-care-card.is-selected .register-care-arrow { color:#fff; }
+        #registerPasien #registerYearButtons,
+        #registerPasien #registerMonthButtons { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+        #registerPasien .register-month-btn { padding:8px 4px; font-size:12px; overflow-wrap:anywhere; }
+        #registerPasien #registerCareBadge { background:#ccfbf1; color:#0f766e; }
+        @media (max-width:640px) {
+            #registerPasien .register-machine-card { min-height:78px; gap:8px; padding:11px 9px; border-radius:13px; }
+            #registerPasien .register-machine-icon {
+                width:34px; height:34px; flex-basis:34px; border-radius:10px; font-size:15px;
+            }
+            #registerPasien .register-machine-copy strong { font-size:13px; }
+            #registerPasien .register-machine-copy small { font-size:9px; line-height:1.25; }
+            #registerPasien .register-machine-arrow { display:none; }
+            #registerPasien .register-year-btn,
+            #registerPasien .register-month-btn { min-height:48px; padding:7px 3px; font-size:11px; }
+            #registerPasien .register-care-card {
+                min-height:92px; flex-direction:column; align-items:flex-start; gap:7px; padding:11px;
+            }
+            #registerPasien .register-care-icon { width:32px; height:32px; flex-basis:32px; font-size:14px; }
+            #registerPasien .register-care-copy strong { font-size:12px; }
+            #registerPasien .register-care-copy small { font-size:9px; }
+            #registerPasien .register-care-arrow { display:none; }
+        }
+
+    </style>
     <script>
         (function () {
             const UPDATE_START = new Date(2026, 11, 1, 0, 0, 0);
