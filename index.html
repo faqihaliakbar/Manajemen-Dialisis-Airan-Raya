@@ -3299,7 +3299,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <li><b>Pilih mesin:</b> pilih <b>Nipro</b> atau <b>Fresenius</b> sesuai mesin yang digunakan pasien.</li>
                                 <li><b>Pilih tahun:</b> pilih tahun pencatatan yang sesuai.</li>
                                 <li><b>Pilih bulan:</b> pilih bulan pelayanan yang akan dicatat.</li>
-                                <li><b>Pilih jenis perawatan:</b> pilih <b>Rawat Jalan</b> atau <b>Rawat Inap</b>. Lembar register yang sesuai akan langsung terbuka.</li>
+                                <li><b>Pilih jenis perawatan:</b> pilih <b>Rawat Jalan</b> atau <b>Rawat Inap</b>. Sistem kemudian langsung membuka lembar register sesuai pilihan tersebut.</li>
                             </ol>
 
                             <h4><span>2</span> Isi data pada spreadsheet</h4>
@@ -3366,13 +3366,19 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <div class="min-w-0 flex-1">
                                     <div class="register-eyebrow">UNIT HEMODIALISIS</div>
                                     <h3 class="font-bold text-2xl text-slate-800 tracking-tight">Register Pasien</h3>
-                                    <p class="text-sm text-slate-500 mt-1">Pilih mesin, tahun, bulan, dan jenis perawatan untuk membuka lembar registrasi.</p>
+                                    <p class="text-sm text-slate-500 mt-1">Pilih mesin, tahun, bulan, dan jenis perawatan untuk membuka register.</p>
                                 </div>
                                 <div class="hidden sm:flex register-secure-label"><i class="fas fa-shield-alt mr-2"></i> Data pasien</div>
                             </div>
                         </div>
 
-                        <div class="register-stepper mb-8" aria-label="Tahapan registrasi">
+                        <div class="hidden" aria-hidden="true">
+                        <span id="registerSelectedMachine"></span>
+                        <span id="registerSelectedYear"></span>
+                        <span id="registerCareYearLabel"></span>
+                    </div>
+
+                    <div class="register-stepper mb-8" aria-label="Tahapan pemilihan register">
                             <div class="register-step-indicator is-active is-current" data-register-step="machine" aria-current="step"><span>1</span><small>Mesin</small></div>
                             <div class="register-step-line"></div>
                             <div class="register-step-indicator" data-register-step="year" aria-current="false"><span>2</span><small>Tahun</small></div>
@@ -3383,61 +3389,82 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         </div>
 
                         <div id="registerMachineStep" class="mb-7">
-                            <div class="register-section-heading"><span class="register-section-number">01</span><div><h4>Pilih Jenis Mesin</h4><p>Tentukan perangkat dialisis yang digunakan.</p></div></div>
-                            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                            <div class="register-section-heading">
+                                <span class="register-section-number">01</span>
+                                <div><h4>Pilih Jenis Mesin</h4><p>Tentukan mesin hemodialisis yang digunakan.</p></div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                 <button type="button" id="btnRegisterNipro" data-register-machine="Nipro" aria-pressed="false" onclick="pilihMesinRegister('Nipro')" class="register-machine-card register-machine-nipro">
-                                    <span class="register-machine-icon"><i class="fas fa-hospital"></i></span><span class="register-machine-copy"><strong>Nipro</strong><small>Sistem mesin dialisis Nipro</small></span><i class="fas fa-arrow-right register-machine-arrow"></i>
+                                    <span class="register-machine-icon"><i class="fas fa-hospital"></i></span>
+                                    <span class="register-machine-copy"><strong>Nipro</strong><small>Sistem mesin dialisis Nipro</small></span>
+                                    <i class="fas fa-arrow-right register-machine-arrow"></i>
                                 </button>
                                 <button type="button" id="btnRegisterFresenius" data-register-machine="Fresenius" aria-pressed="false" onclick="pilihMesinRegister('Fresenius')" class="register-machine-card register-machine-fresenius">
-                                    <span class="register-machine-icon"><i class="fas fa-hospital"></i></span><span class="register-machine-copy"><strong>Fresenius</strong><small>Sistem mesin dialisis Fresenius</small></span><i class="fas fa-arrow-right register-machine-arrow"></i>
+                                    <span class="register-machine-icon"><i class="fas fa-hospital"></i></span>
+                                    <span class="register-machine-copy"><strong>Fresenius</strong><small>Sistem mesin dialisis Fresenius</small></span>
+                                    <i class="fas fa-arrow-right register-machine-arrow"></i>
                                 </button>
                             </div>
                         </div>
 
                         <div id="registerYearStep" class="mb-7 hidden">
-                            <div class="flex items-center justify-between gap-3 mb-3">
-                                <div class="register-section-heading"><span class="register-section-number">02</span><div><h4>Pilih Tahun Registrasi</h4><p>Tentukan tahun pencatatan pasien.</p></div></div>
-                                <span id="registerSelectedMachine" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
+                            <div class="register-section-heading">
+                                <span class="register-section-number">02</span>
+                                <div><h4>Pilih Tahun Registrasi</h4><p>Tentukan tahun pencatatan pelayanan.</p></div>
                             </div>
                             <div id="registerYearButtons" class="grid grid-cols-4 gap-2 sm:gap-3">
-                                <button type="button" data-register-year="2023" aria-pressed="false" onclick="pilihTahunRegister(2023)" class="register-year-btn">2023</button>
-                                <button type="button" data-register-year="2024" aria-pressed="false" onclick="pilihTahunRegister(2024)" class="register-year-btn">2024</button>
-                                <button type="button" data-register-year="2025" aria-pressed="false" onclick="pilihTahunRegister(2025)" class="register-year-btn">2025</button>
-                                <button type="button" data-register-year="2026" aria-pressed="false" onclick="pilihTahunRegister(2026)" class="register-year-btn">2026</button>
-                                <button type="button" data-register-year="2027" aria-pressed="false" onclick="pilihTahunRegister(2027)" class="register-year-btn">2027</button>
-                                <button type="button" data-register-year="2028" aria-pressed="false" onclick="pilihTahunRegister(2028)" class="register-year-btn">2028</button>
-                                <button type="button" data-register-year="2029" aria-pressed="false" onclick="pilihTahunRegister(2029)" class="register-year-btn">2029</button>
-                                <button type="button" data-register-year="2030" aria-pressed="false" onclick="pilihTahunRegister(2030)" class="register-year-btn">2030</button>
+                                <button type="button" data-register-year="2023" aria-pressed="false" onclick="pilihTahunRegister(2023)" class="register-year-btn"><span>2023</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2024" aria-pressed="false" onclick="pilihTahunRegister(2024)" class="register-year-btn"><span>2024</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2025" aria-pressed="false" onclick="pilihTahunRegister(2025)" class="register-year-btn"><span>2025</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2026" aria-pressed="false" onclick="pilihTahunRegister(2026)" class="register-year-btn"><span>2026</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2027" aria-pressed="false" onclick="pilihTahunRegister(2027)" class="register-year-btn"><span>2027</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2028" aria-pressed="false" onclick="pilihTahunRegister(2028)" class="register-year-btn"><span>2028</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2029" aria-pressed="false" onclick="pilihTahunRegister(2029)" class="register-year-btn"><span>2029</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-year="2030" aria-pressed="false" onclick="pilihTahunRegister(2030)" class="register-year-btn"><span>2030</span><small class="register-period-hint"></small></button>
                             </div>
+                            <div class="register-period-legend" aria-label="Keterangan warna periode">
+                                <span class="register-legend-item"><i class="register-legend-dot is-current"></i> Periode berjalan</span>
+                                <span class="register-legend-item"><i class="register-legend-dot is-selected"></i> Pilihan Anda</span>
+                            </div>
+                            <button type="button" onclick="kembaliRegisterSatuLangkah()" class="register-step-back">
+                                <i class="fas fa-arrow-left"></i><span>Kembali ke Pilihan Mesin</span>
+                            </button>
                         </div>
 
                         <div id="registerMonthStep" class="mb-7 hidden">
-                            <div class="flex items-center justify-between gap-3 mb-3">
-                                <div class="register-section-heading"><span class="register-section-number">03</span><div><h4>Pilih Bulan Registrasi</h4><p>Pilih bulan pelayanan yang akan dicatat.</p></div></div>
-                                <span id="registerSelectedYear" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
+                            <div class="register-section-heading">
+                                <span class="register-section-number">03</span>
+                                <div><h4>Pilih Bulan Registrasi</h4><p>Tentukan bulan pelayanan yang akan dicatat.</p></div>
                             </div>
-                            <div class="grid grid-cols-4 gap-2 sm:gap-3" id="registerMonthButtons">
-                                <button type="button" data-register-month="1" aria-pressed="false" onclick="pilihBulanRegister(1)" class="register-month-btn">Januari</button>
-                                <button type="button" data-register-month="2" aria-pressed="false" onclick="pilihBulanRegister(2)" class="register-month-btn">Februari</button>
-                                <button type="button" data-register-month="3" aria-pressed="false" onclick="pilihBulanRegister(3)" class="register-month-btn">Maret</button>
-                                <button type="button" data-register-month="4" aria-pressed="false" onclick="pilihBulanRegister(4)" class="register-month-btn">April</button>
-                                <button type="button" data-register-month="5" aria-pressed="false" onclick="pilihBulanRegister(5)" class="register-month-btn">Mei</button>
-                                <button type="button" data-register-month="6" aria-pressed="false" onclick="pilihBulanRegister(6)" class="register-month-btn">Juni</button>
-                                <button type="button" data-register-month="7" aria-pressed="false" onclick="pilihBulanRegister(7)" class="register-month-btn">Juli</button>
-                                <button type="button" data-register-month="8" aria-pressed="false" onclick="pilihBulanRegister(8)" class="register-month-btn">Agustus</button>
-                                <button type="button" data-register-month="9" aria-pressed="false" onclick="pilihBulanRegister(9)" class="register-month-btn">September</button>
-                                <button type="button" data-register-month="10" aria-pressed="false" onclick="pilihBulanRegister(10)" class="register-month-btn">Oktober</button>
-                                <button type="button" data-register-month="11" aria-pressed="false" onclick="pilihBulanRegister(11)" class="register-month-btn">November</button>
-                                <button type="button" data-register-month="12" aria-pressed="false" onclick="pilihBulanRegister(12)" class="register-month-btn">Desember</button>
+                            <div id="registerMonthButtons" class="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
+                                <button type="button" data-register-month="1" aria-pressed="false" onclick="pilihBulanRegister(1)" class="register-month-btn"><span>Januari</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="2" aria-pressed="false" onclick="pilihBulanRegister(2)" class="register-month-btn"><span>Februari</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="3" aria-pressed="false" onclick="pilihBulanRegister(3)" class="register-month-btn"><span>Maret</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="4" aria-pressed="false" onclick="pilihBulanRegister(4)" class="register-month-btn"><span>April</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="5" aria-pressed="false" onclick="pilihBulanRegister(5)" class="register-month-btn"><span>Mei</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="6" aria-pressed="false" onclick="pilihBulanRegister(6)" class="register-month-btn"><span>Juni</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="7" aria-pressed="false" onclick="pilihBulanRegister(7)" class="register-month-btn"><span>Juli</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="8" aria-pressed="false" onclick="pilihBulanRegister(8)" class="register-month-btn"><span>Agustus</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="9" aria-pressed="false" onclick="pilihBulanRegister(9)" class="register-month-btn"><span>September</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="10" aria-pressed="false" onclick="pilihBulanRegister(10)" class="register-month-btn"><span>Oktober</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="11" aria-pressed="false" onclick="pilihBulanRegister(11)" class="register-month-btn"><span>November</span><small class="register-period-hint"></small></button>
+                                <button type="button" data-register-month="12" aria-pressed="false" onclick="pilihBulanRegister(12)" class="register-month-btn"><span>Desember</span><small class="register-period-hint"></small></button>
                             </div>
+                            <div class="register-period-legend" aria-label="Keterangan warna periode">
+                                <span class="register-legend-item"><i class="register-legend-dot is-current"></i> Periode berjalan</span>
+                                <span class="register-legend-item"><i class="register-legend-dot is-selected"></i> Pilihan Anda</span>
+                            </div>
+                            <button type="button" onclick="kembaliRegisterSatuLangkah()" class="register-step-back">
+                                <i class="fas fa-arrow-left"></i><span>Kembali ke Pilihan Tahun</span>
+                            </button>
                         </div>
 
                         <div id="registerCareTypeStep" class="mb-7 hidden">
-                            <div class="flex items-center justify-between gap-3 mb-3">
-                                <div class="register-section-heading"><span class="register-section-number">04</span><div><h4>Pilih Jenis Perawatan</h4><p>Register akan langsung terbuka setelah pilihan ditentukan.</p></div></div>
-                                <span id="registerCareYearLabel" class="text-xs font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-600"></span>
+                            <div class="register-section-heading">
+                                <span class="register-section-number">04</span>
+                                <div><h4>Pilih Jenis Perawatan</h4><p>Pilih kategori pelayanan pasien.</p></div>
                             </div>
-                            <div class="grid grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                 <button type="button" data-register-care-type="Rawat Jalan" aria-pressed="false" onclick="pilihJenisPerawatanRegister('Rawat Jalan')" class="register-care-card register-care-outpatient">
                                     <span class="register-care-icon"><i class="fas fa-user"></i></span>
                                     <span class="register-care-copy"><strong>Rawat Jalan</strong><small>Pelayanan hemodialisis rawat jalan</small></span>
@@ -3449,6 +3476,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                     <i class="fas fa-arrow-right register-care-arrow"></i>
                                 </button>
                             </div>
+                            <button type="button" onclick="kembaliRegisterSatuLangkah()" class="register-step-back">
+                                <i class="fas fa-arrow-left"></i><span>Kembali ke Pilihan Bulan</span>
+                            </button>
                         </div>
                     </div>
 
@@ -3467,7 +3497,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                 <span id="registerMachineBadge" class="text-xs font-bold px-3 py-1.5 rounded-full"></span>
                                 <span id="registerYearBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-gray-100 text-gray-700"></span>
                                 <span id="registerMonthBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700"></span>
-                                <span id="registerCareBadge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-teal-100 text-teal-700"></span>
                             </div>
                         </div>
 
@@ -6363,13 +6392,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             registerBulanTerpilih = '';
             registerJenisPerawatanTerpilih = '';
 
-            const selectedMachine = document.getElementById('registerSelectedMachine');
-            if (selectedMachine) selectedMachine.textContent = 'Mesin: ' + mesin;
+            const legacyMachineLabel = document.getElementById('registerSelectedMachine');
+            if (legacyMachineLabel) legacyMachineLabel.textContent = 'Mesin: ' + mesin;
 
-            const machineBadge = document.getElementById('registerMachineBadge');
-            if (machineBadge) {
-                machineBadge.textContent = mesin;
-                machineBadge.className = mesin === 'Nipro'
+            const badge = document.getElementById('registerMachineBadge');
+            if (badge) {
+                badge.textContent = mesin;
+                badge.className = mesin === 'Nipro'
                     ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700'
                     : 'text-xs font-bold px-3 py-1.5 rounded-full bg-blue-100 text-blue-700';
             }
@@ -6386,8 +6415,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         function pilihTahunRegister(tahun) {
             if (!registerMesinTerpilih) {
                 alert('Pilih jenis mesin terlebih dahulu.');
+                setRegisterStep('machine');
                 return;
             }
+
             const selectedYear = Number(tahun);
             if (!Number.isInteger(selectedYear) || selectedYear < 2023 || selectedYear > 2030) {
                 alert('Tahun register tidak valid. Pilih tahun 2023 sampai 2030.');
@@ -6397,10 +6428,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             registerTahunTerpilih = selectedYear;
             registerBulanTerpilih = '';
             registerJenisPerawatanTerpilih = '';
-
-            const selectedYearLabel = document.getElementById('registerSelectedYear');
-            if (selectedYearLabel) selectedYearLabel.textContent = `${registerMesinTerpilih} · Tahun ${selectedYear}`;
-
+            const legacyYearLabel = document.getElementById('registerSelectedYear');
+            if (legacyYearLabel) legacyYearLabel.textContent = 'Tahun ' + selectedYear;
             setRegisterStep('month');
         }
 
@@ -6411,6 +6440,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) {
                 alert('Pilih mesin, tahun, dan bulan terlebih dahulu.');
+                setRegisterStep(!registerMesinTerpilih ? 'machine' : (!registerTahunTerpilih ? 'year' : 'month'));
                 return;
             }
 
@@ -6427,11 +6457,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (yearBadge) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
             const monthBadge = document.getElementById('registerMonthBadge');
             if (monthBadge) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
-            const careBadge = document.getElementById('registerCareBadge');
-            if (careBadge) careBadge.textContent = jenis;
 
-            // Pilihan terakhir membuka lembar register yang sudah ada; tidak mengubah
-            // struktur tabel, sumber data, atau mekanisme penyimpanan Firebase.
             setRegisterStep('form');
             renderRegisterSheetRows();
             const searchInput = document.getElementById('registerPatientSearch');
@@ -6498,7 +6524,14 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 try { state = JSON.parse(localStorage.getItem(REGISTER_NAV_STATE_KEY) || 'null'); } catch (_) {}
             }
 
-            if (!state || !['machine', 'year', 'month', 'care', 'form'].includes(state.step)) return false;
+            if (!state) {
+                registerMesinTerpilih = '';
+                registerTahunTerpilih = '';
+                registerBulanTerpilih = '';
+                registerJenisPerawatanTerpilih = '';
+                setRegisterStep('machine');
+                return false;
+            }
 
             registerMesinTerpilih = ['Nipro', 'Fresenius'].includes(state.mesin) ? state.mesin : '';
             registerTahunTerpilih = state.tahun ? Number(state.tahun) : '';
@@ -6506,15 +6539,16 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             registerJenisPerawatanTerpilih = ['Rawat Jalan', 'Rawat Inap'].includes(state.jenisPerawatan)
                 ? state.jenisPerawatan : '';
 
-            let step = state.step;
-            const legacyFlow = Number(state.flowVersion || 1) < 2;
+            let step = ['machine', 'year', 'month', 'care', 'form'].includes(state.step)
+                ? state.step : 'machine';
 
-            // State navigasi lama memiliki urutan Perawatan sebelum Bulan.
-            // Tahap antara dari versi lama diarahkan ke pilihan Bulan pada alur baru.
-            if (legacyFlow && step !== 'form' && ['care', 'month'].includes(step)) {
+            // Migrasi status navigasi lama: Mesin → Tahun → Perawatan → Bulan.
+            // Data register tidak disentuh; hanya status tahap pemilihan di browser yang disesuaikan.
+            const flowVersion = Number(state.flowVersion || 1);
+            if (flowVersion < 2 && ['care', 'month'].includes(step)) {
+                step = 'month';
                 registerBulanTerpilih = '';
                 registerJenisPerawatanTerpilih = '';
-                step = registerTahunTerpilih ? 'month' : (registerMesinTerpilih ? 'year' : 'machine');
             }
 
             if (!registerMesinTerpilih) {
@@ -6522,7 +6556,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 registerBulanTerpilih = '';
                 registerJenisPerawatanTerpilih = '';
                 step = 'machine';
-            } else if (!Number.isInteger(registerTahunTerpilih) || registerTahunTerpilih < 2023 || registerTahunTerpilih > 2030) {
+            } else if (!Number.isInteger(registerTahunTerpilih) ||
+                registerTahunTerpilih < 2023 || registerTahunTerpilih > 2030) {
                 registerTahunTerpilih = '';
                 registerBulanTerpilih = '';
                 registerJenisPerawatanTerpilih = '';
@@ -6536,16 +6571,12 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 step = 'care';
             }
 
-            const selectedMachine = document.getElementById('registerSelectedMachine');
-            if (selectedMachine && registerMesinTerpilih) selectedMachine.textContent = 'Mesin: ' + registerMesinTerpilih;
-            const selectedYear = document.getElementById('registerSelectedYear');
-            if (selectedYear && registerTahunTerpilih) {
-                selectedYear.textContent = `${registerMesinTerpilih} · Tahun ${registerTahunTerpilih}`;
-            }
-            const careContext = document.getElementById('registerCareYearLabel');
-            if (careContext && registerTahunTerpilih && registerBulanTerpilih) {
-                careContext.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[registerBulanTerpilih]}`;
-            }
+            const legacyMachineLabel = document.getElementById('registerSelectedMachine');
+            if (legacyMachineLabel && registerMesinTerpilih) legacyMachineLabel.textContent = 'Mesin: ' + registerMesinTerpilih;
+            const legacyYearLabel = document.getElementById('registerSelectedYear');
+            if (legacyYearLabel && registerTahunTerpilih) legacyYearLabel.textContent = 'Tahun ' + registerTahunTerpilih;
+            const legacyCareLabel = document.getElementById('registerCareYearLabel');
+            if (legacyCareLabel && registerBulanTerpilih) legacyCareLabel.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[registerBulanTerpilih]}`;
 
             const machineBadge = document.getElementById('registerMachineBadge');
             if (machineBadge && registerMesinTerpilih) {
@@ -6558,11 +6589,9 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (yearBadge && registerTahunTerpilih) yearBadge.textContent = 'Tahun ' + registerTahunTerpilih;
             const monthBadge = document.getElementById('registerMonthBadge');
             if (monthBadge && registerBulanTerpilih) monthBadge.textContent = namaBulanRegister[registerBulanTerpilih];
-            const careBadge = document.getElementById('registerCareBadge');
-            if (careBadge && registerJenisPerawatanTerpilih) careBadge.textContent = registerJenisPerawatanTerpilih;
 
-            saveRegisterNavigationState(step);
             setRegisterStep(step, { skipSave: true });
+            saveRegisterNavigationState(step);
 
             if (step === 'form') {
                 renderRegisterSheetRows();
@@ -6582,22 +6611,26 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 button.setAttribute('aria-pressed', String(selected));
             });
 
-            document.querySelectorAll('#registerYearButtons .register-year-btn').forEach(button => {
-                const year = Number(button.dataset.registerYear || button.textContent.trim());
-                const current = year === currentYear;
-                const selected = year === Number(registerTahunTerpilih);
-                button.classList.toggle('is-current-period', current);
-                button.classList.toggle('is-selected-period', selected);
-                button.setAttribute('aria-pressed', String(selected));
+            document.querySelectorAll('#registerYearButtons [data-register-year]').forEach(button => {
+                const year = Number(button.dataset.registerYear);
+                const isCurrent = year === currentYear;
+                const isSelected = year === Number(registerTahunTerpilih);
+                button.classList.toggle('is-current-period', isCurrent);
+                button.classList.toggle('is-selected-period', isSelected);
+                button.setAttribute('aria-pressed', String(isSelected));
+                const hint = button.querySelector('.register-period-hint');
+                if (hint) hint.textContent = isCurrent ? 'TAHUN INI' : '';
             });
 
-            document.querySelectorAll('#registerMonthButtons .register-month-btn').forEach(button => {
+            document.querySelectorAll('#registerMonthButtons [data-register-month]').forEach(button => {
                 const month = Number(button.dataset.registerMonth);
-                const current = month === currentMonth;
-                const selected = month === Number(registerBulanTerpilih);
-                button.classList.toggle('is-current-period', current);
-                button.classList.toggle('is-selected-period', selected);
-                button.setAttribute('aria-pressed', String(selected));
+                const isCurrent = month === currentMonth;
+                const isSelected = month === Number(registerBulanTerpilih);
+                button.classList.toggle('is-current-period', isCurrent);
+                button.classList.toggle('is-selected-period', isSelected);
+                button.setAttribute('aria-pressed', String(isSelected));
+                const hint = button.querySelector('.register-period-hint');
+                if (hint) hint.textContent = isCurrent ? 'BULAN INI' : '';
             });
 
             document.querySelectorAll('#registerCareTypeStep [data-register-care-type]').forEach(button => {
@@ -6618,25 +6651,18 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const month = document.getElementById('registerMonthStep');
             const care = document.getElementById('registerCareTypeStep');
             const form = document.getElementById('registerFormStep');
-
             if (!selection || !machine || !year || !month || !care || !form) return;
 
             selection.classList.remove('hidden');
             selection.dataset.registerStage = step;
-            [machine, year, month, care].forEach(el => el.classList.add('hidden'));
+            [machine, year, month, care].forEach(panel => panel.classList.add('hidden'));
             form.classList.add('hidden');
 
-            updateRegisterCurrentPeriodHighlights();
-
-            if (step === 'machine') {
-                machine.classList.remove('hidden');
-            } else if (step === 'year') {
-                year.classList.remove('hidden');
-            } else if (step === 'month') {
-                month.classList.remove('hidden');
-            } else if (step === 'care') {
-                care.classList.remove('hidden');
-            } else if (step === 'form') {
+            if (step === 'machine') machine.classList.remove('hidden');
+            else if (step === 'year') year.classList.remove('hidden');
+            else if (step === 'month') month.classList.remove('hidden');
+            else if (step === 'care') care.classList.remove('hidden');
+            else if (step === 'form') {
                 selection.classList.add('hidden');
                 form.classList.remove('hidden');
             }
@@ -6651,35 +6677,34 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 item.classList.toggle('is-current', current);
                 item.setAttribute('aria-current', current ? 'step' : 'false');
             });
+
+            updateRegisterCurrentPeriodHighlights();
         }
 
         function pilihBulanRegister(bulan) {
             if (!registerMesinTerpilih || !registerTahunTerpilih) {
                 alert('Pilih mesin dan tahun terlebih dahulu.');
+                setRegisterStep(registerMesinTerpilih ? 'year' : 'machine');
                 return;
             }
 
-            const nomorBulan = Number(bulan);
-            if (!Number.isInteger(nomorBulan) || nomorBulan < 1 || nomorBulan > 12) {
+            const selectedMonth = Number(bulan);
+            if (!Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) {
                 alert('Bulan registrasi tidak valid.');
                 return;
             }
 
-            registerBulanTerpilih = nomorBulan;
+            registerBulanTerpilih = selectedMonth;
             registerJenisPerawatanTerpilih = '';
-
-            const careContext = document.getElementById('registerCareYearLabel');
-            if (careContext) {
-                careContext.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[registerBulanTerpilih]}`;
-            }
-
+            const legacyCareLabel = document.getElementById('registerCareYearLabel');
+            if (legacyCareLabel) legacyCareLabel.textContent = `${registerMesinTerpilih} · ${registerTahunTerpilih} · ${namaBulanRegister[selectedMonth]}`;
             setRegisterStep('care');
         }
 
         function kembaliRegisterSatuLangkah() {
             const visible = id => {
-                const el = document.getElementById(id);
-                return !!el && !el.classList.contains('hidden');
+                const element = document.getElementById(id);
+                return !!element && !element.classList.contains('hidden');
             };
 
             if (visible('registerFormStep')) {
@@ -6695,10 +6720,6 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return;
             }
             if (visible('registerYearStep')) {
-                registerMesinTerpilih = '';
-                registerTahunTerpilih = '';
-                registerBulanTerpilih = '';
-                registerJenisPerawatanTerpilih = '';
                 setRegisterStep('machine');
                 return;
             }
@@ -10050,90 +10071,267 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
 
-        /* Register selection: visual state, machine identity and mobile layout. */
-        #registerPasien .register-machine-card { min-width: 0; outline: none; }
-        #registerPasien .register-machine-nipro.is-selected {
-            border: 2px solid #DC2626 !important; background: #FEF2F2 !important;
-            box-shadow: 0 0 0 4px rgba(220,38,38,.10), 0 8px 20px rgba(127,29,29,.07) !important;
-        }
-        #registerPasien .register-machine-nipro.is-selected .register-machine-icon {
-            color: #fff !important; background: #DC2626 !important;
-        }
-        #registerPasien .register-machine-fresenius.is-selected {
-            border: 2px solid #2563EB !important; background: #EFF6FF !important;
-            box-shadow: 0 0 0 4px rgba(37,99,235,.10), 0 8px 20px rgba(30,64,175,.07) !important;
-        }
-        #registerPasien .register-machine-fresenius.is-selected .register-machine-icon {
-            color: #fff !important; background: #2563EB !important;
-        }
-        #registerPasien .register-machine-card:focus-visible,
-        #registerPasien .register-year-btn:focus-visible,
-        #registerPasien .register-month-btn:focus-visible,
-        #registerPasien .register-care-card:focus-visible {
-            outline: 3px solid rgba(13,148,136,.35) !important; outline-offset: 3px;
-        }
-        #registerPasien .register-year-btn.is-current-period:not(.is-selected-period),
-        #registerPasien .register-month-btn.is-current-period:not(.is-selected-period) {
-            background: #DCFCE7 !important; border: 2px solid #16A34A !important;
-            color: #166534 !important; box-shadow: 0 0 0 3px rgba(34,197,94,.10) !important;
-        }
-        #registerPasien .register-year-btn.is-selected-period,
-        #registerPasien .register-month-btn.is-selected-period {
-            background: #0D9488 !important; border: 2px solid #0D9488 !important;
-            color: #fff !important; outline: 2px solid rgba(13,148,136,.22) !important;
-            outline-offset: 2px; box-shadow: 0 5px 14px rgba(13,148,136,.18) !important;
-        }
-        #registerPasien .register-year-btn.is-current-period.is-selected-period::after,
-        #registerPasien .register-month-btn.is-current-period.is-selected-period::after { color: #fff !important; }
-        #registerPasien .register-care-card {
-            display:flex; align-items:center; gap:12px; width:100%; min-width:0; min-height:88px;
-            padding:16px; border:1px solid #dbe4ec; border-radius:14px; text-align:left;
-            box-shadow:0 2px 7px rgba(15,41,66,.035);
-            transition:border-color .18s ease,background .18s ease,box-shadow .18s ease,transform .18s ease;
-        }
-        #registerPasien .register-care-outpatient { border-color:#b9e5d2; background:#f4fbf7; color:#237a55; }
-        #registerPasien .register-care-inpatient { border-color:#d8c9f0; background:#f8f5fd; color:#7050a0; }
-        #registerPasien .register-care-icon {
-            display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px;
-            border-radius:12px; background:rgba(255,255,255,.78); font-size:17px;
-        }
-        #registerPasien .register-care-copy { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:4px; }
-        #registerPasien .register-care-copy strong { color:#26384b; font-size:14px; font-weight:800; }
-        #registerPasien .register-care-copy small { color:#718096; font-size:10px; line-height:1.35; }
-        #registerPasien .register-care-arrow { flex:0 0 auto; color:#94a3b8; font-size:12px; }
-        #registerPasien .register-care-card:hover { transform:translateY(-1px); box-shadow:0 7px 16px rgba(15,41,66,.07); }
-        #registerPasien .register-care-card.is-selected {
-            border:2px solid #0D9488 !important; background:#0D9488 !important;
-            color:#fff !important; box-shadow:0 0 0 4px rgba(13,148,136,.10) !important;
-        }
-        #registerPasien .register-care-card.is-selected .register-care-icon { background:rgba(255,255,255,.18); color:#fff; }
-        #registerPasien .register-care-card.is-selected .register-care-copy strong,
-        #registerPasien .register-care-card.is-selected .register-care-copy small,
-        #registerPasien .register-care-card.is-selected .register-care-arrow { color:#fff; }
-        #registerPasien #registerYearButtons,
-        #registerPasien #registerMonthButtons { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
-        #registerPasien .register-month-btn { padding:8px 4px; font-size:12px; overflow-wrap:anywhere; }
-        #registerPasien #registerCareBadge { background:#ccfbf1; color:#0f766e; }
-        @media (max-width:640px) {
-            #registerPasien .register-machine-card { min-height:78px; gap:8px; padding:11px 9px; border-radius:13px; }
-            #registerPasien .register-machine-icon {
-                width:34px; height:34px; flex-basis:34px; border-radius:10px; font-size:15px;
-            }
-            #registerPasien .register-machine-copy strong { font-size:13px; }
-            #registerPasien .register-machine-copy small { font-size:9px; line-height:1.25; }
-            #registerPasien .register-machine-arrow { display:none; }
-            #registerPasien .register-year-btn,
-            #registerPasien .register-month-btn { min-height:48px; padding:7px 3px; font-size:11px; }
-            #registerPasien .register-care-card {
-                min-height:92px; flex-direction:column; align-items:flex-start; gap:7px; padding:11px;
-            }
-            #registerPasien .register-care-icon { width:32px; height:32px; flex-basis:32px; font-size:14px; }
-            #registerPasien .register-care-copy strong { font-size:12px; }
-            #registerPasien .register-care-copy small { font-size:9px; }
-            #registerPasien .register-care-arrow { display:none; }
-        }
 
-    </style>
+/* =========================================================
+   REGISTER MENU — Modern Healthcare UI, scoped to selection
+   Does not style or alter the spreadsheet/form.
+   ========================================================= */
+#registerPasien #registerSelectionStep {
+    max-width: 980px;
+    margin-inline: auto;
+}
+#registerPasien #registerSelectionStep .register-hero {
+    padding: 24px 26px;
+    border: 1px solid #dce9ef;
+    border-radius: 20px;
+    background:
+        radial-gradient(circle at 94% 8%, rgba(13,148,136,.10), transparent 27%),
+        linear-gradient(120deg, #ffffff 0%, #f5fbfc 58%, #effaf7 100%);
+    box-shadow: 0 8px 24px rgba(15,41,66,.045);
+}
+#registerPasien #registerSelectionStep .register-hero-icon {
+    width: 52px; height: 52px; flex: 0 0 52px;
+    border-radius: 15px; background: #dff4f0; color: #087e70;
+    box-shadow: none; font-size: 21px;
+}
+#registerPasien #registerSelectionStep .register-eyebrow {
+    color: #0f8279; font-size: 9px; letter-spacing: .17em;
+}
+#registerPasien #registerSelectionStep .register-stepper {
+    width: min(100%, 720px);
+    margin: 0 auto 34px;
+    padding: 0 8px;
+}
+#registerPasien #registerSelectionStep .register-step-indicator {
+    min-width: 62px; gap: 7px; color: #94a3b8;
+}
+#registerPasien #registerSelectionStep .register-step-indicator span {
+    width: 34px; height: 34px; border: 1px solid #dbe4ec;
+    background: #fff; color: #64748b; font-size: 12px;
+}
+#registerPasien #registerSelectionStep .register-step-indicator small {
+    font-size: 10px; font-weight: 700; white-space: nowrap;
+}
+#registerPasien #registerSelectionStep .register-step-indicator.is-active {
+    color: #0f766e;
+}
+#registerPasien #registerSelectionStep .register-step-indicator.is-active span {
+    border-color: #0d9488; background: #0d9488; color: #fff;
+    box-shadow: 0 0 0 4px rgba(13,148,136,.11);
+}
+#registerPasien #registerSelectionStep .register-step-indicator.is-current span {
+    box-shadow: 0 0 0 5px rgba(13,148,136,.15), 0 3px 8px rgba(13,148,136,.15);
+}
+#registerPasien #registerSelectionStep .register-step-line {
+    max-width: 150px; margin: 0 10px 18px;
+    background: #dce6ec;
+}
+#registerPasien #registerSelectionStep .register-section-heading {
+    gap: 12px; margin-bottom: 17px;
+}
+#registerPasien #registerSelectionStep .register-section-number {
+    width: 36px; height: 36px; flex-basis: 36px;
+    border-radius: 12px; background: #e7f5f2; color: #0f766e;
+    font-size: 10px;
+}
+#registerPasien #registerSelectionStep .register-section-heading h4 {
+    color: #20364b; font-size: 15px; font-weight: 800;
+}
+#registerPasien #registerSelectionStep .register-section-heading p {
+    color: #8291a1; font-size: 11px;
+}
+#registerPasien #registerSelectionStep .register-machine-card {
+    min-height: 104px; padding: 20px 22px; gap: 15px;
+    border: 1px solid #e0e8ef; border-radius: 17px;
+    background: #fff; box-shadow: 0 4px 14px rgba(15,41,66,.045);
+    cursor: pointer;
+}
+#registerPasien #registerSelectionStep .register-machine-card:hover {
+    transform: translateY(-2px);
+}
+#registerPasien #registerSelectionStep .register-machine-nipro {
+    border-left: 4px solid #dc5555;
+}
+#registerPasien #registerSelectionStep .register-machine-fresenius {
+    border-left: 4px solid #397ed0;
+}
+#registerPasien #registerSelectionStep .register-machine-nipro .register-machine-icon {
+    color: #c74343; background: #fff0f0;
+}
+#registerPasien #registerSelectionStep .register-machine-fresenius .register-machine-icon {
+    color: #2869b5; background: #edf5ff;
+}
+#registerPasien #registerSelectionStep .register-machine-card.is-selected.register-machine-nipro {
+    border: 2px solid #dc5555 !important; border-left-width: 5px !important;
+    background: #fff7f7 !important; box-shadow: 0 0 0 4px rgba(220,85,85,.09);
+}
+#registerPasien #registerSelectionStep .register-machine-card.is-selected.register-machine-fresenius {
+    border: 2px solid #397ed0 !important; border-left-width: 5px !important;
+    background: #f5f9ff !important; box-shadow: 0 0 0 4px rgba(57,126,208,.09);
+}
+#registerPasien #registerSelectionStep .register-machine-copy { min-width: 0; }
+#registerPasien #registerSelectionStep .register-machine-copy strong {
+    color: #23364b; font-size: 16px; font-weight: 800;
+}
+#registerPasien #registerSelectionStep .register-machine-copy small {
+    color: #8291a1; font-size: 10px;
+}
+#registerPasien #registerSelectionStep .register-machine-arrow {
+    color: #94a3b8; margin-left: auto;
+}
+#registerPasien #registerYearButtons,
+#registerPasien #registerMonthButtons {
+    display: grid !important;
+    gap: 10px !important;
+}
+#registerPasien #registerYearButtons { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+#registerPasien #registerMonthButtons { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+#registerPasien #registerSelectionStep .register-year-btn,
+#registerPasien #registerSelectionStep .register-month-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-width: 0; min-height: 62px; gap: 4px; padding: 9px 5px;
+    border: 1px solid #e1e8ef; border-radius: 13px;
+    background: #fff; color: #34465a; font-weight: 750;
+    box-shadow: 0 2px 8px rgba(15,41,66,.025);
+    transition: border-color .18s ease, background .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+#registerPasien #registerSelectionStep .register-year-btn span,
+#registerPasien #registerSelectionStep .register-month-btn span {
+    font-size: 13px; line-height: 1.2;
+}
+#registerPasien #registerSelectionStep .register-period-hint {
+    min-height: 9px; color: inherit; font-size: 8px; font-weight: 800;
+    letter-spacing: .035em; line-height: 1; text-transform: uppercase;
+}
+#registerPasien #registerSelectionStep .register-year-btn::after,
+#registerPasien #registerSelectionStep .register-month-btn::after {
+    content: none !important;
+}
+#registerPasien #registerSelectionStep .register-year-btn.is-current-period,
+#registerPasien #registerSelectionStep .register-month-btn.is-current-period {
+    border: 2px solid #16a34a !important;
+    background: #f0fdf4 !important; color: #166534 !important;
+    box-shadow: 0 0 0 3px rgba(34,197,94,.08) !important;
+}
+#registerPasien #registerSelectionStep .register-year-btn.is-selected-period:not(.is-current-period),
+#registerPasien #registerSelectionStep .register-month-btn.is-selected-period:not(.is-current-period) {
+    border: 2px solid #0d9488 !important;
+    background: #f0fdfa !important; color: #0f766e !important;
+    box-shadow: 0 0 0 3px rgba(13,148,136,.08) !important;
+}
+#registerPasien #registerSelectionStep .register-year-btn.is-selected-period.is-current-period,
+#registerPasien #registerSelectionStep .register-month-btn.is-selected-period.is-current-period {
+    outline: 2px solid #0d9488 !important; outline-offset: 2px;
+}
+#registerPasien #registerSelectionStep .register-period-legend {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 13px;
+    margin-top: 12px; color: #718096; font-size: 10px;
+}
+#registerPasien #registerSelectionStep .register-legend-item {
+    display: inline-flex; align-items: center; gap: 6px;
+}
+#registerPasien #registerSelectionStep .register-legend-dot {
+    width: 9px; height: 9px; display: inline-block; border-radius: 3px;
+    border: 1px solid #cbd5e1; background: #fff;
+}
+#registerPasien #registerSelectionStep .register-legend-dot.is-current {
+    border-color: #16a34a; background: #dcfce7;
+}
+#registerPasien #registerSelectionStep .register-legend-dot.is-selected {
+    border-color: #0d9488; background: #ccfbf1;
+}
+#registerPasien #registerSelectionStep .register-care-card {
+    display: flex; align-items: center; gap: 13px; width: 100%;
+    min-width: 0; min-height: 92px; padding: 17px 19px;
+    border: 1px solid #dce7e9; border-radius: 16px;
+    text-align: left; box-shadow: 0 3px 10px rgba(15,41,66,.035);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
+}
+#registerPasien #registerSelectionStep .register-care-outpatient {
+    border-left: 4px solid #26976b; background: #f7fcf9; color: #237a55;
+}
+#registerPasien #registerSelectionStep .register-care-inpatient {
+    border-left: 4px solid #8063bb; background: #faf8fe; color: #7050a0;
+}
+#registerPasien #registerSelectionStep .register-care-icon {
+    width: 42px; height: 42px; flex: 0 0 42px;
+    display: grid; place-items: center; border-radius: 13px;
+    background: #fff; font-size: 17px;
+}
+#registerPasien #registerSelectionStep .register-care-copy {
+    display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0;
+}
+#registerPasien #registerSelectionStep .register-care-copy strong {
+    color: #26384b; font-size: 14px; font-weight: 800;
+}
+#registerPasien #registerSelectionStep .register-care-copy small {
+    color: #7b8998; font-size: 10px; line-height: 1.35;
+}
+#registerPasien #registerSelectionStep .register-care-arrow {
+    flex: 0 0 auto; color: #94a3b8; font-size: 12px;
+}
+#registerPasien #registerSelectionStep .register-care-card:hover {
+    transform: translateY(-2px); box-shadow: 0 9px 20px rgba(15,41,66,.07);
+}
+#registerPasien #registerSelectionStep .register-care-card.is-selected {
+    border: 2px solid #0d9488 !important; border-left-width: 5px !important;
+    background: #f0fdfa !important; box-shadow: 0 0 0 4px rgba(13,148,136,.08);
+}
+#registerPasien #registerSelectionStep .register-step-back {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 38px; margin-top: 19px; padding: 8px 12px;
+    border: 1px solid #dbe4ec; border-radius: 10px;
+    background: #fff; color: #64748b; font-size: 11px; font-weight: 700;
+    transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+#registerPasien #registerSelectionStep .register-step-back:hover {
+    border-color: #99cfc8; background: #f0fdfa; color: #0f766e;
+}
+#registerPasien #registerSelectionStep button:focus-visible {
+    outline: 3px solid rgba(13,148,136,.30) !important; outline-offset: 3px;
+}
+@media (max-width: 640px) {
+    #registerPasien #registerSelectionStep .register-hero { padding: 16px 15px; border-radius: 15px; }
+    #registerPasien #registerSelectionStep .register-hero-icon {
+        width: 43px; height: 43px; flex-basis: 43px; border-radius: 12px; font-size: 18px;
+    }
+    #registerPasien #registerSelectionStep .register-stepper { margin-bottom: 27px; padding: 0; }
+    #registerPasien #registerSelectionStep .register-step-indicator { min-width: 47px; gap: 5px; }
+    #registerPasien #registerSelectionStep .register-step-indicator span { width: 29px; height: 29px; font-size: 11px; }
+    #registerPasien #registerSelectionStep .register-step-indicator small { font-size: 9px; }
+    #registerPasien #registerSelectionStep .register-step-line { margin: 0 3px 16px; }
+    #registerPasien #registerSelectionStep .register-section-heading { gap: 9px; margin-bottom: 13px; }
+    #registerPasien #registerSelectionStep .register-section-number { width: 32px; height: 32px; flex-basis: 32px; }
+    #registerPasien #registerSelectionStep .register-section-heading h4 { font-size: 14px; }
+    #registerPasien #registerSelectionStep .register-machine-card { min-height: 78px; padding: 13px 12px; gap: 10px; }
+    #registerPasien #registerSelectionStep .register-machine-icon { width: 39px; height: 39px; flex-basis: 39px; border-radius: 11px; font-size: 16px; }
+    #registerPasien #registerSelectionStep .register-machine-copy strong { font-size: 14px; }
+    #registerPasien #registerSelectionStep .register-machine-copy small { font-size: 9px; line-height: 1.25; }
+    #registerPasien #registerSelectionStep .register-machine-arrow { font-size: 10px; }
+    #registerPasien #registerYearButtons,
+    #registerPasien #registerMonthButtons { gap: 7px !important; }
+    #registerPasien #registerYearButtons { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+    #registerPasien #registerMonthButtons { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+    #registerPasien #registerSelectionStep .register-year-btn,
+    #registerPasien #registerSelectionStep .register-month-btn { min-height: 54px; padding: 7px 3px; border-radius: 10px; }
+    #registerPasien #registerSelectionStep .register-year-btn span,
+    #registerPasien #registerSelectionStep .register-month-btn span { font-size: 11px; }
+    #registerPasien #registerSelectionStep .register-period-hint { font-size: 7px; }
+    #registerPasien #registerSelectionStep .register-period-legend { gap: 9px; font-size: 9px; }
+    #registerPasien #registerSelectionStep .register-care-card { min-height: 76px; padding: 12px; gap: 10px; }
+    #registerPasien #registerSelectionStep .register-care-icon { width: 36px; height: 36px; flex-basis: 36px; font-size: 15px; }
+    #registerPasien #registerSelectionStep .register-care-copy strong { font-size: 13px; }
+    #registerPasien #registerSelectionStep .register-care-copy small { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #registerPasien #registerSelectionStep *,
+    #registerPasien #registerSelectionStep *::before,
+    #registerPasien #registerSelectionStep *::after {
+        transition-duration: .01ms !important; animation-duration: .01ms !important;
+    }
+}
+
+</style>
     <script>
         (function () {
             const UPDATE_START = new Date(2026, 11, 1, 0, 0, 0);
