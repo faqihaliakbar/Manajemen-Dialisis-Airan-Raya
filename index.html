@@ -623,6 +623,18 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             outline: 1px solid #60a5fa !important;
             outline-offset: -1px;
         }
+        .register-sheet td.register-cell-selected,
+        .register-sheet td.register-cell-range {
+            position: relative !important;
+            z-index: 2;
+        }
+        .register-sheet td.register-action-cell .register-row-menu-trigger {
+            background: transparent !important;
+        }
+        .register-sheet td.register-action-cell .register-row-menu-trigger:hover,
+        .register-sheet td.register-action-cell .register-row-menu-trigger[aria-expanded="true"] {
+            background: #ccfbf1 !important;
+        }
         .register-sheet tbody tr { height: 42px; }
         .register-sheet td input.register-cell,
         .register-sheet td select.register-cell { cursor: cell; }
@@ -914,34 +926,81 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             body > aside.gradient-sidebar > div:nth-child(2) a,
             body > aside.gradient-sidebar > div:nth-child(2) button { padding: 8px 9px !important; font-size: 11px !important; }
         }
-            /* Row actions: single non-overlapping group inside the No. cell */
-        .register-sheet-wrap { overflow-x: auto !important; overflow-y: visible !important; padding-left: 0 !important; }
-        .register-sheet tbody td.register-number-cell {
-            position: relative !important; overflow: visible !important;
-            min-width: 104px !important; width: 104px !important; max-width: 104px !important;
-            padding: 4px !important; vertical-align: middle !important;
+    
+        /* Popup Fill: mengambang di luar alur toolbar agar lebar tabel tidak berubah. */
+        .register-fill-control { position: relative !important; display: inline-flex !important; flex: 0 0 auto !important; }
+        .register-fill-toggle {
+            display: inline-flex !important; align-items: center !important; gap: 8px !important;
+            min-height: 36px !important; padding: 7px 11px !important; border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important; background: #fff !important; color: #334155 !important;
+            font-size: 11px !important; font-weight: 700 !important; white-space: nowrap !important;
+        }
+        .register-fill-toggle:hover, .register-fill-toggle[aria-expanded="true"] {
+            color: #0f766e !important; border-color: #5eead4 !important; background: #f0fdfa !important;
+        }
+        .register-fill-chevron { font-size: 9px !important; transition: transform .16s ease; }
+        .register-fill-toggle[aria-expanded="true"] .register-fill-chevron { transform: rotate(180deg); }
+        .register-fill-popup {
+            display: none; position: absolute !important; top: calc(100% + 7px) !important; right: 0 !important;
+            z-index: 50000 !important; width: 270px !important; max-width: min(270px, calc(100vw - 24px)) !important;
+            padding: 12px !important; border: 1px solid #dbe3ec !important; border-radius: 11px !important;
+            background: #fff !important; box-shadow: 0 12px 30px rgba(15,23,42,.20) !important;
+        }
+        .register-fill-control.is-open .register-fill-popup { display: block !important; }
+        .register-fill-popup-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:11px; }
+        .register-fill-popup-heading strong { display:block; color:#1e293b; font-size:12px; }
+        .register-fill-popup-heading small { display:block; margin-top:3px; color:#64748b; font-size:9px; line-height:1.35; }
+        .register-fill-close { width:24px !important; min-width:24px !important; height:24px !important; min-height:24px !important; padding:0 !important; border:0 !important; border-radius:6px !important; color:#64748b !important; background:#f1f5f9 !important; }
+        .register-fill-palette { display:grid !important; grid-template-columns:repeat(6,minmax(0,1fr)) !important; gap:8px !important; padding:3px 1px 11px !important; }
+        .register-fill-palette .register-color-swatch { width:29px !important; height:29px !important; min-width:29px !important; min-height:29px !important; border:1px solid #cbd5e1 !important; border-radius:7px !important; }
+        .register-fill-palette .register-color-swatch:hover { outline:2px solid #0f766e !important; outline-offset:1px !important; transform:scale(1.06); }
+        .register-fill-custom { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; border-top:1px solid #e2e8f0; }
+        .register-fill-custom label { margin:0 !important; color:#475569 !important; font-size:10px !important; font-weight:700 !important; text-transform:none !important; letter-spacing:0 !important; }
+        .register-fill-custom input[type="color"] { width:40px !important; height:30px !important; min-height:30px !important; padding:2px !important; border:1px solid #cbd5e1 !important; border-radius:6px !important; background:#fff !important; cursor:pointer; }
+        @media (max-width: 767px) {
+            .register-fill-popup { right:0 !important; width:260px !important; }
+        }
+
+        /* Aksi baris menggunakan popup mengambang agar tidak menambah lebar/tinggi tabel. */
+        .register-sheet tbody td.register-action-cell {
+            position: relative !important; width: 38px !important; min-width: 38px !important;
+            max-width: 38px !important; overflow: visible !important; padding: 3px !important;
+            vertical-align: middle !important;
         }
         .register-row-actions {
-            position: static !important; display: flex !important; flex-direction: row !important;
-            align-items: center !important; justify-content: center !important; gap: 4px !important;
-            width: 100% !important; height: 26px !important; margin: 0 0 3px 0 !important;
-            overflow: visible !important;
+            position: relative !important; display: flex !important; align-items: center !important;
+            justify-content: center !important; width: 100% !important; height: 26px !important;
+            margin: 0 !important; overflow: visible !important;
         }
-        .register-row-actions .register-row-copy,
-        .register-row-actions .register-row-add,
-        .register-row-actions .register-row-delete {
-            position: static !important; inset: auto !important; transform: none !important;
-            display: inline-flex !important; flex: 0 0 26px !important;
-            width: 26px !important; min-width: 26px !important; max-width: 26px !important;
-            height: 24px !important; min-height: 24px !important;
-            align-items: center !important; justify-content: center !important;
-            margin: 0 !important; padding: 0 !important; border-radius: 5px !important;
-            font-size: 12px !important; line-height: 1 !important; z-index: 2 !important;
-            visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;
+        .register-row-menu-trigger {
+            display: inline-flex !important; align-items: center !important; justify-content: center !important;
+            width: 25px !important; min-width: 25px !important; max-width: 25px !important;
+            height: 24px !important; min-height: 24px !important; padding: 0 !important;
+            border: 1px solid #cbd5e1 !important; border-radius: 5px !important;
+            color: #334155 !important; background: #f8fafc !important; cursor: pointer !important;
         }
-        .register-row-actions .register-row-copy { color: #0f766e !important; background: #ccfbf1 !important; }
-        .register-row-actions .register-row-add { color: #166534 !important; background: #dcfce7 !important; }
-        .register-row-actions .register-row-delete { color: #b91c1c !important; background: #fee2e2 !important; }
+        .register-row-menu-trigger:hover, .register-row-menu-trigger[aria-expanded="true"] {
+            color: #0f766e !important; background: #ccfbf1 !important; border-color: #5eead4 !important;
+        }
+        .register-row-actions-menu {
+            display: none; position: absolute !important; top: 27px !important; left: 50% !important;
+            transform: translateX(-8%) !important; z-index: 10000 !important; min-width: 142px !important;
+            padding: 5px !important; gap: 3px !important; flex-direction: column !important;
+            background: #ffffff !important; border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important; box-shadow: 0 8px 22px rgba(15,23,42,.20) !important;
+        }
+        .register-row-actions.is-open .register-row-actions-menu { display: flex !important; }
+        .register-row-actions-menu button {
+            display: flex !important; align-items: center !important; gap: 9px !important;
+            width: 100% !important; min-height: 32px !important; padding: 6px 9px !important;
+            border: 0 !important; border-radius: 5px !important; text-align: left !important;
+            white-space: nowrap !important; font-size: 11px !important; font-weight: 600 !important;
+            background: #fff !important; cursor: pointer !important;
+        }
+        .register-row-actions-menu .register-row-copy { color: #0f766e !important; }
+        .register-row-actions-menu .register-row-add { color: #166534 !important; }
+        .register-row-actions-menu .register-row-delete { color: #b91c1c !important; }
+        .register-row-actions-menu button:hover { background: #f1f5f9 !important; }
         .register-number-cell > .register-cell {
             display: block !important; width: 65px !important; min-width: 65px !important;
             max-width: 65px !important; margin: 0 auto !important;
@@ -3512,25 +3571,39 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                     <button type="button" onclick="undoRegisterChange()" class="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold" title="Undo (Ctrl+Z)"><i class="fas fa-undo mr-1"></i> Undo</button>
                                     <button type="button" onclick="redoRegisterChange()" class="px-3 py-2 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold" title="Redo (Ctrl+Y)"><i class="fas fa-redo mr-1"></i> Redo</button>
                                     <button type="button" onclick="toggleRegisterPatientPicker()" class="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs font-semibold hover:bg-cyan-800"><i class="fas fa-user-plus mr-1"></i> Tambah Pasien</button>
-                                    <div class="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-gray-200 bg-white">
-                                        <span class="text-[10px] font-bold text-gray-500 mr-1">FILL</span>
-                                        <button type="button" class="register-color-swatch" title="Putih" style="background:#ffffff" onclick="applyRegisterFillColor('#ffffff')"></button>
-                                        <button type="button" class="register-color-swatch" title="Kuning pucat" style="background:#fff2cc" onclick="applyRegisterFillColor('#fff2cc')"></button>
-                                        <button type="button" class="register-color-swatch" title="Kuning" style="background:#ffe699" onclick="applyRegisterFillColor('#ffe699')"></button>
-                                        <button type="button" class="register-color-swatch" title="Oranye muda" style="background:#fce4d6" onclick="applyRegisterFillColor('#fce4d6')"></button>
-                                        <button type="button" class="register-color-swatch" title="Oranye" style="background:#f4b183" onclick="applyRegisterFillColor('#f4b183')"></button>
-                                        <button type="button" class="register-color-swatch" title="Merah muda" style="background:#f4cccc" onclick="applyRegisterFillColor('#f4cccc')"></button>
-                                        <button type="button" class="register-color-swatch" title="Merah" style="background:#ea9999" onclick="applyRegisterFillColor('#ea9999')"></button>
-                                        <button type="button" class="register-color-swatch" title="Hijau pucat" style="background:#e2f0d9" onclick="applyRegisterFillColor('#e2f0d9')"></button>
-                                        <button type="button" class="register-color-swatch" title="Hijau" style="background:#a9d18e" onclick="applyRegisterFillColor('#a9d18e')"></button>
-                                        <button type="button" class="register-color-swatch" title="Biru pucat" style="background:#ddebf7" onclick="applyRegisterFillColor('#ddebf7')"></button>
-                                        <button type="button" class="register-color-swatch" title="Biru" style="background:#9bc2e6" onclick="applyRegisterFillColor('#9bc2e6')"></button>
-                                        <button type="button" class="register-color-swatch" title="Biru tua" style="background:#6d9eeb" onclick="applyRegisterFillColor('#6d9eeb')"></button>
-                                        <button type="button" class="register-color-swatch" title="Ungu pucat" style="background:#e4dfec" onclick="applyRegisterFillColor('#e4dfec')"></button>
-                                        <button type="button" class="register-color-swatch" title="Ungu" style="background:#b4a7d6" onclick="applyRegisterFillColor('#b4a7d6')"></button>
-                                        <button type="button" class="register-color-swatch" title="Abu-abu" style="background:#d9e1f2" onclick="applyRegisterFillColor('#d9e1f2')"></button>
-                                        <button type="button" class="register-color-swatch" title="Abu-abu gelap" style="background:#a6a6a6" onclick="applyRegisterFillColor('#a6a6a6')"></button>
-                                        <input type="color" title="Warna khusus" onchange="applyRegisterFillColor(this.value)" class="w-7 h-7 border-0 p-0 bg-transparent">
+                                    <div class="register-fill-control">
+                                        <button type="button" id="registerFillToggle" class="register-fill-toggle" aria-expanded="false" aria-controls="registerFillPopup" onclick="toggleRegisterFillPopup(event)" title="Pilih warna fill">
+                                            <i class="fas fa-fill-drip"></i><span>Fill</span><i class="fas fa-chevron-down register-fill-chevron"></i>
+                                        </button>
+                                        <div id="registerFillPopup" class="register-fill-popup" role="dialog" aria-label="Pilihan warna fill">
+                                            <div class="register-fill-popup-heading">
+                                                <div><strong>Warna Fill</strong><small>Pilih satu sel atau rentang sel terlebih dahulu</small></div>
+                                                <button type="button" class="register-fill-close" onclick="closeRegisterFillPopup()" aria-label="Tutup"><i class="fas fa-times"></i></button>
+                                            </div>
+                                            <div class="register-fill-palette" aria-label="Warna preset">
+                                                <button type="button" class="register-color-swatch" title="Putih" aria-label="Putih" style="background:#ffffff" onclick="applyRegisterFillColor('#ffffff')"></button>
+                                                <button type="button" class="register-color-swatch" title="Abu-abu muda" aria-label="Abu-abu muda" style="background:#f1f5f9" onclick="applyRegisterFillColor('#f1f5f9')"></button>
+                                                <button type="button" class="register-color-swatch" title="Kuning pucat" aria-label="Kuning pucat" style="background:#fff2cc" onclick="applyRegisterFillColor('#fff2cc')"></button>
+                                                <button type="button" class="register-color-swatch" title="Kuning" aria-label="Kuning" style="background:#ffe699" onclick="applyRegisterFillColor('#ffe699')"></button>
+                                                <button type="button" class="register-color-swatch" title="Oranye muda" aria-label="Oranye muda" style="background:#fce4d6" onclick="applyRegisterFillColor('#fce4d6')"></button>
+                                                <button type="button" class="register-color-swatch" title="Oranye" aria-label="Oranye" style="background:#f4b183" onclick="applyRegisterFillColor('#f4b183')"></button>
+                                                <button type="button" class="register-color-swatch" title="Merah muda" aria-label="Merah muda" style="background:#f4cccc" onclick="applyRegisterFillColor('#f4cccc')"></button>
+                                                <button type="button" class="register-color-swatch" title="Merah" aria-label="Merah" style="background:#ea9999" onclick="applyRegisterFillColor('#ea9999')"></button>
+                                                <button type="button" class="register-color-swatch" title="Hijau pucat" aria-label="Hijau pucat" style="background:#e2f0d9" onclick="applyRegisterFillColor('#e2f0d9')"></button>
+                                                <button type="button" class="register-color-swatch" title="Hijau" aria-label="Hijau" style="background:#a9d18e" onclick="applyRegisterFillColor('#a9d18e')"></button>
+                                                <button type="button" class="register-color-swatch" title="Biru pucat" aria-label="Biru pucat" style="background:#ddebf7" onclick="applyRegisterFillColor('#ddebf7')"></button>
+                                                <button type="button" class="register-color-swatch" title="Biru" aria-label="Biru" style="background:#9bc2e6" onclick="applyRegisterFillColor('#9bc2e6')"></button>
+                                                <button type="button" class="register-color-swatch" title="Biru tua" aria-label="Biru tua" style="background:#6d9eeb" onclick="applyRegisterFillColor('#6d9eeb')"></button>
+                                                <button type="button" class="register-color-swatch" title="Ungu pucat" aria-label="Ungu pucat" style="background:#e4dfec" onclick="applyRegisterFillColor('#e4dfec')"></button>
+                                                <button type="button" class="register-color-swatch" title="Ungu" aria-label="Ungu" style="background:#b4a7d6" onclick="applyRegisterFillColor('#b4a7d6')"></button>
+                                                <button type="button" class="register-color-swatch" title="Abu-abu" aria-label="Abu-abu" style="background:#d9e1f2" onclick="applyRegisterFillColor('#d9e1f2')"></button>
+                                                <button type="button" class="register-color-swatch" title="Abu-abu gelap" aria-label="Abu-abu gelap" style="background:#a6a6a6" onclick="applyRegisterFillColor('#a6a6a6')"></button>
+                                            </div>
+                                            <div class="register-fill-custom">
+                                                <label for="registerCustomFillColor"><i class="fas fa-eye-dropper"></i> Warna khusus</label>
+                                                <input id="registerCustomFillColor" type="color" value="#0f9f91" title="Pilih warna khusus" onchange="applyRegisterFillColor(this.value)">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -6918,6 +6991,26 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             return '#' + rgb.slice(1,4).map(v => Number(v).toString(16).padStart(2,'0')).join('');
         }
 
+
+        function toggleRegisterFillPopup(event) {
+            if (event) event.stopPropagation();
+            const control = document.querySelector('.register-fill-control');
+            const toggle = document.getElementById('registerFillToggle');
+            if (!control || !toggle) return;
+            const willOpen = !control.classList.contains('is-open');
+            document.querySelectorAll('.register-fill-control.is-open').forEach(el => el.classList.remove('is-open'));
+            document.querySelectorAll('#registerFillToggle[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
+            if (willOpen) {
+                control.classList.add('is-open');
+                toggle.setAttribute('aria-expanded', 'true');
+            }
+        }
+
+        function closeRegisterFillPopup() {
+            document.querySelectorAll('.register-fill-control.is-open').forEach(el => el.classList.remove('is-open'));
+            document.getElementById('registerFillToggle')?.setAttribute('aria-expanded', 'false');
+        }
+
         function applyRegisterFillColor(color) {
             beginRegisterUndoTransaction();
             const body = document.getElementById('registerSheetBody');
@@ -6927,6 +7020,21 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return;
             }
             const { r1, r2, c1, c2 } = registerSelectionRange;
+            if (registerSelectionRange.specialKey) {
+                const specialKey = registerSelectionRange.specialKey;
+                for (let r = r1; r <= r2; r++) {
+                    const td = getRegisterSpecialCellAt(r, specialKey);
+                    if (!td) continue;
+                    const tr = td.parentElement;
+                    td.style.setProperty('background-color', color, 'important');
+                    td.dataset.fillColor = color;
+                    tr.dataset.manualFill = '1';
+                    markRegisterRowShift(tr);
+                }
+                queueRegisterAutoSave();
+                endRegisterUndoTransaction();
+                return;
+            }
             const touchedRows = new Set();
             for (let r = r1; r <= r2; r++) {
                 for (let c = c1; c <= c2; c++) {
@@ -6965,6 +7073,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             queueRegisterAutoSave();
             endRegisterUndoTransaction();
+            closeRegisterFillPopup();
         }
 
 
@@ -7058,29 +7167,65 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (actionCellTarget) {
                 const actionGroup = document.createElement('div');
                 actionGroup.className = 'register-row-actions';
+
+                const trigger = document.createElement('button');
+                trigger.type = 'button';
+                trigger.className = 'register-row-menu-trigger';
+                trigger.title = 'Buka aksi baris';
+                trigger.setAttribute('aria-label', 'Buka aksi baris');
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.innerHTML = '<i class="fas fa-pen"></i>';
+                trigger.addEventListener('click', event => {
+                    event.stopPropagation();
+                    const willOpen = !actionGroup.classList.contains('is-open');
+                    document.querySelectorAll('.register-row-actions.is-open').forEach(group => {
+                        group.classList.remove('is-open');
+                        group.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
+                    });
+                    if (willOpen) {
+                        actionGroup.classList.add('is-open');
+                        trigger.setAttribute('aria-expanded', 'true');
+                    }
+                });
+                actionGroup.appendChild(trigger);
+
+                const menu = document.createElement('div');
+                menu.className = 'register-row-actions-menu';
+                menu.addEventListener('click', event => event.stopPropagation());
+
                 const copyButton = document.createElement('button');
                 copyButton.type = 'button';
                 copyButton.className = 'register-row-copy';
-                copyButton.title = 'Salin seluruh informasi pasien';
-                copyButton.innerHTML = '<i class="fas fa-copy"></i>';
-                copyButton.addEventListener('click', () => copyRegisterPatientRow(copyButton));
-                actionGroup.appendChild(copyButton);
+                copyButton.innerHTML = '<i class="fas fa-copy"></i><span>Salin baris</span>';
+                copyButton.addEventListener('click', async () => {
+                    actionGroup.classList.remove('is-open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                    await copyRegisterPatientRow(copyButton, tr);
+                });
+                menu.appendChild(copyButton);
 
                 const addButton = document.createElement('button');
                 addButton.type = 'button';
                 addButton.className = 'register-row-add';
-                addButton.title = 'Tambah baris baru';
-                addButton.innerHTML = '<i class="fas fa-plus"></i>';
-                addButton.addEventListener('click', () => toggleRegisterRowInsertMenu(addButton));
-                actionGroup.appendChild(addButton);
+                addButton.innerHTML = '<i class="fas fa-plus"></i><span>Tambah baris</span>';
+                addButton.addEventListener('click', () => {
+                    actionGroup.classList.remove('is-open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                    toggleRegisterRowInsertMenu(addButton, tr);
+                });
+                menu.appendChild(addButton);
 
                 const deleteButton = document.createElement('button');
                 deleteButton.type = 'button';
                 deleteButton.className = 'register-row-delete';
-                deleteButton.title = 'Hapus seluruh baris pasien';
-                deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i>';
-                deleteButton.addEventListener('click', () => deleteRegisterSheetRow(deleteButton));
-                actionGroup.appendChild(deleteButton);
+                deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i><span>Hapus baris</span>';
+                deleteButton.addEventListener('click', async () => {
+                    actionGroup.classList.remove('is-open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                    await deleteRegisterSheetRow(deleteButton, tr);
+                });
+                menu.appendChild(deleteButton);
+                actionGroup.appendChild(menu);
                 actionCellTarget.appendChild(actionGroup);
             }
             if (record.shiftColor) {
@@ -7088,10 +7233,19 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
             if (record.cellFillColors && typeof record.cellFillColors === 'object') {
                 Object.entries(record.cellFillColors).forEach(([key, color]) => {
+                    const normalized = normalizeRegisterColor(color);
+                    if (!normalized) return;
+                    if (key === '__action' || key === '__inputBy') {
+                        const td = tr.querySelector(key === '__action' ? 'td.register-action-cell' : 'td.register-input-by-cell');
+                        if (td) {
+                            td.style.setProperty('background-color', normalized, 'important');
+                            td.dataset.fillColor = normalized;
+                        }
+                        return;
+                    }
                     const cell = tr.querySelector(`[data-field="${key}"]`);
                     const td = cell?.closest('td');
-                    const normalized = normalizeRegisterColor(color);
-                    if (td && cell && normalized) {
+                    if (td && cell) {
                         td.style.setProperty('background-color', normalized, 'important');
                         cell.style.setProperty('background-color', normalized, 'important');
                         td.dataset.fillColor = normalized;
@@ -7165,7 +7319,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     tr.dataset.capacityGroup = String(groupIndex + 1);
                     tr.dataset.capacityColorIndex = String(groupIndex);
                     const account = tr.querySelector('td.register-input-by-cell');
-                    if (account) account.style.setProperty('background-color', activeColor, 'important');
+                    if (account && !account.dataset.fillColor) account.style.setProperty('background-color', activeColor, 'important');
                 } else {
                     delete tr.dataset.capacityGroup;
                     delete tr.dataset.capacityColorIndex;
@@ -7320,8 +7474,26 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             renderRegisterPatientSearch();
         }
 
-        function toggleRegisterRowInsertMenu(button) {
-            const row = button?.closest('tr');
+        document.addEventListener('click', event => {
+            if (!event.target.closest('.register-fill-control')) closeRegisterFillPopup();
+            if (event.target.closest('.register-row-actions')) return;
+            document.querySelectorAll('.register-row-actions.is-open').forEach(group => {
+                group.classList.remove('is-open');
+                group.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
+            });
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            closeRegisterFillPopup();
+            document.querySelectorAll('.register-row-actions.is-open').forEach(group => {
+                group.classList.remove('is-open');
+                group.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
+            });
+            document.querySelectorAll('.register-row-insert-menu').forEach(menu => menu.remove());
+        });
+
+        function toggleRegisterRowInsertMenu(button, referenceRow = null) {
+            const row = referenceRow || button?.closest('tr');
             if (!row) return;
             document.querySelectorAll('.register-row-insert-menu').forEach(menu => menu.remove());
             const menu = document.createElement('div');
@@ -7367,9 +7539,9 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             return row;
         }
 
-        async function deleteRegisterSheetRow(button) {
+        async function deleteRegisterSheetRow(button, referenceRow = null) {
             beginRegisterUndoTransaction();
-            const tr = button?.closest('tr');
+            const tr = referenceRow || button?.closest('tr');
             const body = document.getElementById('registerSheetBody');
             if (!tr || !body) { endRegisterUndoTransaction(); return; }
             if (registerRowHasData(tr) && !confirm('Hapus seluruh data pada baris pasien ini?')) {
@@ -7530,6 +7702,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     const fill = cell.dataset.fillColor || td?.dataset.fillColor || '';
                     if (fill && /^#[0-9a-f]{6}$/i.test(fill)) record.cellFillColors[cell.dataset.field] = fill;
                 });
+                const actionFill = tr.querySelector('td.register-action-cell')?.dataset.fillColor;
+                const inputByFill = tr.querySelector('td.register-input-by-cell')?.dataset.fillColor;
+                if (actionFill && /^#[0-9a-f]{6}$/i.test(actionFill)) record.cellFillColors.__action = actionFill;
+                if (inputByFill && /^#[0-9a-f]{6}$/i.test(inputByFill)) record.cellFillColors.__inputBy = inputByFill;
                 record.manualFill = tr.dataset.manualFill || '';
                 return record;
             });
@@ -7578,9 +7754,18 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 if (record.inputBy) row.dataset.inputBy = record.inputBy;
                 if (record.manualFill) row.dataset.manualFill = record.manualFill;
                 Object.entries(record.cellFillColors || {}).forEach(([field, color]) => {
+                    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+                    if (field === '__action' || field === '__inputBy') {
+                        const td = row.querySelector(field === '__action' ? 'td.register-action-cell' : 'td.register-input-by-cell');
+                        if (td) {
+                            td.dataset.fillColor = color;
+                            td.style.setProperty('background-color', color, 'important');
+                        }
+                        return;
+                    }
                     const cell = row.querySelector(`[data-field="${field}"]`);
                     const td = cell?.closest('td');
-                    if (cell && td && /^#[0-9a-f]{6}$/i.test(color)) {
+                    if (cell && td) {
                         cell.dataset.fillColor = color;
                         td.dataset.fillColor = color;
                         cell.style.setProperty('background-color', color, 'important');
@@ -7830,6 +8015,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     const normalized = normalizeRegisterColor(fill);
                     if (normalized) record.cellFillColors[cell.dataset.field] = normalized;
                 });
+                const actionFill = normalizeRegisterColor(tr.querySelector('td.register-action-cell')?.dataset.fillColor || '');
+                const inputByFill = normalizeRegisterColor(tr.querySelector('td.register-input-by-cell')?.dataset.fillColor || '');
+                if (actionFill) record.cellFillColors.__action = actionFill;
+                if (inputByFill) record.cellFillColors.__inputBy = inputByFill;
                 record.manualFill = tr.dataset.manualFill || oldRecord?.manualFill || '';
 
                 const existingKey = tr.dataset.firebaseKey || latestRecord?._firebaseKey || oldRecord?._firebaseKey;
@@ -7922,8 +8111,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         }
 
-        async function copyRegisterPatientRow(button) {
-            const tr = button?.closest('tr');
+        async function copyRegisterPatientRow(button, referenceRow = null) {
+            const tr = referenceRow || button?.closest('tr');
             if (!tr) return;
             const values = registerSheetFields.map(field =>
                 tr.querySelector(`[data-field="${field.key}"]`)?.value ?? ''
@@ -8050,14 +8239,27 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             return row?.querySelectorAll('.register-cell')?.[columnIndex] || null;
         }
 
-        function getRegisterGridCoordinates(cell) {
+        function getRegisterSpecialCellAt(rowIndex, specialKey) {
             const body = document.getElementById('registerSheetBody');
-            const targetCell = cell?.classList?.contains('register-cell')
-                ? cell
-                : cell?.closest?.('.register-cell');
+            const row = body?.children[rowIndex];
+            if (!row) return null;
+            return row.querySelector(specialKey === '__action' ? 'td.register-action-cell' : 'td.register-input-by-cell');
+        }
+
+        function getRegisterGridCoordinates(cell, allowActionButton = false) {
+            const body = document.getElementById('registerSheetBody');
+            if (!cell || !body) return null;
+            const specialTd = cell.closest?.('td.register-action-cell, td.register-input-by-cell');
+            if (specialTd) {
+                if (!allowActionButton && cell.closest?.('.register-fill-handle, button, a, input, select, textarea')) return null;
+                const tr = specialTd.parentElement;
+                const specialKey = specialTd.classList.contains('register-action-cell') ? '__action' : '__inputBy';
+                return { row: Array.from(body.children).indexOf(tr), col: 0, specialKey };
+            }
+            const targetCell = cell.classList?.contains('register-cell') ? cell : cell.closest?.('.register-cell');
             const td = targetCell?.closest('td');
             const tr = td?.parentElement;
-            if (!td || !tr || !body) return null;
+            if (!targetCell || !td || !tr) return null;
             const cells = Array.from(tr.querySelectorAll('.register-cell'));
             const dataIndex = cells.indexOf(targetCell);
             return dataIndex < 0 ? null : { row: Array.from(body.children).indexOf(tr), col: dataIndex };
@@ -8066,6 +8268,34 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         function setRegisterSelection(start, end) {
             const body = document.getElementById('registerSheetBody');
             if (!body || !start || !end) return;
+            if (start.specialKey || end.specialKey) {
+                if (!start.specialKey || start.specialKey !== end.specialKey) return;
+                body.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
+                const r1 = Math.min(start.row, end.row), r2 = Math.max(start.row, end.row);
+                for (let r = r1; r <= r2; r++) {
+                    const td = getRegisterSpecialCellAt(r, start.specialKey);
+                    if (td) td.classList.add(r === r1 && r1 === r2 ? 'register-cell-selected' : 'register-cell-range');
+                }
+                registerSelectionRange = { specialKey: start.specialKey, r1, r2, c1: 0, c2: 0 };
+                registerSelectedCell = getRegisterSpecialCellAt(start.row, start.specialKey);
+                if (registerSelectedCell) registerSelectedCell.tabIndex = -1;
+                body.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
+                const cornerTd = getRegisterSpecialCellAt(r2, start.specialKey);
+                if (cornerTd) {
+                    cornerTd.style.position = 'relative';
+                    const handle = document.createElement('span');
+                    handle.className = 'register-fill-handle';
+                    handle.title = 'Tarik untuk menerapkan warna ke baris lain';
+                    handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
+                    handle.addEventListener('pointerdown', event => {
+                        event.preventDefault(); event.stopPropagation();
+                        handle.setPointerCapture?.(event.pointerId);
+                        registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:0,specialKey:start.specialKey}, pointerId: event.pointerId };
+                    });
+                    cornerTd.appendChild(handle);
+                }
+                return;
+            }
             body.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
             const r1 = Math.min(start.row, end.row), r2 = Math.max(start.row, end.row);
             const c1 = Math.min(start.col, end.col), c2 = Math.max(start.col, end.col);
@@ -8101,6 +8331,26 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
             const endRow = Math.max(src.r2, target.row);
+            if (src.specialKey) {
+                if (target.specialKey !== src.specialKey) return;
+                while (body.children.length <= endRow) body.appendChild(createRegisterSheetRow());
+                const sourceTd = getRegisterSpecialCellAt(src.r2, src.specialKey);
+                const fillColor = normalizeRegisterColor(sourceTd?.dataset.fillColor || sourceTd?.style.backgroundColor || '');
+                if (!fillColor) return;
+                beginRegisterUndoTransaction();
+                for (let r = src.r2 + 1; r <= endRow; r++) {
+                    const td = getRegisterSpecialCellAt(r, src.specialKey);
+                    if (!td) continue;
+                    td.dataset.fillColor = fillColor;
+                    td.style.setProperty('background-color', fillColor, 'important');
+                    td.parentElement.dataset.manualFill = '1';
+                    markRegisterRowShift(td.parentElement);
+                }
+                queueRegisterAutoSave();
+                endRegisterUndoTransaction();
+                setRegisterSelection({row:src.r1,col:0,specialKey:src.specialKey},{row:endRow,col:0,specialKey:src.specialKey});
+                return;
+            }
             const endCol = Math.max(src.c2, target.col);
             while (body.children.length <= endRow) body.appendChild(createRegisterSheetRow());
             beginRegisterUndoTransaction();
@@ -8136,6 +8386,19 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!body || !registerSelectionRange) return;
             beginRegisterUndoTransaction();
             const { r1, r2, c1, c2 } = registerSelectionRange;
+            if (registerSelectionRange.specialKey) {
+                for (let r = r1; r <= r2; r++) {
+                    const td = getRegisterSpecialCellAt(r, registerSelectionRange.specialKey);
+                    if (!td) continue;
+                    delete td.dataset.fillColor;
+                    td.style.removeProperty('background-color');
+                    markRegisterRowShift(td.parentElement);
+                }
+                applyRegisterCapacityFill();
+                queueRegisterAutoSave();
+                endRegisterUndoTransaction();
+                return;
+            }
             for (let r = r1; r <= r2; r++) {
                 for (let c = c1; c <= c2; c++) {
                     const cell = getRegisterCellAt(r, c);
@@ -8251,6 +8514,12 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 const isDraggedRange = r1 !== r2 || c1 !== c2;
 
                 if (event.key === 'Backspace') {
+                    if (registerSelectionRange.specialKey) {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        clearRegisterSelectedCells();
+                        return;
+                    }
                     if (!isDraggedRange) return;
                     event.preventDefault();
                     event.stopImmediatePropagation();
@@ -8274,19 +8543,16 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             });
 
             body.addEventListener('mousedown', event => {
-                if (!event.target.classList.contains('register-cell')) return;
                 const pos = getRegisterGridCoordinates(event.target);
-                if (pos) {
-                    registerDragStart = pos;
-                    registerIsFilling = false;
-                    setRegisterSelection(pos, pos);
-                }
+                if (!pos) return;
+                registerDragStart = pos;
+                registerIsFilling = false;
+                setRegisterSelection(pos, pos);
             });
 
             body.addEventListener('mouseover', event => {
-                if (!event.target.classList.contains('register-cell')) return;
-                const pos = getRegisterGridCoordinates(event.target);
                 if (!registerDragStart) return;
+                const pos = getRegisterGridCoordinates(event.target, !!registerDragStart.specialKey);
                 if (pos) setRegisterSelection(registerDragStart, pos);
             });
 
@@ -8301,7 +8567,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             document.addEventListener('pointermove', event => {
                 if (!registerFillDrag) return;
                 const el = document.elementFromPoint(event.clientX, event.clientY);
-                const pos = getRegisterGridCoordinates(el);
+                const pos = getRegisterGridCoordinates(el, true);
                 if (pos) registerFillDrag.target = pos;
             });
             document.addEventListener('pointerup', () => {
@@ -10487,6 +10753,64 @@ let adminAcc = db.users.find(u => u.username === 'admin');
     }
 }
 
+
+        /* Override aturan tombol aksi lama agar item popup tetap berada di dalam panel. */
+        .register-action-cell .register-row-actions-menu button {
+            position: static !important; inset: auto !important; transform: none !important;
+            display: flex !important; flex: 0 0 auto !important; width: 100% !important;
+            min-width: 0 !important; max-width: none !important; height: auto !important;
+            min-height: 32px !important; margin: 0 !important; padding: 6px 9px !important;
+            visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;
+        }
+        @media (max-width: 767px) {
+            .register-row-actions-menu { left: 0 !important; transform: none !important; }
+        }
+
+
+        /* Final compact spacing for Register Pasien action column. */
+        #formRegisterPasien .register-sheet thead th:first-child,
+        #formRegisterPasien .register-sheet tbody td.register-action-cell {
+            box-sizing: border-box !important;
+            width: 32px !important;
+            min-width: 32px !important;
+            max-width: 32px !important;
+            padding: 1px !important;
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+        #formRegisterPasien .register-action-cell .register-row-actions {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 100% !important;
+            height: 24px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        #formRegisterPasien .register-row-menu-trigger {
+            box-sizing: border-box !important;
+            width: 22px !important;
+            min-width: 22px !important;
+            max-width: 22px !important;
+            height: 22px !important;
+            min-height: 22px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        #formRegisterPasien .register-row-actions-menu {
+            top: 24px !important;
+        }
+
+
+        /* Final fix: remove legacy left gutter reserved for the old external row buttons. */
+        #formRegisterPasien .register-sheet-wrap {
+            padding-left: 0 !important;
+            margin-left: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #formRegisterPasien .register-sheet {
+            margin-left: 0 !important;
+        }
 </style>
     <script>
         (function () {
