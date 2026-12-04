@@ -4265,13 +4265,22 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 applyRoleUI();
                 if (!editingRegisterNow) refreshUI();
 
-                // Saat halaman direfresh, navigasi register dapat pulih lebih dahulu
-                // daripada data Firebase. Setelah data pasien diterima, render ulang
-                // lembar pengisian dari rekaman tersimpan agar tidak tampak kosong.
+                // Jangan membangun ulang tabel saat ada interaksi atau perubahan lokal
+                // yang belum dikonfirmasi Firebase. Render ulang hanya pada saat aman.
                 const registerPageActive = document.getElementById('registerPasien')?.classList.contains('active');
                 const registerFormVisible = document.getElementById('registerFormStep') &&
                     !document.getElementById('registerFormStep').classList.contains('hidden');
+                const registerBody = document.getElementById('registerSheetBody');
+                const registerHasPendingLocalChanges = !!(
+                    registerBody?.querySelector('tr[data-dirty="1"]') ||
+                    registerAutoSaveInProgress || registerAutoSaveTimer || window.registerColumnResizeInProgress
+                );
+                const registerHasFocus = !!(
+                    document.activeElement?.closest?.('#formRegisterPasien') ||
+                    document.activeElement?.closest?.('#registerPatientPicker')
+                );
                 if (registerPageActive && registerFormVisible && !editingRegisterNow &&
+                    !registerHasPendingLocalChanges && !registerHasFocus &&
                     registerMesinTerpilih && registerTahunTerpilih && registerBulanTerpilih) {
                     renderRegisterSheetRows();
                 }
@@ -5119,8 +5128,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         function handleLogout() {
-            // Logout selalu mengakhiri sesi dan menghapus preferensi halaman terakhir.
-            // Data register/Firebase tidak disentuh.
+            // Logout hanya mengakhiri sesi dan menghapus preferensi navigasi.
+            // Konfigurasi global lebar kolom di Firebase dan cache tampilannya tidak dihapus.
             document.body.classList.remove('register-admin');
             currentUser = null;
 
@@ -6139,7 +6148,25 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         }
 
-        function switchPage(pageId, element, options = {}) {
+        async function switchPage(pageId, element, options = {}) {
+            // Jika pengguna meninggalkan lembar register, selesaikan penyimpanan
+            // terlebih dahulu. Bila gagal, tahan navigasi agar data belum tersimpan
+            // tidak tertinggal atau hilang dari tampilan.
+            const activePageBeforeSwitch = document.querySelector('.page-section.active');
+            const leavingRegister = activePageBeforeSwitch?.id === 'registerPasien' && pageId !== 'registerPasien';
+            const registerSheetReady = !!(
+                document.getElementById('registerSheetBody') &&
+                registerMesinTerpilih && registerTahunTerpilih && registerBulanTerpilih
+            );
+            if (leavingRegister && registerSheetReady) {
+                const saved = await saveRegisterNow();
+                if (!saved) {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Perpindahan halaman dibatalkan. Simpan data register terlebih dahulu.');
+                    }
+                    return false;
+                }
+            }
             if (currentUser) {
                 const allowedPages = APP_ROLE_CONFIG[currentUser.role]?.pages || ['dashboard'];
                 if (!allowedPages.includes(pageId)) pageId = 'dashboard';
@@ -6900,15 +6927,27 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 return;
             }
             const { r1, r2, c1, c2 } = registerSelectionRange;
+            const touchedRows = new Set();
             for (let r = r1; r <= r2; r++) {
                 for (let c = c1; c <= c2; c++) {
                     const cell = getRegisterCellAt(r, c);
                     const td = cell?.closest('td');
                     if (!td || !cell) continue;
+                    const tr = td.parentElement;
+
+                    // Tandai baris sebagai berubah agar autosave membuat patch Firebase.
+                    // Tanpa penanda ini, warna hanya berubah di DOM dan akan hilang
+                    // ketika data dimuat ulang atau disinkronkan dari pengguna lain.
+                    if (!touchedRows.has(tr)) {
+                        touchedRows.add(tr);
+                        markRegisterRowShift(tr);
+                    }
+
                     td.style.setProperty('background-color', color, 'important');
                     cell.style.setProperty('background-color', color, 'important');
                     cell.dataset.fillColor = color;
                     td.dataset.fillColor = color;
+
                     // Warna manual harus menang dari warna otomatis pada baris.
                     delete cell.dataset.autoCapacityFill;
                     delete cell.dataset.capacityOriginalColor;
@@ -6916,8 +6955,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     delete td.dataset.autoCapacityFill;
                     delete td.dataset.capacityOriginalColor;
                     delete td.dataset.capacityOriginalPriority;
-                    const tr = td.parentElement;
                     tr.dataset.manualFill = '1';
+
                     if (cell.dataset.field === 'nomor') {
                         const accountTd = tr.querySelector('td.register-input-by-cell');
                         if (accountTd) accountTd.style.setProperty('background-color', color, 'important');
@@ -7234,13 +7273,11 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (!row.isConnected) body.appendChild(row);
 
             // Salin data identitas dan informasi dasar pasien.
-            // Data tindakan/sesi HD dikosongkan karena harus diisi sesuai pelayanan baru.
+            // Gunakan parameter tindakan dari rekaman HD terakhir pasien.
+            // Hanya parameter yang wajib diisi ulang pada sesi baru yang dikosongkan.
             const template = {};
             registerSheetFields.forEach(field => { template[field.key] = history[field.key] ?? ''; });
-            [
-                'bbPreHD', 'bbPostHD', 'ufGoal', 'qb', 'qd',
-                'waktu', 'dializer', 'jenisHD', 'heparin', 'akses', 'ktv'
-            ].forEach(key => { template[key] = ''; });
+            ['bbPreHD', 'bbPostHD', 'ufGoal', 'qb'].forEach(key => { template[key] = ''; });
 
             const now = new Date();
             template.tanggal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -7602,6 +7639,15 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             }
         }, true);
 
+        window.addEventListener('online', () => {
+            const registerActive = document.getElementById('registerPasien')?.classList.contains('active');
+            const body = document.getElementById('registerSheetBody');
+            const hasPendingRows = !!body && Array.from(body.querySelectorAll('tr')).some(tr =>
+                registerRowHasData(tr) && (tr.dataset.dirty === '1' || !tr.dataset.originalRecord)
+            );
+            if (registerActive && hasPendingRows) queueRegisterAutoSave();
+        });
+
         function queueRegisterAutoSave() {
             if (registerAutoSaveTimer) clearTimeout(registerAutoSaveTimer);
             const status = document.getElementById('server-status');
@@ -7610,8 +7656,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 status.className = 'text-yellow-400 flex items-center gap-1.5 font-medium';
             }
             registerAutoSaveTimer = setTimeout(() => {
-                autoSaveRegisterSheet();
-            }, 70);
+                registerAutoSaveTimer = null;
+                autoSaveRegisterSheet().catch(error => {
+                    registerLastSaveError = error;
+                    console.error('Autosave register gagal:', error);
+                    setServerSaveStatus('error', 'Gagal menyimpan. Perubahan masih tertahan di halaman ini.');
+                });
+            }, 500);
         }
 
         async function writeRegisterRowJob(patientsRef, job) {
@@ -7809,8 +7860,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 }
             });
 
-            db.patients = updatedRecords;
-            updateDashboardPatientCounts();
+            // Jangan menganggap perubahan sudah tersimpan di memori global sebelum
+            // Firebase mengonfirmasi seluruh penulisan. Baris DOM tetap dirty jika gagal.
             applyRegisterCapacityFill();
 
             if (!writeJobs.length) {
@@ -7836,6 +7887,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             ]));
             try {
                 await registerSavePromise;
+                db.patients = updatedRecords;
                 writeJobs.forEach(job => {
                     const savedRecord = job.savedRecord || job.fullRecord;
                     const savedLocalRecord = { ...savedRecord };
@@ -9277,43 +9329,121 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
 <script>
 (function initRegisterColumnResizing() {
-    // Lebar kolom disimpan di Firebase agar berlaku lintas perangkat dan akun.
+    // Firebase adalah sumber utama. localStorage hanya cache dan tidak boleh
+    // menimpa konfigurasi global yang diterima dari Firebase.
     const STORAGE_KEY = 'airan_register_global_column_widths_v2';
     const FIREBASE_PATH = 'rs_airan_raya/registerSettings/columnWidths';
     const TABLE_SELECTOR = '#formRegisterPasien .register-sheet';
     let sharedWidths = {};
+    let serverWidths = {};
     let firebaseListenerAttached = false;
+    let firebaseSnapshotReady = false;
+    let resizeWriteSequence = 0;
+    const pendingWidths = new Map();
+    window.registerColumnResizeInProgress = false;
 
     function getTables() {
         return Array.from(document.querySelectorAll(TABLE_SELECTOR));
     }
+
     function isAdmin() {
         return !!document.body && document.body.classList.contains('register-admin');
     }
-    function columnKey(th) {
-        if (th.dataset.widthKey) return th.dataset.widthKey;
-        const table = th.closest('table');
-        const index = Array.from(th.parentElement?.children || []).indexOf(th);
-        const firstRowCell = table?.querySelector('tbody tr td:nth-child(' + (index + 1) + ')');
-        const field = firstRowCell?.querySelector('[data-field]')?.dataset.field;
-        if (field) return 'field:' + field;
-        return 'header:' + String(th.textContent || '')
-            .replace(/\s+/g, ' ').trim().toLowerCase();
+
+    function normalizedHeader(th) {
+        return String(th?.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
     }
+
+    // Kunci kolom dipetakan dari judul tetap, bukan posisi/isi baris.
+    // Dengan demikian kunci identik meskipun tabel belum memiliki baris pasien.
+    const STABLE_COLUMN_KEYS = {
+        'aksi': 'system:actions',
+        'no.': 'field:nomor',
+        'tanggal': 'field:tanggal',
+        'nama': 'field:nama',
+        'no. rm': 'field:rm',
+        'alamat': 'field:alamat',
+        'usia': 'field:usia',
+        'jk': 'field:jk',
+        'j.kes': 'field:jkes',
+        'riwayat penyakit': 'field:riwayatPenyakit',
+        'bb kering': 'field:bbKering',
+        'bb pre hd': 'field:bbPreHD',
+        'bb post hd': 'field:bbPostHD',
+        'uf goal': 'field:ufGoal',
+        'qb': 'field:qb',
+        'qd': 'field:qd',
+        'waktu': 'field:waktu',
+        'dializer': 'field:dializer',
+        'jenis hd': 'field:jenisHD',
+        'heparin': 'field:heparin',
+        'akses': 'field:akses',
+        'kt/v': 'field:ktv',
+        'tb (cm)': 'field:tinggiBadan',
+        'akun input': 'system:inputBy'
+    };
+
+    function columnKey(th) {
+        const header = normalizedHeader(th);
+        return STABLE_COLUMN_KEYS[header] || (header ? 'header:' + header : '');
+    }
+
     function readLocalWidths() {
         try {
             const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-            return value && typeof value === 'object' ? value : {};
-        } catch (_) { return {}; }
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_) {
+            return {};
+        }
     }
+
+    function writeLocalCache() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
+    }
+
+    function ensureColGroup(table) {
+        let group = table.querySelector(':scope > colgroup[data-register-widths="1"]');
+        if (!group) {
+            group = document.createElement('colgroup');
+            group.dataset.registerWidths = '1';
+            const headers = Array.from(table.querySelectorAll('thead th'));
+            headers.forEach(th => {
+                const col = document.createElement('col');
+                col.dataset.widthKey = columnKey(th);
+                group.appendChild(col);
+            });
+            table.insertBefore(group, table.firstChild);
+        } else {
+            const headers = Array.from(table.querySelectorAll('thead th'));
+            while (group.children.length < headers.length) {
+                const col = document.createElement('col');
+                group.appendChild(col);
+            }
+            headers.forEach((th, index) => {
+                const col = group.children[index];
+                if (col) col.dataset.widthKey = columnKey(th);
+            });
+        }
+        table.style.setProperty('table-layout', 'fixed', 'important');
+        return group;
+    }
+
     function applyWidthToColumn(table, key, width) {
         const numericWidth = Number(width);
         if (!(numericWidth >= 38 && numericWidth <= 600)) return;
         const headers = Array.from(table.querySelectorAll('thead th'));
         const index = headers.findIndex(th => columnKey(th) === key);
         if (index < 0) return;
-        const th = headers[index];
-        [th, ...Array.from(table.querySelectorAll('tbody tr')).map(tr => tr.children[index]).filter(Boolean)]
+
+        const colGroup = ensureColGroup(table);
+        const col = colGroup.children[index];
+        if (col) {
+            col.style.setProperty('width', numericWidth + 'px', 'important');
+            col.style.setProperty('min-width', numericWidth + 'px', 'important');
+            col.style.setProperty('max-width', numericWidth + 'px', 'important');
+        }
+
+        [headers[index], ...Array.from(table.querySelectorAll('tbody tr')).map(tr => tr.children[index]).filter(Boolean)]
             .forEach(cell => {
                 cell.style.setProperty('width', numericWidth + 'px', 'important');
                 cell.style.setProperty('min-width', numericWidth + 'px', 'important');
@@ -9321,31 +9451,59 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 cell.style.setProperty('box-sizing', 'border-box', 'important');
             });
     }
+
     function restoreWidths(table) {
+        ensureColGroup(table);
         Object.entries(sharedWidths).forEach(([key, width]) => applyWidthToColumn(table, key, width));
     }
+
     function applySharedWidthsToAllTables() {
         getTables().forEach(restoreWidths);
     }
+
+    function mergePendingWithServer() {
+        sharedWidths = { ...serverWidths };
+        pendingWidths.forEach((pending, key) => { sharedWidths[key] = pending.value; });
+        writeLocalCache();
+    }
+
     function saveWidthForAllTables(key, width) {
         if (!isAdmin()) return;
         const numericWidth = Math.round(Number(width));
         if (!(numericWidth >= 38 && numericWidth <= 600)) return;
 
-        sharedWidths = { ...sharedWidths, [key]: numericWidth };
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
+        const sequence = ++resizeWriteSequence;
+        pendingWidths.set(key, { value: numericWidth, sequence });
+        mergePendingWithServer();
         applySharedWidthsToAllTables();
 
-        // Simpan hanya kolom yang berubah agar tidak menimpa perubahan kolom lain.
-        if (typeof database !== 'undefined' && database) {
-            database.ref(FIREBASE_PATH + '/' + key).set(numericWidth).then(() => {
-                console.info('Lebar kolom tersinkronisasi:', key, numericWidth);
-            }).catch(error => {
-                console.error('Gagal menyimpan lebar kolom register ke Firebase:', error);
-            });
+        if (typeof database === 'undefined' || !database) {
+            console.error('Firebase belum tersedia; lebar kolom belum tersimpan secara global.');
+            return;
         }
+
+        database.ref(FIREBASE_PATH + '/' + key).set(numericWidth).then(() => {
+            const pending = pendingWidths.get(key);
+            if (pending && pending.sequence === sequence) {
+                pendingWidths.delete(key);
+                serverWidths[key] = numericWidth;
+                mergePendingWithServer();
+                applySharedWidthsToAllTables();
+            }
+            console.info('Lebar kolom tersimpan secara global:', key, numericWidth);
+        }).catch(error => {
+            const pending = pendingWidths.get(key);
+            if (pending && pending.sequence === sequence) {
+                pendingWidths.delete(key);
+                mergePendingWithServer();
+                applySharedWidthsToAllTables();
+            }
+            console.error('Gagal menyimpan lebar kolom register ke Firebase:', error);
+        });
     }
+
     function attach(table) {
+        ensureColGroup(table);
         if (!isAdmin()) {
             table.querySelectorAll('.register-column-resizer').forEach(el => el.remove());
             restoreWidths(table);
@@ -9372,71 +9530,72 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 event.stopPropagation();
                 const startX = event.clientX;
                 const startWidth = th.getBoundingClientRect().width;
+                window.registerColumnResizeInProgress = true;
+
                 const move = e => {
-                    const width = Math.max(38, Math.min(600, startWidth + e.clientX - startX));
-                    applyWidthToColumn(table, key, width);
+                    const liveWidth = Math.max(38, Math.min(600, startWidth + e.clientX - startX));
+                    applyWidthToColumn(table, key, liveWidth);
                     getTables().forEach(other => {
-                        if (other !== table) applyWidthToColumn(other, key, width);
+                        if (other !== table) applyWidthToColumn(other, key, liveWidth);
                     });
                 };
+
                 const up = () => {
                     document.removeEventListener('pointermove', move);
                     document.removeEventListener('pointerup', up);
+                    document.removeEventListener('pointercancel', up);
+                    window.registerColumnResizeInProgress = false;
                     saveWidthForAllTables(key, th.getBoundingClientRect().width);
                 };
                 document.addEventListener('pointermove', move);
                 document.addEventListener('pointerup', up, { once: true });
+                document.addEventListener('pointercancel', up, { once: true });
             });
             th.appendChild(grip);
         });
-        restoreWidths(table);
+        if (!window.registerColumnResizeInProgress) restoreWidths(table);
     }
+
     function initFirebaseSync() {
         if (firebaseListenerAttached || typeof database === 'undefined' || !database) return;
         firebaseListenerAttached = true;
 
         database.ref(FIREBASE_PATH).on('value', snapshot => {
             const remote = snapshot.val();
-            if (remote && typeof remote === 'object') {
-                sharedWidths = Object.fromEntries(Object.entries(remote)
+            serverWidths = remote && typeof remote === 'object' && !Array.isArray(remote)
+                ? Object.fromEntries(Object.entries(remote)
                     .filter(([key, value]) => key && Number(value) >= 38 && Number(value) <= 600)
-                    .map(([key, value]) => [key, Number(value)]));
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedWidths)); } catch (_) {}
-            } else {
-                // Migrasi setelan lama milik admin jika node Firebase belum berisi data.
-                const legacy = readLocalWidths();
-                if (isAdmin() && Object.keys(legacy).length) {
-                    sharedWidths = legacy;
-                    database.ref(FIREBASE_PATH).update(sharedWidths).catch(error => {
-                        console.error('Gagal migrasi lebar kolom register:', error);
-                    });
-                } else {
-                    sharedWidths = {};
+                    .map(([key, value]) => [key, Number(value)]))
+                : {};
+            // Migrasi nama kunci versi sebelumnya untuk kolom Aksi dan Akun Input.
+            if (serverWidths['header:aksi'] && !serverWidths['system:actions']) {
+                serverWidths['system:actions'] = serverWidths['header:aksi'];
+            }
+            if (serverWidths['header:akun input'] && !serverWidths['system:inputBy']) {
+                serverWidths['system:inputBy'] = serverWidths['header:akun input'];
+            }
+            firebaseSnapshotReady = true;
+            mergePendingWithServer();
+            if (!window.registerColumnResizeInProgress) applySharedWidthsToAllTables();
+        }, error => {
+            console.error('Gagal membaca konfigurasi lebar kolom dari Firebase:', error);
+            // Jangan menerapkan cache lokal sebagai konfigurasi global karena
+            // cache tiap browser bisa berbeda. Pertahankan tampilan terakhir.
+            if (!firebaseSnapshotReady) {
+                const cached = readLocalWidths();
+                if (Object.keys(cached).length) {
+                    console.warn('Cache lebar kolom tersedia, tetapi belum dianggap sebagai konfigurasi global.');
                 }
             }
-            applySharedWidthsToAllTables();
-        }, error => {
-            console.error('Gagal membaca lebar kolom register dari Firebase:', error);
-            sharedWidths = readLocalWidths();
-            applySharedWidthsToAllTables();
         });
     }
+
     function init() {
         initFirebaseSync();
-
-        // Jika Firebase belum memiliki konfigurasi, migrasikan lebar lokal saat admin masuk.
-        if (firebaseListenerAttached && isAdmin() && !Object.keys(sharedWidths).length) {
-            const legacy = readLocalWidths();
-            if (Object.keys(legacy).length) {
-                sharedWidths = legacy;
-                database.ref(FIREBASE_PATH).update(sharedWidths).catch(error => {
-                    console.error('Gagal menyinkronkan setelan lebar kolom lama:', error);
-                });
-            }
-        }
-
         getTables().forEach(attach);
-        applySharedWidthsToAllTables();
+        if (firebaseSnapshotReady && !window.registerColumnResizeInProgress) {
+            applySharedWidthsToAllTables();
+        }
     }
 
     window.refreshRegisterColumnPermissions = init;
@@ -9460,11 +9619,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserver);
     else startObserver();
 
-    window.addEventListener('storage', event => {
-        if (event.key !== STORAGE_KEY) return;
-        sharedWidths = readLocalWidths();
-        applySharedWidthsToAllTables();
-    });
+    // Perubahan localStorage dari tab lain tidak menjadi sumber kebenaran.
+    // Sinkronisasi lintas tab/perangkat dilakukan melalui listener Firebase.
 })();
 </script>
 
