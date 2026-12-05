@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v1.4 Hb | Hak pengolahan Hb per akun Perawat; Admin dan Ka Tim otomatis, perawat lain hanya lihat. -->
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -2172,6 +2173,35 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             left:17px;
         }
 
+/* Rekap Hb: scoped, tidak mengubah gaya modul lama. */
+#rekapHb .hb-controls {display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;}
+#rekapHb .hb-controls label {display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569;flex:1 1 145px;min-width:0}
+#rekapHb .hb-controls input,#rekapHb .hb-controls select {border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;min-width:0;background:white;color:#172033;font-size:13px}
+#rekapHb .hb-btn {border:1px solid #cbd5e1;background:white;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:600;color:#475569}
+#rekapHb .hb-btn:hover {background:#f0fdfa}
+#rekapHb .hb-btn.hb-primary {background:#0f9f91;color:white;border-color:#0f9f91}
+#rekapHb button:disabled {opacity:.5;cursor:not-allowed}
+#rekapHb .hb-count {border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#f8fafc}
+#rekapHb .hb-count span {font-size:11px;color:#64748b;display:block}
+#rekapHb .hb-count strong {font-size:24px;color:#172033}
+#rekapHb .hb-table-wrap {overflow:auto;max-height:70vh}
+#rekapHb .hb-table {border-collapse:separate;border-spacing:0;min-width:1250px;width:100%;font-size:12px}
+#rekapHb .hb-table th,#rekapHb .hb-table td {padding:7px;border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;white-space:nowrap;text-align:center}
+#rekapHb .hb-table th {top:0;z-index:3;background:#f1f5f9}
+#rekapHb .hb-table th:nth-child(1),#rekapHb .hb-table td:nth-child(1) {position:sticky;left:0;min-width:42px;width:42px;z-index:2;background:#f8fafc}
+#rekapHb .hb-table th:nth-child(2),#rekapHb .hb-table td:nth-child(2) {position:sticky;left:42px;min-width:100px;width:100px;max-width:100px;overflow:hidden;text-overflow:ellipsis;z-index:2;background:#f8fafc}
+#rekapHb .hb-table th:nth-child(3),#rekapHb .hb-table td:nth-child(3) {position:sticky;left:142px;min-width:175px;width:175px;max-width:175px;overflow:hidden;text-overflow:ellipsis;z-index:2;background:#f8fafc;text-align:left}
+#rekapHb .hb-table th:nth-child(-n+3) {z-index:4}
+#rekapHb .hb-cell {display:block;width:100%;min-width:56px;border:0;border-radius:5px;padding:6px;font-weight:600;color:#0f766e;background:#f0fdfa}
+#rekapHb .hb-cell[data-empty="1"] {background:transparent;color:#94a3b8}
+#rekapHb .hb-cell:hover {background:#ccfbf1}
+#rekapHb .hb-cell small {display:block;font-size:9px;color:#64748b}
+#rekapHb .hb-mini-table {border-collapse:collapse;width:100%;font-size:12px}
+#rekapHb .hb-mini-table th,#rekapHb .hb-mini-table td {padding:7px;text-align:left;border-bottom:1px solid #e2e8f0;white-space:normal}
+#rekapHb .hb-mini-table th {position:static}
+#rekapHb .hb-error {color:#b91c1c}
+@media(max-width:640px){#rekapHb .hb-table th:nth-child(2),#rekapHb .hb-table td:nth-child(2),#rekapHb .hb-table th:nth-child(3),#rekapHb .hb-table td:nth-child(3){position:static}#rekapHb .hb-controls label{flex-basis:130px}}
+
     </style>
 </head>
 <body class="bg-gray-50 flex h-screen overflow-hidden text-sm font-sans text-gray-700 relative">
@@ -2193,12 +2223,16 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 <div><label>Nama Lengkap</label><input type="text" id="editNama" required></div>
                 <div><label>Password Baru <span class="normal-case font-normal text-gray-400">(Kosongkan jika tidak diganti)</span></label><input type="password" id="editPassword"></div>
                 <div><label>Hak Akses (Role)</label>
-                    <select id="editRole" required>
+                    <select id="editRole" required onchange="hbSyncAccountPermissionField('edit')">
                         <option value="Perawat">Perawat</option>
                         <option value="Ka Tim">Ka Tim</option>
                         <option value="Admin">Admin</option>
                         <option value="Pramusiwi">Pramusiwi</option>
                     </select>
+                </div>
+                <div id="editHbPermissionWrap" class="md:col-span-2 rounded-xl border border-teal-100 bg-teal-50 p-3">
+                    <label for="editHbInputAllowed" style="display:flex;align-items:center;gap:8px;text-transform:none"><input type="checkbox" id="editHbInputAllowed" style="width:auto;margin:0"> Izinkan input, koreksi, dan hapus hasil Hb</label>
+                    <p class="text-xs text-slate-500 mt-1">Berlaku khusus untuk akun Perawat. Jika tidak dicentang, perawat hanya dapat melihat Hb.</p>
                 </div>
                 <div class="md:col-span-2 flex justify-end gap-3 mt-4 border-t pt-5">
                     <button type="button" onclick="closeModalEditAkun()" class="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium transition">Batal</button>
@@ -3011,7 +3045,70 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             <span>Buka Riwayat Pasien</span><i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
                         </div>
                     </button>
+                    <button type="button" onclick="switchPage('rekapHb', null)" class="group text-left bg-white border border-teal-100 hover:border-teal-500 rounded-2xl p-6 shadow-sm hover:shadow-lg transition-all">
+                        <div class="flex items-center gap-4"><div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center text-2xl group-hover:bg-teal-600 group-hover:text-white transition-all"><i class="fas fa-tint"></i></div><div><h4 class="font-extrabold text-base text-slate-800">Rekap Hb Bulanan</h4><p class="text-xs text-slate-500 mt-1">Pendataan hasil hemoglobin dan riwayat pemeriksaan pasien.</p></div></div>
+                        <div class="mt-5 flex items-center justify-between text-xs font-bold text-teal-700"><span>Buka Rekap Hb Bulanan</span><i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i></div>
+                    </button>
                 </div>
+            </section>
+
+            <section id="rekapHb" class="page-section">
+                <div class="rekap-layanan-page-header">
+                    <div><h3 class="text-xl font-extrabold text-slate-800">Rekap Hb Bulanan</h3><p class="text-sm text-slate-500">Hasil terakhir per bulan · seluruh pemeriksaan tersimpan dalam riwayat · g/dL</p></div>
+                    <button type="button" onclick="switchPage('rekapHD', null)" class="rekap-layanan-back"><i class="fas fa-arrow-left mr-2"></i>Kembali</button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-4">
+                    <div class="hb-controls">
+                        <label>Tahun<select id="hbYear"></select></label>
+                        <label>Bulan pemantauan<select id="hbMonitorMonth"></select></label>
+                        <label>Status<select id="hbStatusFilter"><option value="">Semua pasien</option><option>Aktif</option><option>Nonaktif</option><option>Pindah</option><option>Meninggal Dunia</option><option>Identitas tidak ditemukan</option></select></label>
+                        <label>Mesin terakhir<select id="hbMachineFilter"><option value="">Semua mesin</option><option>Nipro</option><option>Fresenius</option></select></label>
+                        <label>Cari pasien<input id="hbSearch" type="search" placeholder="Nama atau No. RM"></label>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <button id="hbPasteOpen" class="hb-btn hb-primary" type="button"><i class="fas fa-paste mr-1"></i>Tempel Excel</button>
+                        <button id="hbCsv" class="hb-btn" type="button"><i class="fas fa-file-excel mr-1"></i>Ekspor Excel (CSV)</button>
+                        <button id="hbPdf" class="hb-btn" type="button"><i class="fas fa-file-pdf mr-1"></i>Ekspor PDF</button>
+                    </div>
+                    <p id="hbAccessMode" class="text-xs text-slate-600 mt-2"></p>
+                    <p id="hbSaveStatus" role="status" aria-live="polite" class="text-xs font-semibold mt-3">Menunggu data Firebase...</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                        <div class="hb-count"><span>Pasien pada filter</span><strong id="hbTotal">0</strong></div>
+                        <div class="hb-count"><span>Sudah ada hasil bulan ini</span><strong id="hbComplete">0</strong></div>
+                        <div class="hb-count"><span>Belum ada hasil bulan ini</span><strong id="hbMissing">0</strong></div>
+                    </div>
+                </div>
+                <div id="hbEditor" class="bg-white border border-teal-200 rounded-2xl shadow-sm p-4 mb-4 hidden">
+                    <div class="flex justify-between gap-3 items-start"><div><h4 id="hbEditorTitle" class="font-extrabold text-slate-800"></h4><p class="text-xs text-slate-500">Pilih pemeriksaan untuk koreksi, atau tambah hasil baru.</p></div><button type="button" id="hbEditorClose" class="hb-btn">Tutup</button></div>
+                    <div id="hbEditorRecords" class="mt-3 overflow-x-auto"></div>
+                    <form id="hbExamForm" class="mt-4">
+                        <h5 id="hbFormTitle" class="font-semibold text-sm mb-2">Tambah pemeriksaan</h5>
+                        <div class="hb-controls">
+                            <label>Tanggal pemeriksaan<input id="hbExamDate" type="date" required></label>
+                            <label>Nilai Hb (g/dL)<input id="hbExamValue" inputmode="decimal" placeholder="Misal 10,2" required></label>
+                            <label>Catatan (opsional)<input id="hbExamNotes" maxlength="500"></label>
+                        </div>
+                        <p id="hbExamPeriodHint" class="text-xs text-teal-700 font-semibold mt-2" aria-live="polite">Pilih tanggal pemeriksaan bebas. Kolom bulan dan tahun mengikuti tanggal.</p><p class="text-xs text-slate-500 mt-1">Beberapa hasil pada tanggal yang sama tetap disimpan terpisah.</p>
+                        <div class="flex gap-2 flex-wrap mt-3"><button id="hbExamSave" class="hb-btn hb-primary" type="submit">Simpan pemeriksaan</button><button id="hbCancelEdit" class="hb-btn" type="button">Form baru</button><button id="hbPasteFromCell" class="hb-btn" type="button">Tempel dari sel ini</button></div>
+                    </form>
+                </div>
+                <div id="hbPastePanel" class="bg-white border border-teal-200 rounded-2xl shadow-sm p-4 mb-4 hidden">
+                    <div class="flex justify-between gap-3"><h4 class="font-extrabold text-slate-800">Tempel data dari Excel</h4><button id="hbPasteClose" type="button" class="hb-btn">Tutup</button></div>
+                    <div class="hb-controls mt-3">
+                        <label>Format<select id="hbPasteMode"><option value="rm">No. RM [Tab] Hb (satu bulan)</option><option value="grid">Matriks Hb (dari sel yang dipilih)</option></select></label>
+                        <label>Bulan awal / RM<input id="hbPasteMonth" type="month"></label>
+                    </div>
+                    <p id="hbPasteContext" class="text-xs text-slate-500 mt-2"></p>
+                    <label class="block text-xs font-semibold mt-3">Salin sel Excel tanpa judul kolom<textarea id="hbPasteText" rows="5" class="w-full border rounded-lg p-2 mt-1 text-sm" placeholder="000001&#9;10,2"></textarea></label>
+                    <div class="flex flex-wrap gap-2 mt-2"><button id="hbPreview" type="button" class="hb-btn hb-primary">Buat pratinjau</button><button id="hbPasteSave" type="button" class="hb-btn hb-primary" disabled>Konfirmasi &amp; simpan</button></div>
+                    <div id="hbPasteDates" class="hb-controls mt-3"></div>
+                    <div id="hbPreviewBody" class="mt-3 overflow-x-auto"></div>
+                    <p class="text-xs text-slate-500 mt-2">Sel kosong dilewati, tidak menghapus data. Semua hasil baru ditambahkan sebagai pemeriksaan terpisah. Periksa pasien, periode, tanggal dan angka sebelum konfirmasi.</p>
+                </div>
+                <div class="hb-table-wrap bg-white border border-slate-200 rounded-2xl shadow-sm">
+                    <table id="hbTable" class="hb-table"><thead><tr><th>No.</th><th>No. RM</th><th>Nama pasien</th><th>Status</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>Mei</th><th>Jun</th><th>Jul</th><th>Agu</th><th>Sep</th><th>Okt</th><th>Nov</th><th>Des</th></tr></thead><tbody id="hbBody"></tbody></table>
+                </div>
+                <p class="text-xs text-slate-500 mt-3">Klik nama pasien atau sel bulan untuk membuka pemeriksaan. Kalender pemeriksaan baru bebas memilih tanggal; bulan dan tahun rekap mengikuti tanggal tersebut. Pasien tanpa No. RM yang valid tidak dapat diinput sebelum identitas diverifikasi pada Register.</p>
             </section>
 
             <section id="rekapLayanan" class="page-section">
@@ -3251,12 +3348,16 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         <div><label>Nama Lengkap</label><input type="text" id="tambahNama" required></div>
                         <div><label>Password Baru</label><input type="password" id="tambahPassword" required></div>
                         <div><label>Hak Akses (Role)</label>
-                            <select id="tambahRole" required>
+                            <select id="tambahRole" required onchange="hbSyncAccountPermissionField('tambah')">
                                 <option value="Perawat">Perawat</option>
                                 <option value="Ka Tim">Ka Tim</option>
                                 <option value="Admin">Admin</option>
                                 <option value="Pramusiwi">Pramusiwi</option>
                             </select>
+                        </div>
+                        <div id="tambahHbPermissionWrap" class="md:col-span-2 rounded-xl border border-teal-100 bg-teal-50 p-3">
+                            <label for="tambahHbInputAllowed" style="display:flex;align-items:center;gap:8px;text-transform:none"><input type="checkbox" id="tambahHbInputAllowed" style="width:auto;margin:0"> Izinkan input, koreksi, dan hapus hasil Hb</label>
+                            <p class="text-xs text-slate-500 mt-1">Perawat lain hanya dapat melihat Hb.</p>
                         </div>
                         <div class="md:col-span-2 flex justify-end gap-3 mt-4"><button type="button" onclick="toggleFormTambahAkun()" class="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium transition">Batal</button><button type="submit" class="bg-brand-neon hover:bg-brand-neonHover text-white px-6 py-2.5 rounded-xl shadow-md font-medium transition flex items-center gap-2"><i class="fas fa-save"></i> Simpan Akun</button></div>
                     </form>
@@ -4057,6 +4158,382 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         // Status administratif pasien disimpan terpisah dari data Register.
         let rekapPatientStatusOverrides = Object.create(null);
         let currentUser = JSON.parse(sessionStorage.getItem('rs_current_user')) || null;
+        // Rekap Hb: cache server dibaca dari listener root yang sudah ada.
+        const hbState = { records: Object.create(null), accountAccess: Object.create(null), loaded: false, connected: false, busy: false, editor: null, editRecord: null, preview: [], pasteAnchor: null, pasteOpen: false, draft: false, initialized: false };
+        const hbMonths = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        function hbEl(id) { return document.getElementById(id); }
+        function hbCanAccess() { return !!currentUser && ['Admin','Ka Tim','Perawat'].includes(currentUser.role); }
+        function hbCurrentAccountAccess() {
+            return currentUser && hbState.loaded ? hbState.accountAccess[currentUser.username] : null;
+        }
+        function hbCanWrite() {
+            const account=hbCurrentAccountAccess();
+            if(!hbCanAccess()||!account||(account.status!=='active'&&account.status!=null)||account.role!==currentUser.role)return false;
+            return ['Admin','Ka Tim'].includes(account.role)||(account.role==='Perawat'&&account.hbInputAllowed===true);
+        }
+        function hbCanManageAccess() {
+            const account=hbCurrentAccountAccess();
+            return !!account && (account.status==='active'||account.status==null) && account.role==='Admin' && currentUser?.role==='Admin';
+        }
+        function hbApplyAccessUI() {
+            const writable=hbCanWrite();
+            const mode=hbEl('hbAccessMode');
+            if(mode)mode.textContent=writable?'Hak akses: input, koreksi, dan hapus Hb.':'Hak akses: hanya lihat Hb. Hubungi Admin jika memerlukan izin pengolahan.';
+            hbEl('hbPasteOpen')?.classList.toggle('hidden',!writable);
+            if(hbState.editor)hbEl('hbExamForm')?.classList.toggle('hidden',!writable||!hbValidGroup(hbState.editor.key));
+            if(hbState.pasteOpen)hbEl('hbPastePanel')?.classList.toggle('hidden',!writable);
+        }
+        function hbSetStatus(message, mode = '') {
+            const el = hbEl('hbSaveStatus'); if (!el) return;
+            el.textContent = message;
+            el.className = 'text-xs font-semibold mt-3 ' + (mode === 'error' ? 'text-red-600' : mode === 'success' ? 'text-teal-700' : 'text-slate-600');
+        }
+        function hbPatientKey(group) {
+            const rm = rekapNormalizeRM(group?.rm);
+            if (!rm || rm.length > 120 || /[\u0000-\u001f\u007f]/.test(rm)) return '';
+            try { const encoded=encodeURIComponent(rm); return encoded.length <= 700 ? 'rm_'+encoded : ''; } catch (_) { return ''; }
+        }
+        function hbGroupList() {
+            const groups = getRekapHDPatientGroups();
+            const known = new Set(groups.map(hbPatientKey).filter(Boolean));
+            // Hasil lama tetap dapat dibaca jika seluruh sesi pasien pernah dihapus.
+            Object.keys(hbState.records).filter(key=>key.startsWith('rm_') && !known.has(key)).forEach(key=>{
+                let rm; try { rm=decodeURIComponent(key.slice(3)); } catch (_) { return; }
+                if(hbPatientKey({rm})!==key)return;
+                groups.push({ key:'hb-orphan:'+key, rm, displayName:'Identitas tidak ditemukan', latestMachine:'', statusInfo:{status:'Identitas tidak ditemukan'}, hbOrphan:true });
+            });
+            return groups.sort((a,b)=>a.displayName.localeCompare(b.displayName,'id') || String(a.rm).localeCompare(String(b.rm),'id'));
+        }
+        function hbYear() { return Number(hbEl('hbYear')?.value) || new Date().getFullYear(); }
+        function hbMonthKey(month) { return String(month).padStart(2,'0'); }
+        function hbDateValid(date, year, month) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return false;
+            const dt = new Date(date+'T00:00:00Z');
+            return Number.isFinite(dt.getTime()) && dt.toISOString().slice(0,10) === date && date.slice(0,7) === year+'-'+hbMonthKey(month);
+        }
+        function hbParseValue(raw) {
+            const str=String(raw ?? '').trim().replace(',','.');
+            if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(str)) return null;
+            const n=Number(str); return Number.isFinite(n) && n>0 ? n : null;
+        }
+        function hbMonthRecords(key, year, month) {
+            const node=hbState.records?.[key]?.[String(year)]?.[hbMonthKey(month)];
+            if (!node || typeof node!=='object') return [];
+            return Object.entries(node).filter(([id,r])=>r && typeof r==='object' && hbParseValue(r.value)!==null && hbDateValid(r.examinationDate,year,month))
+                .map(([id,r])=>({id,record:r})).sort((a,b)=>b.record.examinationDate.localeCompare(a.record.examinationDate) || (Number(b.record.createdAt)||0)-(Number(a.record.createdAt)||0) || b.id.localeCompare(a.id));
+        }
+        function hbAllRecords(key) {
+            return Object.keys(hbState.records?.[key] || {}).filter(y=>/^\d{4}$/.test(y)).flatMap(y=>Array.from({length:12},(_,i)=>hbMonthRecords(key,Number(y),i+1)).flat()).sort((a,b)=>b.record.examinationDate.localeCompare(a.record.examinationDate)||(Number(b.record.createdAt)||0)-(Number(a.record.createdAt)||0)||b.id.localeCompare(a.id));
+        }
+        function hbFmt(n) { return Number(n).toLocaleString('id-ID',{maximumFractionDigits:8}); }
+        function hbFilteredGroups() {
+            const q=String(hbEl('hbSearch')?.value||'').trim().toLowerCase(), status=hbEl('hbStatusFilter')?.value, machine=hbEl('hbMachineFilter')?.value;
+            return hbGroupList().filter(g=>(!q||g.displayName.toLowerCase().includes(q)||String(g.rm).toLowerCase().includes(q))&&(!status||g.statusInfo?.status===status)&&(!machine||g.latestMachine===machine));
+        }
+        function hbUpdateYears(preferredYear = null) {
+            const el=hbEl('hbYear'); if(!el)return;
+            const now=new Date().getFullYear(), prior=Number(preferredYear)||Number(el.value)||now;
+            const years=new Set([now,prior]);
+            hbGroupList().forEach(g=>(g.records||[]).forEach(r=>{const d=rekapGetRecordDate(r);if(d)years.add(d.getFullYear());}));
+            Object.values(hbState.records).forEach(patient=>Object.keys(patient||{}).forEach(y=>{if(/^\d{4}$/.test(y))years.add(Number(y));}));
+            // Izinkan pencatatan retrospektif dan tahun mendatang tanpa membuat node kosong.
+            for(let y=now-5;y<=now+2;y++)years.add(y);
+            const sorted=[...years].sort((a,b)=>b-a);
+            if(el.options.length!==sorted.length||Array.from(el.options).some((o,i)=>Number(o.value)!==sorted[i]))el.innerHTML=sorted.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
+            el.value=String(prior);
+        }
+        function hbReceiveSnapshot(data, users) {
+            // Izin diturunkan dari snapshot akun pada listener yang sama, bukan dari checkbox lokal atau sessionStorage.
+            const nextAccess=Object.create(null);
+            Object.values(users||{}).forEach(u=>{
+                if(u&&typeof u.username==='string'){
+                    if(Object.prototype.hasOwnProperty.call(nextAccess,u.username))nextAccess[u.username]=null;
+                    else nextAccess[u.username]={role:u.role,status:u.status,hbInputAllowed:u.hbInputAllowed===true};
+                }
+            });
+            hbState.accountAccess=nextAccess;
+            hbState.records=data && typeof data==='object' && !Array.isArray(data) ? data : Object.create(null);
+            hbState.loaded=true;
+            if(hbCanAccess() && !hbState.busy && hbEl('rekapHb')?.classList.contains('active')) {
+                hbRender();
+                if(hbState.editor)hbRenderEditorRecords();
+                if(!hbState.busy && !hbState.draft && !hbState.preview.length)hbSetStatus(hbState.connected?'Data Hb diterima dari listener Firebase.':'Koneksi belum tersedia.');
+            }
+        }
+        function hbRender() {
+            if(!hbCanAccess()||!hbEl('hbBody'))return;
+            hbInit(); hbUpdateYears(); hbApplyAccessUI();
+            if(!hbState.loaded&&!hbState.busy)hbSetStatus('Data Hb belum tersedia dari Firebase.','error');
+            const groups=hbFilteredGroups(), year=hbYear(), monitor=Number(hbEl('hbMonitorMonth').value);
+            let filled=0;
+            hbEl('hbBody').innerHTML=groups.map((g,i)=>{
+                const key=hbPatientKey(g); if(key&&hbMonthRecords(key,year,monitor).length)filled++;
+                return '<tr><td>'+(i+1)+'</td><td title="'+rekapEscapeHTML(g.rm||'')+'">'+rekapEscapeHTML(g.rm||'—')+'</td><td title="'+rekapEscapeHTML(g.displayName)+'">'+(key&&!g.hbOrphan?'<button type="button" data-hb-group="'+rekapEscapeHTML(g.key)+'" data-hb-input="1" style="background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle" aria-label="Pilih '+rekapEscapeHTML(g.displayName)+'">'+rekapEscapeHTML(g.displayName)+'</button>':rekapEscapeHTML(g.displayName))+'</td><td><span class="rekap-patient-status '+rekapStatusBadgeClass(g.statusInfo?.status||'')+'">'+rekapEscapeHTML(g.statusInfo?.status||'—')+'</span></td>'+Array.from({length:12},(_,m)=>{
+                    const list=key?hbMonthRecords(key,year,m+1):[], latest=list[0];
+                    return '<td><button type="button" class="hb-cell" data-hb-group="'+rekapEscapeHTML(g.key)+'" data-hb-month="'+(m+1)+'" data-empty="'+(latest?'0':'1')+'" '+(!key?'disabled':'')+' aria-label="'+rekapEscapeHTML(g.displayName+' '+hbMonths[m]+' '+year)+'">'+(latest?hbFmt(latest.record.value):'—')+(list.length>1?'<small>'+list.length+' hasil</small>':'')+'</button></td>';
+                }).join('')+'</tr>';
+            }).join('')||'<tr><td colspan="16">Tidak ada pasien pada filter ini.</td></tr>';
+            hbEl('hbTotal').textContent=groups.length;hbEl('hbComplete').textContent=filled;hbEl('hbMissing').textContent=groups.length-filled;
+        }
+        function hbConfirmDiscard() { return !hbState.draft && !hbState.preview.length || confirm('Ada input Hb yang belum disimpan. Buang input tersebut?'); }
+        function hbCloseEditor(force=false) {
+            if(hbState.busy||(!force&&!hbConfirmDiscard()))return false;
+            hbState.editor=null;hbState.editRecord=null;hbState.draft=false;hbState.retry=null;
+            hbEl('hbEditor').classList.add('hidden');return true;
+        }
+        function hbClosePaste(force=false) {
+            if(hbState.busy||(!force&&!hbConfirmDiscard()))return false;
+            hbState.pasteOpen=false;hbState.preview=[];hbState.draft=false;hbState.pasteAnchor=null;
+            hbEl('hbPastePanel').classList.add('hidden');['hbPasteText','hbPasteMonth','hbPasteMode','hbPreview'].forEach(id=>hbEl(id).disabled=false);hbEl('hbPasteText').value='';hbEl('hbPreviewBody').innerHTML='';hbEl('hbPasteDates').innerHTML='';hbEl('hbPasteSave').disabled=true;return true;
+        }
+        function hbLeavePage() {
+            if(hbState.busy){hbSetStatus('Penyimpanan sedang berlangsung. Tunggu konfirmasi Firebase.','error');return false;}
+            if(!hbConfirmDiscard())return false;
+            hbCloseEditor(true);hbClosePaste(true);return true;
+        }
+        function hbOpenCell(groupKey,month) {
+            if(!hbCanAccess()||!hbState.loaded||hbState.busy)return;
+            const group=hbGroupList().find(g=>g.key===groupKey),key=hbPatientKey(group);
+            if(!key||!hbConfirmDiscard())return;
+            hbClosePaste(true);
+            hbState.editor={groupKey,key,year:hbYear(),month};hbEl('hbEditor').classList.remove('hidden');
+            hbEl('hbEditorTitle').textContent=group.displayName+' · RM '+group.rm;
+            hbEl('hbExamForm').classList.toggle('hidden',!!group.hbOrphan||!hbCanWrite());
+            hbResetForm(true);hbRenderEditorRecords();
+            hbEl('hbEditor').scrollIntoView({block:'nearest',behavior:'smooth'});
+        }
+        function hbResetForm(force=false) {
+            if(hbState.busy||(!force&&!hbConfirmDiscard()))return;
+            hbState.editRecord=null;hbState.draft=false;hbState.retry=null;
+            hbEl('hbExamForm').reset();hbEl('hbFormTitle').textContent='Tambah pemeriksaan';
+            const e=hbState.editor;if(!e)return;
+            // Pemeriksaan baru boleh dicatat kapan pun; tanggal aktual menentukan periode.
+            hbEl('hbExamDate').min='';hbEl('hbExamDate').max='';hbEl('hbExamDate').value='';
+            hbUpdateExamPeriodHint();
+        }
+        function hbExamPeriod(date) {
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return null;
+            const year=Number(date.slice(0,4)),month=Number(date.slice(5,7));
+            return year>0&&month>=1&&month<=12&&hbDateValid(date,year,month)?{year,month}:null;
+        }
+        function hbUpdateExamPeriodHint() {
+            const el=hbEl('hbExamPeriodHint'), e=hbState.editor;
+            if(!el||!e)return;
+            const period=hbExamPeriod(hbEl('hbExamDate').value);
+            if(hbState.editRecord)el.textContent='Koreksi pemeriksaan lama tetap pada periode '+hbMonths[e.month-1]+' '+e.year+' agar rekaman tidak berpindah.';
+            else el.textContent=period?'Hasil akan masuk ke kolom '+hbMonths[period.month-1]+' '+period.year+'.':'Pilih tanggal pemeriksaan bebas. Kolom bulan dan tahun diisi otomatis mengikuti tanggal.';
+        }
+        function hbRenderEditorRecords() {
+            const e=hbState.editor;if(!e)return;
+            const list=hbMonthRecords(e.key,e.year,e.month), canEdit=hbCanWrite()&&hbValidGroup(e.key);
+            hbEl('hbEditorRecords').innerHTML=(list.length?'<table class="hb-mini-table"><thead><tr><th>Tanggal</th><th>Hb (g/dL)</th><th>Catatan</th><th>Penginput</th><th>Aksi</th></tr></thead><tbody>'+list.map((item,i)=>'<tr><td>'+rekapEscapeHTML(item.record.examinationDate)+(i===0?' · terakhir':'')+'</td><td>'+hbFmt(item.record.value)+'</td><td>'+rekapEscapeHTML(item.record.notes||'—')+'</td><td>'+rekapEscapeHTML(item.record.createdBy||'—')+'</td><td>'+(canEdit?'<button type="button" class="hb-btn" data-hb-edit="'+rekapEscapeHTML(item.id)+'">Koreksi</button> ':'')+(hbCanWrite()?'<button type="button" class="hb-btn hb-error" data-hb-delete="'+rekapEscapeHTML(item.id)+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p class="text-xs text-slate-500">Belum ada pemeriksaan pada periode ini.</p>');
+            hbEl('hbEditorRecords').innerHTML='<p class="text-xs font-semibold text-slate-600 mb-2">Riwayat '+hbMonths[e.month-1]+' '+e.year+'</p>'+hbEl('hbEditorRecords').innerHTML;
+            if(hbState.editRecord&&!list.some(x=>x.id===hbState.editRecord.id))hbSetStatus('Rekaman yang dikoreksi tidak lagi tersedia di server.','error');
+        }
+        function hbStartEdit(id) {
+            if(!hbCanWrite()||hbState.busy||!hbState.editor||!hbValidGroup(hbState.editor.key)||!hbConfirmDiscard())return;
+            const e=hbState.editor, item=e&&hbMonthRecords(e.key,e.year,e.month).find(x=>x.id===id);
+            if(!item)return;
+            hbState.editRecord={id,record:JSON.parse(JSON.stringify(item.record))};
+            const period=e.year+'-'+hbMonthKey(e.month);
+            hbEl('hbExamDate').min=period+'-01';hbEl('hbExamDate').max=period+'-'+new Date(Date.UTC(e.year,e.month,0)).getUTCDate();
+            hbEl('hbExamDate').value=item.record.examinationDate;hbEl('hbExamValue').value=String(item.record.value);hbEl('hbExamNotes').value=item.record.notes||'';
+            hbEl('hbFormTitle').textContent='Koreksi pemeriksaan terpilih';hbState.draft=true;hbUpdateExamPeriodHint();
+        }
+        function hbRef(key,year,month) { return database.ref('rs_airan_raya/hbRecords/'+key+'/'+year+'/'+hbMonthKey(month)); }
+        function hbCreateJob(key,year,month,date,value,notes,id=null,baseline=null) {
+            const user=currentUser.username, time=firebase.database.ServerValue.TIMESTAMP;
+            const ref=hbRef(key,year,month); const recordId=id||ref.push().key;
+            return {key,year,month,id:recordId,baseline,record:{...(baseline||{}),value,examinationDate:date,notes,createdBy:baseline?.createdBy||user,createdAt:baseline?.createdAt??time,updatedBy:user,updatedAt:time},newRecord:!id};
+        }
+        function hbEqual(a,b) { return stableFirebaseValue(a)===stableFirebaseValue(b); }
+        function hbValidGroup(key) { return hbGroupList().some(g=>hbPatientKey(g)===key&&!g.hbOrphan); }
+        async function hbWriteJob(job) {
+            if(!hbCanWrite())throw Error('Akun tidak memiliki izin input, koreksi, atau hapus Hb.');
+            if(!hbState.connected||!hbState.loaded)throw Error('Koneksi Firebase tidak tersedia.');
+            if(job.record!==null&&!hbValidGroup(job.key))throw Error('Identitas pasien tidak lagi tersedia.');
+            const ref=hbRef(job.key,job.year,job.month).child(job.id);
+            // Prime cache child agar transaksi tidak membatalkan edit saat SDK belum memiliki nilai lokal.
+            await ref.once('value');
+            if(!hbCanWrite())throw Error('Izin pengolahan Hb telah dicabut.');
+            let conflict=false, denied=false;
+            const result=await ref.transaction(current=>{
+                conflict=false;
+                if(!hbCanWrite()){denied=true;return undefined;}
+                if(job.newRecord&&current==null)return job.record;
+                if(!job.newRecord&&hbEqual(current,job.baseline))return job.record;
+                // Retry job baru memakai ID yang sama; kenali penulisan yang sudah dikonfirmasi server sebelumnya.
+                if(job.record&&current&&current.value===job.record.value&&current.examinationDate===job.record.examinationDate&&current.notes===job.record.notes&&current.createdBy===job.record.createdBy&&current.updatedBy===job.record.updatedBy)return current;
+                conflict=true;return undefined;
+            },undefined,false);
+            if(!result.committed)throw Error(denied?'Izin pengolahan Hb telah dicabut.':conflict?'Konflik: data berubah di perangkat lain. Muat ulang pemeriksaan.':'Firebase tidak mengonfirmasi penyimpanan.');
+            return result.snapshot.val();
+        }
+        function hbSetBusy(busy) {
+            hbState.busy=busy;
+            ['hbExamSave','hbCancelEdit','hbEditorClose','hbPasteOpen','hbPasteFromCell','hbPasteClose','hbPreview','hbPasteSave','hbYear','hbCsv','hbPdf','hbExamDate','hbExamValue','hbExamNotes','hbPasteMode','hbPasteMonth','hbPasteText'].forEach(id=>{const el=hbEl(id);if(el)el.disabled=busy;});
+            hbEl('hbPasteSave').disabled=busy||!hbState.preview.length;
+            if(!busy&&hbState.preview.some(p=>p.job)){['hbPasteText','hbPasteMonth','hbPasteMode','hbPreview'].forEach(id=>hbEl(id).disabled=true);}
+            hbEl('hbPasteDates').querySelectorAll('input').forEach(el=>el.disabled=busy);
+            if(!busy&&hbState.pasteOpen&&hbEl('hbPasteMode').value==='grid')hbEl('hbPasteMonth').disabled=true;
+        }
+        async function hbSaveExam(ev) {
+            ev.preventDefault();
+            if(!hbCanWrite()||hbState.busy||!hbState.editor||!hbValidGroup(hbState.editor.key))return;
+            const e=hbState.editor,date=hbEl('hbExamDate').value,value=hbParseValue(hbEl('hbExamValue').value),notes=hbEl('hbExamNotes').value.trim();
+            const period=hbExamPeriod(date),edit=hbState.editRecord;
+            if(!period||value===null){hbSetStatus('Masukkan tanggal pemeriksaan valid dan Hb positif (maks. 3 angka desimal).','error');return;}
+            if(edit&&(period.year!==e.year||period.month!==e.month)){hbSetStatus('Koreksi rekaman lama hanya dapat dilakukan pada bulan dan tahun asal.','error');return;}
+            const {year,month}=period;
+            if(!edit&&hbMonthRecords(e.key,year,month).some(x=>x.record.examinationDate===date)&&!confirm('Sudah ada hasil pada tanggal tersebut. Tambahkan sebagai pemeriksaan berbeda?'))return;
+            if(!hbState.connected||!hbState.loaded){hbSetStatus('Offline atau data belum dimuat. Input tetap berada di form.','error');return;}
+            // Simpan ID percobaan untuk retry selama input sama, jika respons sebelumnya tidak pasti.
+            const signature=JSON.stringify([e.key,year,month,date,value,notes,edit?.id,edit?.record]);
+            const job=hbState.retry?.signature===signature?hbState.retry.job:hbCreateJob(e.key,year,month,date,value,notes,edit?.id||null,edit?.record||null);
+            hbState.retry={signature,job};hbSetBusy(true);hbSetStatus('Menyimpan pemeriksaan ke Firebase...');
+            let ok=false;
+            try{await hbWriteJob(job);hbState.retry=null;ok=true;hbSetStatus('Pemeriksaan '+hbMonths[month-1]+' '+year+' dikonfirmasi Firebase.','success');}
+            catch(err){hbSetStatus('Gagal menyimpan: '+err.message,'error');hbState.draft=true;}
+            finally{hbSetBusy(false);if(ok){e.year=year;e.month=month;hbUpdateYears(year);hbState.lastYear=year;hbEl('hbMonitorMonth').value=String(month);hbResetForm(true);}hbRender();hbRenderEditorRecords();}
+        }
+        async function hbDeleteExam(id) {
+            if(!hbCanWrite()||hbState.busy||!hbState.editor)return;
+            const e=hbState.editor,item=hbMonthRecords(e.key,e.year,e.month).find(x=>x.id===id);
+            if(!item||!confirm('Hapus hanya pemeriksaan '+item.record.examinationDate+' ('+hbFmt(item.record.value)+' g/dL)?'))return;
+            hbSetBusy(true);hbSetStatus('Menghapus pemeriksaan...');
+            try{await hbWriteJob({...e,id,baseline:JSON.parse(JSON.stringify(item.record)),record:null,newRecord:false});if(hbState.editRecord?.id===id){hbState.editRecord=null;hbState.draft=false;hbState.retry=null;hbEl('hbExamForm').reset();hbEl('hbExamDate').min='';hbEl('hbExamDate').max='';hbEl('hbFormTitle').textContent='Tambah pemeriksaan';hbUpdateExamPeriodHint();}hbSetStatus('Penghapusan dikonfirmasi Firebase.','success');}
+            catch(err){hbSetStatus('Gagal menghapus: '+err.message,'error');}
+            finally{hbSetBusy(false);hbRender();hbRenderEditorRecords();}
+        }
+        function hbOpenPaste(fromCell=false) {
+            if(!hbCanWrite()||!hbState.loaded||hbState.busy||!hbConfirmDiscard())return;
+            const e=fromCell?hbState.editor:null, groups=hbFilteredGroups();
+            const anchor=e?{key:e.groupKey,keys:groups.map(g=>g.key).slice(groups.findIndex(g=>g.key===e.groupKey)),year:e.year,month:e.month}:null;
+            if(e&&(!anchor.keys.length||anchor.keys[0]!==e.groupKey)){hbSetStatus('Sel awal tidak lagi tersedia pada filter.','error');return;}
+            hbCloseEditor(true);hbClosePaste(true);hbState.pasteAnchor=anchor;hbState.pasteOpen=true;
+            hbEl('hbPastePanel').classList.remove('hidden');hbEl('hbPasteMode').value=anchor?'grid':'rm';
+            hbEl('hbPasteMonth').value=(anchor?anchor.year:hbYear())+'-'+hbMonthKey(anchor?anchor.month:Number(hbEl('hbMonitorMonth').value));
+            hbPasteContext();hbEl('hbPasteText').focus();
+        }
+        function hbPasteContext() {
+            const a=hbState.pasteAnchor,grid=hbEl('hbPasteMode').value==='grid';
+            hbEl('hbPasteMonth').disabled=grid;
+            hbEl('hbPasteContext').textContent=grid?(a?'Urutan pasien dan sel awal dibekukan saat panel dibuka. Kolom mengikuti bulan berurutan; periksa pratinjau.':'Pilih sel pada tabel dahulu lalu klik Tempel dari sel ini.'):'Dua kolom: No. RM dan nilai Hb. Nomor RM harus cocok persis setelah normalisasi.';
+        }
+        function hbClearPreview() {
+            hbState.preview=[];hbEl('hbPasteDates').innerHTML='';hbEl('hbPreviewBody').innerHTML='';hbEl('hbPasteSave').disabled=true;
+        }
+        function hbPreviewPaste() {
+            if(!hbCanWrite()||hbState.busy)return;
+            if(hbState.preview.some(p=>p.job)){hbSetStatus('Masih ada hasil gagal. Coba simpan ulang atau tutup panel untuk membuangnya.','error');return;}
+            hbClearPreview();
+            const mode=hbEl('hbPasteMode').value,anchor=hbState.pasteAnchor,groups=hbGroupList();
+            let parsed=[],errors=[], raw=hbEl('hbPasteText').value;
+            if(raw.length>200000){hbSetStatus('Maksimum 200.000 karakter per tempelan.','error');return;}
+            const lines=raw.replace(/\r\n?/g,'\n').split('\n');while(lines.length&&!lines[lines.length-1].trim())lines.pop();
+            const period=hbEl('hbPasteMonth').value.split('-').map(Number);
+            if(mode==='grid'&&!anchor){hbSetStatus('Pilih sel awal pada tabel terlebih dahulu.','error');return;}
+            if(mode==='rm'&&(!period[0]||period[1]<1||period[1]>12)){hbSetStatus('Pilih bulan pemeriksaan.','error');return;}
+            const add=(g,year,month,rawValue,where)=>{
+                if(!String(rawValue??'').trim())return;
+                const key=hbPatientKey(g),value=hbParseValue(rawValue);
+                if(!g||!key||g.hbOrphan||value===null){errors.push(where+': identitas tidak cocok atau nilai tidak valid');return;}
+                if(month<1||month>12){errors.push(where+': kolom melewati Desember');return;}
+                parsed.push({key,year,month,value,name:g.displayName,rm:g.rm,where});
+            };
+            lines.forEach((line,i)=>{
+                const cols=line.split('\t');
+                if(!line.trim())return;
+                if(mode==='rm'){
+                    if(cols.length!==2){errors.push('Baris '+(i+1)+': harus dua kolom');return;}
+                    if(!cols[1].trim())return;
+                    const rm=rekapNormalizeRM(cols[0]), matches=groups.filter(g=>rekapNormalizeRM(g.rm)===rm&&rm);
+                    add(matches.length===1?matches[0]:null,period[0],period[1],cols[1],'Baris '+(i+1));
+                }else{
+                    const group=groups.find(g=>g.key===anchor.keys[i]);
+                    cols.forEach((v,j)=>add(group,anchor.year,anchor.month+j,v,'Baris '+(i+1)+', kolom '+(j+1)));
+                }
+            });
+            if(parsed.length>500)errors.push('Maksimum 500 hasil per batch; bagi tempelan menjadi beberapa bagian.');
+            const duplicateKey=new Set();
+            parsed.forEach(p=>{const key=p.key+'/'+p.year+'/'+p.month;if(duplicateKey.has(key))errors.push(p.where+': pasien dan periode berulang dalam satu tempelan; pisahkan pemeriksaan');duplicateKey.add(key);});
+            if(errors.length||!parsed.length){hbEl('hbPreviewBody').textContent=errors.slice(0,30).join(' | ')||'Tidak ditemukan hasil yang dapat diproses.';hbSetStatus('Pratinjau belum valid. Tidak ada data ditulis.','error');return;}
+            hbState.preview=parsed;
+            const periods=[...new Set(parsed.map(p=>p.year+'-'+hbMonthKey(p.month)))];
+            hbEl('hbPasteDates').innerHTML=periods.map(p=>'<label>Tanggal pemeriksaan '+p+'<input type="date" data-hb-date="'+p+'" min="'+p+'-01" max="'+p+'-'+new Date(Date.UTC(+p.slice(0,4),+p.slice(5),0)).getUTCDate()+'" required></label>').join('');
+            hbRenderPreview();hbEl('hbPasteSave').disabled=false;hbSetStatus(parsed.length+' hasil siap dipratinjau. Konfirmasi tanggal aktual sebelum simpan.');
+        }
+        function hbRenderPreview() {
+            const p=hbState.preview;
+            hbEl('hbPreviewBody').innerHTML='<p class="text-xs font-semibold mb-2">'+p.length+' hasil yang akan ditambahkan</p><table class="hb-mini-table"><thead><tr><th>No. RM</th><th>Nama</th><th>Periode</th><th>Hb (g/dL)</th><th>Catatan</th></tr></thead><tbody>'+p.map(x=>'<tr><td>'+rekapEscapeHTML(x.rm)+'</td><td>'+rekapEscapeHTML(x.name)+'</td><td>'+x.year+'-'+hbMonthKey(x.month)+'</td><td>'+hbFmt(x.value)+'</td><td>'+rekapEscapeHTML(x.error|| (hbMonthRecords(x.key,x.year,x.month).length?'Sudah ada hasil: tambah riwayat baru':'Baru'))+'</td></tr>').join('')+'</tbody></table>';
+        }
+        async function hbSavePaste() {
+            if(!hbCanWrite()||hbState.busy||!hbState.preview.length)return;
+            if(!hbState.connected||!hbState.loaded){hbSetStatus('Koneksi belum tersedia. Pratinjau tetap tersimpan di halaman.','error');return;}
+            const dates=Object.fromEntries([...hbEl('hbPasteDates').querySelectorAll('[data-hb-date]')].map(i=>[i.dataset.hbDate,i.value]));
+            const list=hbState.preview;
+            if(list.some(p=>!hbDateValid(dates[p.year+'-'+hbMonthKey(p.month)],p.year,p.month))){hbSetStatus('Isi tanggal aktual untuk setiap periode.','error');return;}
+            if(list.some(p=>p.job&&p.job.record.examinationDate!==dates[p.year+'-'+hbMonthKey(p.month)])){hbSetStatus('Tanggal batch yang sudah pernah dicoba tidak boleh diganti; buat pratinjau baru untuk koreksi.','error');return;}
+            if(!confirm('Tambahkan '+list.length+' pemeriksaan Hb sesuai pratinjau? Sel lama tidak ditimpa.'))return;
+            hbSetBusy(true);let count=0;const failed=[];
+            try{
+                for(const p of list){
+                    hbSetStatus('Menyimpan '+(count+failed.length+1)+' dari '+list.length+'...');
+                    try{p.job=p.job||hbCreateJob(p.key,p.year,p.month,dates[p.year+'-'+hbMonthKey(p.month)],p.value,'');await hbWriteJob(p.job);count++;}
+                    catch(err){p.error=err.message;failed.push(p);}
+                }
+                hbState.preview=failed;hbState.draft=!!failed.length;
+                if(failed.length){hbRenderPreview();hbSetStatus(count+' dikonfirmasi; '+failed.length+' gagal. Hanya hasil gagal yang dapat dicoba ulang.','error');}
+                else{hbEl('hbPasteText').value='';hbEl('hbPreviewBody').textContent=count+' pemeriksaan dikonfirmasi Firebase.';hbEl('hbPasteDates').innerHTML='';hbSetStatus(count+' pemeriksaan dikonfirmasi Firebase.','success');}
+            } finally {hbSetBusy(false);hbRender();}
+        }
+        function hbExportRows() {
+            const year=hbYear();
+            return hbFilteredGroups().map((g,i)=>[i+1,g.rm||'',g.displayName,g.statusInfo?.status||'',...Array.from({length:12},(_,m)=>hbMonthRecords(hbPatientKey(g),year,m+1)[0]?.record.value??'')]);
+        }
+        function hbExport(type) {
+            if(!hbCanAccess()||!hbState.loaded||hbState.busy)return;
+            const head=['No','No. RM','Nama pasien','Status',...hbMonths],rows=hbExportRows(),name='Rekap_Hb_'+hbYear();
+            if(type==='pdf'){
+                if(!window.jspdf?.jsPDF){hbSetStatus('Pustaka PDF belum tersedia.','error');return;}
+                const doc=new window.jspdf.jsPDF({orientation:'landscape'});doc.text('Rekap Hb Bulanan '+hbYear()+' (g/dL)',14,14);
+                if(typeof doc.autoTable!=='function'){hbSetStatus('Pustaka tabel PDF belum tersedia.','error');return;}
+                doc.autoTable({head:[head],body:rows.map(r=>r.map((v,i)=>i>=4&&v!==''?hbFmt(v):v)),startY:20,styles:{fontSize:7},headStyles:{fillColor:[15,118,110]}});doc.save(name+'.pdf');
+            }else{
+                // CSV Excel: lindungi sel teks dari formula spreadsheet, pertahankan angka RM berawalan nol dengan teks.
+                const escape=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+                const safe=(v,i)=>{let t=String(v??'');if(i===1&&t)return "'"+t;if(i<4&&/^[=+\-@\t\r]/.test(t))t="'"+t;return i>=4&&t!==''?t.replace('.',','):t;};
+                const csv='\uFEFF'+[head.map(escape).join(';'),...rows.map(r=>r.map((v,i)=>escape(safe(v,i))).join(';'))].join('\r\n');
+                const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            }
+        }
+        function hbHistoryHTML(group) {
+            if(!hbCanAccess())return '';
+            if(!hbState.loaded)return '<div class="rekap-patient-section-heading"><div><h3>Riwayat Hemoglobin</h3><p>Data Hb belum tersedia dari Firebase.</p></div></div>';
+            const key=hbPatientKey(group), all=key?hbAllRecords(key):[];
+            const latest=all[0], previous=all[1];
+            const summary=latest?'<div class="rekap-patient-summary-grid"><div class="rekap-patient-summary-card"><span>Hb terakhir (g/dL)</span><strong>'+hbFmt(latest.record.value)+'</strong><small>'+rekapEscapeHTML(latest.record.examinationDate)+'</small></div><div class="rekap-patient-summary-card"><span>Hb sebelumnya (g/dL)</span><strong>'+(previous?hbFmt(previous.record.value):'—')+'</strong><small>'+(previous?rekapEscapeHTML(previous.record.examinationDate):'Belum ada')+'</small></div><div class="rekap-patient-summary-card"><span>Jumlah pemeriksaan</span><strong>'+all.length+'</strong></div></div>':'<p class="text-sm text-slate-500">'+(key?'Belum ada hasil Hb.':'No. RM perlu diverifikasi untuk mengaitkan hasil Hb.')+'</p>';
+            const chart=all.length?renderRekapHDChart('Hemoglobin',[...all].reverse().map(x=>({tanggal:x.record.examinationDate,hb:x.record.value})),'hb','g/dL').replace(/ sesi<\/strong>/g,' pemeriksaan</strong>'):'';
+            return '<div class="rekap-patient-section-heading"><div><h3>Riwayat Hemoglobin</h3><p>Seluruh pemeriksaan Hb dari Rekap Hb Bulanan, berdasarkan tanggal pemeriksaan.</p></div><span>g/dL</span></div>'+summary+(all.length?'<div class="rekap-patient-chart-grid">'+chart+'</div><div class="rekap-patient-history-card"><div class="overflow-x-auto"><table class="rekap-session-table"><thead><tr><th>Tanggal</th><th>Hb (g/dL)</th><th>Catatan</th></tr></thead><tbody>'+all.map(x=>'<tr><td>'+rekapEscapeHTML(x.record.examinationDate)+'</td><td>'+hbFmt(x.record.value)+'</td><td>'+rekapEscapeHTML(x.record.notes||'—')+'</td></tr>').join('')+'</tbody></table></div></div>':'');
+        }
+        function hbInit() {
+            if(hbState.initialized||!hbEl('rekapHb'))return;
+            hbState.initialized=true;
+            hbEl('hbMonitorMonth').innerHTML=hbMonths.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');hbEl('hbMonitorMonth').value=String(new Date().getMonth()+1);
+            hbEl('hbYear').addEventListener('change',()=>{if(!hbLeavePage()){hbEl('hbYear').value=String(hbState.editor?.year||hbState.pasteAnchor?.year||hbState.lastYear);return;}hbRender();hbState.lastYear=hbYear();});
+            ['hbStatusFilter','hbMachineFilter','hbMonitorMonth','hbSearch'].forEach(id=>hbEl(id).addEventListener(id==='hbSearch'?'input':'change',hbRender));
+            hbEl('hbBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-hb-group]');if(b&&!b.disabled){hbOpenCell(b.dataset.hbGroup,b.dataset.hbInput==='1'?Number(hbEl('hbMonitorMonth').value):Number(b.dataset.hbMonth));if(b.dataset.hbInput==='1'&&hbCanWrite()&&hbState.editor?.groupKey===b.dataset.hbGroup&&!hbState.busy)hbEl('hbExamDate').focus();}});
+            hbEl('hbEditorRecords').addEventListener('click',ev=>{const e=ev.target.closest('[data-hb-edit]'),d=ev.target.closest('[data-hb-delete]');if(e)hbStartEdit(e.dataset.hbEdit);if(d)hbDeleteExam(d.dataset.hbDelete);});
+            hbEl('hbExamForm').addEventListener('submit',hbSaveExam);hbEl('hbExamForm').addEventListener('input',()=>{hbState.draft=true;hbUpdateExamPeriodHint();});
+            hbEl('hbCancelEdit').addEventListener('click',()=>hbResetForm());hbEl('hbEditorClose').addEventListener('click',()=>hbCloseEditor());
+            hbEl('hbPasteOpen').addEventListener('click',()=>hbOpenPaste());hbEl('hbPasteFromCell').addEventListener('click',()=>hbOpenPaste(true));hbEl('hbPasteClose').addEventListener('click',()=>hbClosePaste());
+            ['hbPasteText','hbPasteMode','hbPasteMonth'].forEach(id=>hbEl(id).addEventListener(id==='hbPasteText'?'input':'change',()=>{hbClearPreview();hbState.draft=!!hbEl('hbPasteText').value.trim();hbPasteContext();}));
+            hbEl('hbPreview').addEventListener('click',hbPreviewPaste);hbEl('hbPasteSave').addEventListener('click',hbSavePaste);
+            hbEl('hbCsv').addEventListener('click',()=>hbExport('csv'));hbEl('hbPdf').addEventListener('click',()=>hbExport('pdf'));
+            window.addEventListener('beforeunload',ev=>{if(hbState.busy||hbState.draft||hbState.preview.length){ev.preventDefault();ev.returnValue='';}});
+            hbState.lastYear=new Date().getFullYear();
+        }
+
         
         // Satu sumber identitas dan baseline untuk semua koleksi Firebase.
         // Record tetap dibaca sebagai array di sisi aplikasi agar kompatibel
@@ -4297,6 +4774,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 saveData(); 
             }
             
+            hbReceiveSnapshot(data?.hbRecords,data?.users);
             renderSystemSettings();
             if (document.getElementById('rekapLayanan')?.classList.contains('active')) renderRekapHDBulanan();
             if (document.getElementById('rekapRiwayat')?.classList.contains('active')) refreshRekapHDPatientView();
@@ -4361,6 +4839,10 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             mandatoryPasswordCheck();
             renderDenahMesin();
         }, error => {
+            hbState.loaded = false;
+            hbState.accountAccess=Object.create(null);
+            hbApplyAccessUI();
+            hbSetStatus('Data Hb tidak dapat dibaca dari Firebase.','error');
             console.error('Koneksi data utama Firebase terputus:', error);
             systemSettingsLoaded = false;
             setServerSaveStatus('error', 'Koneksi Firebase terputus');
@@ -4368,6 +4850,12 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (loading) loading.style.display = 'none';
         });
 
+
+        database.ref('.info/connected').on('value', snapshot => {
+            hbState.connected = snapshot.val() === true;
+            if (hbState.busy) hbSetStatus(hbState.connected ? 'Koneksi kembali tersedia; menunggu konfirmasi Firebase...' : 'Koneksi terputus saat menunggu konfirmasi. Jangan tutup tab.', hbState.connected ? '' : 'error');
+            else hbSetStatus(hbState.connected ? (hbState.loaded ? 'Data Hb tersedia; simpan untuk mengonfirmasi perubahan.' : 'Menunggu data Firebase...') : 'Offline. Penyimpanan Hb belum tersedia.', hbState.connected ? '' : 'error');
+        });
 
         // Simpan satu rekaman pasien pada child Firebase berdasarkan ID/key-nya.
         // Jangan menulis ulang seluruh node patients karena dapat menimpa perubahan
@@ -4487,6 +4975,18 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     // dihapus, dan hanya mengubah field yang memang berubah.
                     jobs.push(ref.child(item.key).transaction(current => {
                         if (!current || typeof current !== 'object') return;
+                        if(name==='users' && item.guardHbAccess){
+                            if(!hbCanManageAccess())return;
+                            const has=Object.prototype.hasOwnProperty.call(item.fields,'hbInputAllowed');
+                            const roleChanged=Object.prototype.hasOwnProperty.call(item.fields,'role');
+                            const samePermission=(current.hbInputAllowed===true)===(item.before.hbInputAllowed===true);
+                            const desiredPermission=(current.hbInputAllowed===true)===(item.fields.hbInputAllowed===true);
+                            if((has||roleChanged)&&((current.role!==item.before.role&&current.role!==item.fields.role)||(has&&!samePermission&&!desiredPermission)||(roleChanged&&!has&&!samePermission)))return;
+                            // Perubahan akun yang sama tidak menimpa field yang telah dikoreksi Admin lain.
+                            if(Object.entries(item.fields).some(([field,desired])=>field!=='hbInputAllowed'&&
+                                stableFirebaseValue(current[field]??null)!==stableFirebaseValue(item.before[field]??null)&&
+                                stableFirebaseValue(current[field]??null)!==stableFirebaseValue(desired??null)))return;
+                        }
                         const merged = { ...current };
                         Object.entries(item.fields).forEach(([field, value]) => {
                             if (value === null) delete merged[field];
@@ -4494,8 +4994,8 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                         });
                         return merged;
                     }, undefined, false).then(result => {
-                        if (!result.committed && result.snapshot?.val() == null) {
-                            throw new Error(`Data ${name} (${item.identity}) sudah tidak tersedia di server.`);
+                        if (!result.committed && (result.snapshot?.val() == null || item.guardHbAccess)) {
+                            throw new Error(`Data ${name} (${item.identity}) berubah, izin tidak tersedia, atau akun dihapus. Muat ulang dan coba kembali.`);
                         }
                     }));
                 });
@@ -4503,12 +5003,13 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 changes.additions.forEach(item => {
                     if (name === 'users') {
                         jobs.push(ref.child(item.key).transaction(current => {
+                            if(item.guardHbAccess&&!hbCanManageAccess())return;
                             if (current === null || current === undefined) return item.record;
                             if (current.username === item.identity &&
                                 stableFirebaseValue(current) === stableFirebaseValue(item.record)) return current;
                             return;
                         }, undefined, false).then(result => {
-                            if (!result.committed && result.snapshot?.val()?.username === item.identity) {
+                            if (!result.committed && (item.guardHbAccess || result.snapshot?.val()?.username === item.identity)) {
                                 throw new Error(`Username ${item.identity} sudah ditambahkan dari perangkat lain.`);
                             }
                         }));
@@ -4538,7 +5039,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             return next;
         }
 
-        function saveData(nodeToUpdate = null) {
+        function saveData(nodeToUpdate = null, explicitChanges = null) {
             if (nodeToUpdate === 'patients') {
                 const error = new Error('Gunakan penyimpanan pasien per rekaman, bukan seluruh koleksi patients.');
                 console.error(error);
@@ -4559,7 +5060,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     return result;
                 });
             } else if (DB_COLLECTION_ID_FIELDS[nodeToUpdate]) {
-                const changes = captureCollectionChanges(nodeToUpdate);
+                const changes = explicitChanges || captureCollectionChanges(nodeToUpdate);
                 request = queueCollectionPersistence(nodeToUpdate, changes);
             } else if (nodeToUpdate === 'bedStatus') {
                 const patch = captureObjectChanges('bedStatus');
@@ -5066,17 +5567,17 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
         const APP_ROLE_CONFIG = {
             'Admin': {
-                pages: ['dashboard', 'akun', 'pasien', 'registerPasien', 'perawatChoice', 'perawat', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                pages: ['dashboard', 'akun', 'pasien', 'registerPasien', 'perawatChoice', 'perawat', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat', 'rekapHb'],
                 dashboardElements: ['menu-lembur', 'menu-galeri', 'menu-berkas', 'menu-register-pasien', 'menu-pasien', 'menu-perawat', 'menu-statusMesin', 'menu-akun', 'menu-register', 'top-stats', 'dashboard-tables', 'top-banner'],
                 showAdminOnly: true, showKaTimAdmin: true
             },
             'Ka Tim': {
-                pages: ['dashboard', 'pasien', 'registerPasien', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                pages: ['dashboard', 'pasien', 'registerPasien', 'jadwal', 'lembur', 'statusMesin', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat', 'rekapHb'],
                 dashboardElements: ['menu-lembur', 'menu-galeri', 'menu-berkas', 'menu-register-pasien', 'menu-pasien', 'menu-statusMesin', 'menu-register', 'top-stats', 'dashboard-tables', 'top-banner'],
                 showAdminOnly: false, showKaTimAdmin: true
             },
             'Perawat': {
-                pages: ['dashboard', 'registerPasien', 'jadwal', 'lembur', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat'],
+                pages: ['dashboard', 'registerPasien', 'jadwal', 'lembur', 'galeri', 'berkas', 'rekapHD', 'rekapLayanan', 'rekapRiwayat', 'rekapHb'],
                 dashboardElements: ['menu-lembur', 'menu-galeri', 'menu-berkas', 'menu-register-pasien', 'menu-register', 'top-stats', 'dashboard-tables', 'top-banner'],
                 showAdminOnly: false, showKaTimAdmin: false
             },
@@ -5201,6 +5702,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
         }
 
         function handleLogout() {
+            if ((hbState.busy || hbState.draft || hbState.preview.length) && !hbLeavePage()) return;
             // Logout hanya mengakhiri sesi dan menghapus preferensi navigasi.
             // Konfigurasi global lebar kolom di Firebase dan cache tampilannya tidak dihapus.
             document.body.classList.remove('register-admin');
@@ -6129,6 +6631,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     ${renderRekapHDChart('UF Goal', records, 'ufGoal', 'mL')}
                 </div>
 
+                ${hbHistoryHTML(group)}
                 <div class="rekap-patient-history-card">
                     <div class="rekap-patient-history-heading">
                         <div><h3><i class="fas fa-list-alt mr-2"></i>Riwayat Setiap Sesi HD</h3><p>Data pelayanan tetap mengikuti catatan asli pada Register Pasien.</p></div>
@@ -6226,6 +6729,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             // terlebih dahulu. Bila gagal, tahan navigasi agar data belum tersimpan
             // tidak tertinggal atau hilang dari tampilan.
             const activePageBeforeSwitch = document.querySelector('.page-section.active');
+            if (activePageBeforeSwitch?.id === 'rekapHb' && pageId !== 'rekapHb' && !hbLeavePage()) return false;
             const leavingRegister = activePageBeforeSwitch?.id === 'registerPasien' && pageId !== 'registerPasien';
             const registerSheetReady = !!(
                 document.getElementById('registerSheetBody') &&
@@ -6261,7 +6765,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active')); 
             document.getElementById(pageId).classList.add('active');
             
-            const titles = { 'dashboard': 'Dashboard Utama', 'registerPasien': 'Register Pasien', 'rekapHD': 'Pilih Jenis Rekap', 'rekapLayanan': 'Rekap Layanan', 'rekapRiwayat': 'Riwayat Pasien', 'akun': 'Manajemen Akun Sistem', 'pasien': 'Master Data Pasien', 'perawatChoice': 'Pilihan Data Pegawai', 'perawat': 'Data Pegawai Dialisis', 'jadwal': 'Jadwal Harian', 'lembur': 'Buku Lembur Pegawai', 'statusMesin': 'Status Denah Mesin', 'galeri': 'Galeri Dokumentasi Kegiatan', 'berkas': 'Arsip Dokumen & Rekam Medis' };
+            const titles = { 'dashboard': 'Dashboard Utama', 'registerPasien': 'Register Pasien', 'rekapHD': 'Pilih Jenis Rekap', 'rekapLayanan': 'Rekap Layanan', 'rekapRiwayat': 'Riwayat Pasien', 'rekapHb': 'Rekap Hb Bulanan', 'akun': 'Manajemen Akun Sistem', 'pasien': 'Master Data Pasien', 'perawatChoice': 'Pilihan Data Pegawai', 'perawat': 'Data Pegawai Dialisis', 'jadwal': 'Jadwal Harian', 'lembur': 'Buku Lembur Pegawai', 'statusMesin': 'Status Denah Mesin', 'galeri': 'Galeri Dokumentasi Kegiatan', 'berkas': 'Arsip Dokumen & Rekam Medis' };
             document.getElementById('pageTitle').innerText = titles[pageId]; 
             
             const btnBack = document.getElementById('btnBackToMenu');
@@ -6281,6 +6785,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
             if (pageId === 'rekapRiwayat') {
                 refreshRekapHDPatientView();
             }
+            if (pageId === 'rekapHb') { hbRender(); hbState.lastYear = hbYear(); }
 
             if (pageId === 'registerPasien') {
                 const hasSavedRegisterState = (() => {
@@ -6419,40 +6924,75 @@ let adminAcc = db.users.find(u => u.username === 'admin');
 
         function resetFormLembur() { document.getElementById('formLembur').reset(); document.getElementById('lmbId').value = ''; document.getElementById('lmbTgl').value = today; $('#lmbPerawat').val(null).trigger('change'); }
 
-        function toggleFormTambahAkun() { let container = document.getElementById('formTambahAkunContainer'); if(container.classList.contains('hidden')) { container.classList.remove('hidden'); document.getElementById('formTambahAkun').reset(); window.scrollTo(0, 0); } else { container.classList.add('hidden'); } }
-        function saveTambahAkun(e) { e.preventDefault(); let username = document.getElementById('tambahUsername').value; let nama = document.getElementById('tambahNama').value; let pass = document.getElementById('tambahPassword').value; let role = document.getElementById('tambahRole').value; if (db.users.find(u => u.username === username)) return alert('Username sudah terdaftar!'); db.users.push({ username: username, password: pass, nama: nama, role: role, status: 'active', attempts: 0, passwordChangedAt: new Date().toISOString() }); saveData('users'); toggleFormTambahAkun(); alert('Akun ditambahkan!'); }
-        
-        function setEditAkun(username) { 
-            let u = db.users.find(x => x.username === username); 
-            if(u) { 
-                document.getElementById('modalEditAkun').classList.remove('hidden'); 
-                document.getElementById('editOldUsername').value = u.username; 
-                document.getElementById('editUsername').value = u.username; 
-                document.getElementById('editNama').value = u.nama; 
-                document.getElementById('editPassword').value = ''; 
-                document.getElementById('editRole').value = u.role; 
-            } 
+        // Gunakan satu jalur penyimpanan akun yang sudah ada; kirim perubahan satu akun saja.
+        let hbAccountEditBaseline=null, hbAccountSaveBusy=false;
+        function hbSyncAccountPermissionField(prefix) {
+            const isNurse=hbEl(prefix+'Role').value==='Perawat';
+            hbEl(prefix+'HbPermissionWrap').classList.toggle('hidden',!isNurse);
+            hbEl(prefix+'HbInputAllowed').disabled=!isNurse;
+            if(!isNurse)hbEl(prefix+'HbInputAllowed').checked=false;
         }
-        function closeModalEditAkun() { document.getElementById('modalEditAkun').classList.add('hidden'); document.getElementById('formEditAkun').reset(); }
-        function saveEditAkun(e) { 
-            e.preventDefault(); 
-            let oldUser = document.getElementById('editOldUsername').value; 
-            let index = db.users.findIndex(x => x.username === oldUser); 
-            if(index !== -1) { 
-                db.users[index].nama = document.getElementById('editNama').value; 
-                db.users[index].role = document.getElementById('editRole').value; 
-                let newPass = document.getElementById('editPassword').value; 
-                if(newPass.trim() !== "") { db.users[index].password = newPass; db.users[index].passwordChangedAt = null; } 
-                if(oldUser === currentUser.username) { 
-                    currentUser.nama = db.users[index].nama; 
-                    currentUser.role = db.users[index].role; 
-                    sessionStorage.setItem('rs_current_user', JSON.stringify(currentUser)); 
-                    applyRoleUI(); 
-                } 
-                saveData('users'); 
-                closeModalEditAkun(); 
-                alert('Akun di-update!'); 
-            } 
+        function hbSetAccountFormBusy(formId,busy) {
+            hbAccountSaveBusy=busy;
+            hbEl(formId)?.querySelectorAll('button,input,select').forEach(el=>{el.disabled=busy;});
+        }
+        function toggleFormTambahAkun() {
+            if(hbAccountSaveBusy||!hbCanManageAccess())return;
+            const container=hbEl('formTambahAkunContainer');
+            if(container.classList.contains('hidden')){container.classList.remove('hidden');hbEl('formTambahAkun').reset();hbSyncAccountPermissionField('tambah');window.scrollTo(0,0);}
+            else container.classList.add('hidden');
+        }
+        async function saveTambahAkun(e) {
+            e.preventDefault();
+            if(hbAccountSaveBusy||!hbCanManageAccess())return alert('Hanya Admin aktif dapat mengelola izin akun.');
+            const username=hbEl('tambahUsername').value,nama=hbEl('tambahNama').value,pass=hbEl('tambahPassword').value,role=hbEl('tambahRole').value;
+            if(db.users.some(u=>u.username===username))return alert('Username sudah terdaftar!');
+            const record={username,password:pass,nama,role,status:'active',attempts:0,passwordChangedAt:new Date().toISOString(),hbInputAllowed:role==='Perawat'&&hbEl('tambahHbInputAllowed').checked};
+            const changes={updates:[],deletions:[],additions:[{identity:username,key:'user_'+encodeURIComponent(username),record,guardHbAccess:true}]};
+            hbSetAccountFormBusy('formTambahAkun',true);
+            let ok=false;
+            try {ok=await saveData('users',changes);} finally{hbSetAccountFormBusy('formTambahAkun',false);hbSyncAccountPermissionField('tambah');}
+            if(ok){hbEl('formTambahAkunContainer').classList.add('hidden');hbEl('formTambahAkun').reset();alert('Akun dikonfirmasi tersimpan.');}
+        }
+        function setEditAkun(username) {
+            if(hbAccountSaveBusy||!hbCanManageAccess())return;
+            const u=dbSyncedBaseline.users?.find(x=>x.username===username);
+            if(!u||!u._firebaseKey)return;
+            hbAccountEditBaseline={record:{...u},key:u._firebaseKey};
+            hbEl('modalEditAkun').classList.remove('hidden');
+            hbEl('editOldUsername').value=u.username;hbEl('editUsername').value=u.username;
+            hbEl('editNama').value=u.nama;hbEl('editPassword').value='';hbEl('editRole').value=u.role;
+            hbEl('editHbInputAllowed').checked=u.role==='Perawat'&&u.hbInputAllowed===true;
+            hbSyncAccountPermissionField('edit');
+        }
+        function closeModalEditAkun() {
+            if(hbAccountSaveBusy)return;
+            hbAccountEditBaseline=null;hbEl('modalEditAkun').classList.add('hidden');hbEl('formEditAkun').reset();
+        }
+        async function saveEditAkun(e) {
+            e.preventDefault();
+            if(hbAccountSaveBusy||!hbCanManageAccess())return alert('Hanya Admin aktif dapat mengelola izin akun.');
+            const baseline=hbAccountEditBaseline,oldUser=hbEl('editOldUsername').value;
+            if(!baseline||baseline.record.username!==oldUser)return alert('Buka ulang akun yang akan diedit.');
+            const before=baseline.record,role=hbEl('editRole').value;
+            const desired={...before,nama:hbEl('editNama').value,role};
+            const allowed=role==='Perawat'&&hbEl('editHbInputAllowed').checked;
+            if(role!==before.role||allowed!==(before.hbInputAllowed===true))desired.hbInputAllowed=allowed;
+            const pass=hbEl('editPassword').value;
+            if(pass.trim()!==''){desired.password=pass;desired.passwordChangedAt=null;}
+            const fields=getChangedRecordFields(before,desired);
+            if(!Object.keys(fields).length){closeModalEditAkun();return;}
+            const changes={updates:[{identity:oldUser,key:baseline.key,before,fields,guardHbAccess:true}],additions:[],deletions:[]};
+            hbSetAccountFormBusy('formEditAkun',true);
+            let ok=false;
+            try{ok=await saveData('users',changes);}finally{hbSetAccountFormBusy('formEditAkun',false);hbSyncAccountPermissionField('edit');}
+            if(!ok)return;
+            if(currentUser?.username===oldUser){
+                if(Object.prototype.hasOwnProperty.call(fields,'nama'))currentUser.nama=desired.nama;
+                if(Object.prototype.hasOwnProperty.call(fields,'role'))currentUser.role=desired.role;
+                sessionStorage.setItem('rs_current_user',JSON.stringify(currentUser));applyRoleUI();
+            }
+            closeModalEditAkun();alert('Perubahan akun dikonfirmasi tersimpan.');
         }
         function hapusAkun(username) { if(username === currentUser.username) return alert('Tidak bisa menghapus akun sendiri!'); if(confirm(`Yakin hapus akun "${username}"?`)) { db.users = db.users.filter(x => x.username !== username); saveData('users'); } }
         function aktifkanAkun(username) { let u = db.users.find(x => x.username === username); if(u && confirm(`Aktifkan akun "${username}"?`)) { u.status = 'active'; u.attempts = 0; saveData('users'); alert(`Akun diaktifkan!`); } }
@@ -6840,7 +7380,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                 kembaliRegisterSatuLangkah();
                 return;
             }
-            if (layananPage?.classList.contains('active') || riwayatPage?.classList.contains('active')) {
+            if (layananPage?.classList.contains('active') || riwayatPage?.classList.contains('active') || hbEl('rekapHb')?.classList.contains('active')) {
                 closeRekapHDModal();
                 switchPage('rekapHD', null);
                 return;
@@ -9330,7 +9870,7 @@ let adminAcc = db.users.find(u => u.username === 'admin');
                     <button onclick="togglePasswordView(this)" class="text-gray-400 hover:text-brand-blue transition"><i class="fas fa-eye"></i></button>
                 </div>`;
 
-                return `<tr><td class="p-4 font-semibold text-gray-800">${u.username}</td><td class="p-4">${u.nama}</td><td class="p-4">${passDisplay}</td><td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-medium">${u.role}</span></td><td class="p-4">${st} <div class="text-[10px] text-gray-400 mt-1.5"><i class="fas fa-shield-alt"></i> ${att}</div></td><td class="p-4 text-center">${actionBtns}</td></tr>`;
+                return `<tr><td class="p-4 font-semibold text-gray-800">${u.username}</td><td class="p-4">${u.nama}</td><td class="p-4">${passDisplay}</td><td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-medium">${u.role}</span>${u.role==='Perawat'&&u.hbInputAllowed===true?'<span class="block text-xs text-teal-700 mt-1">Izin Hb aktif</span>':''}</td><td class="p-4">${st} <div class="text-[10px] text-gray-400 mt-1.5"><i class="fas fa-shield-alt"></i> ${att}</div></td><td class="p-4 text-center">${actionBtns}</td></tr>`;
             }).join('');
 
             const isAdminLembur = currentUser.role === 'Admin';
