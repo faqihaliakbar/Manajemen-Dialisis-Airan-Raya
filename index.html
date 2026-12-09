@@ -1,5 +1,10 @@
 <!DOCTYPE html>
+<!-- Revisi 2.12.5: Excel-like keyboard navigation, range selection, cell editing, and fill shortcuts. -->
+<!-- Revisi 2.12.3: register export to Excel and PDF, period-scoped data, and save-before-export. -->
+<!-- Revisi 2.12.4: remove manual save toolbar action; expose live autosave status; retain internal flush before navigation/export. -->
+<!-- Revisi 2.12.2: indexed patient cache, dirty-row autosave, incremental register reconciliation, batched rendering, and debounced search. -->
 <!-- v1.4 Hb | Hak pengolahan Hb per akun Perawat; Admin dan Ka Tim otomatis, perawat lain hanya lihat. -->
+<!-- Revisi teknis 2.12.1: koordinasi autosave-hapus, konfirmasi per baris, pemulihan Undo, dan optimasi input register. -->
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -26,6 +31,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -1728,8 +1734,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         .register-sheet input[type="number"]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
         .register-sheet input[type="number"] { -moz-appearance:textfield; appearance:textfield; }
         .register-sheet select.register-cell { appearance:none !important; -webkit-appearance:none !important; background-image:none !important; }
-        #registerManualSaveButton:disabled { opacity:.65; cursor:wait; }
-
     
         /* Modernisasi terlingkup untuk halaman Rekap Layanan saja. */
         #rekapLayanan { padding-bottom: 22px; }
@@ -3665,11 +3669,15 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             <div class="register-sheet-toolbar flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
                                 <div>
                                     <div class="text-sm font-semibold text-gray-700"><i class="fas fa-table mr-2 text-emerald-600"></i>Data Pasien</div>
-                                    <div class="text-xs text-gray-500 mt-1">Data tersimpan otomatis. Tekan Simpan untuk memastikan perubahan tersimpan ke server.</div>
+                                    <div class="text-xs text-gray-500 mt-1">Perubahan disimpan otomatis ke server setelah pengeditan. Tidak perlu menekan tombol Simpan.</div>
+                                    <div id="registerSaveStatus" class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500" role="status" aria-live="polite" aria-atomic="true" data-state="idle">
+                                        <i class="fas fa-cloud" aria-hidden="true"></i><span data-register-save-message>Siap — perubahan akan disimpan otomatis</span>
+                                    </div>
                                 </div>
                                 <div class="flex flex-wrap gap-2 items-center">
-                                    <input id="registerPatientSearch" type="search" oninput="renderRegisterPatientSearch()" placeholder="Cari pasien di tabel..." class="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-xs">
-                                    <button type="button" id="registerManualSaveButton" onclick="saveRegisterNow()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"><i class="fas fa-save mr-1"></i> Simpan</button>
+                                    <input id="registerPatientSearch" type="search" oninput="queueRegisterPatientSearchRender()" placeholder="Cari pasien di tabel..." class="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-xs">
+                                    <button type="button" id="registerExportExcelButton" onclick="exportRegisterExcel()" class="px-3 py-2 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-semibold" title="Unduh data periode ini dalam format Excel"><i class="fas fa-file-excel mr-1"></i> Excel</button>
+                                    <button type="button" id="registerExportPdfButton" onclick="printRegisterPDF()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold" title="Buat dokumen PDF untuk dicetak"><i class="fas fa-file-pdf mr-1"></i> Cetak PDF</button>
                                     <button type="button" onclick="undoRegisterChange()" class="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold" title="Undo (Ctrl+Z)"><i class="fas fa-undo mr-1"></i> Undo</button>
                                     <button type="button" onclick="redoRegisterChange()" class="px-3 py-2 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold" title="Redo (Ctrl+Y)"><i class="fas fa-redo mr-1"></i> Redo</button>
                                     <button type="button" onclick="toggleRegisterPatientPicker()" class="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs font-semibold hover:bg-cyan-800"><i class="fas fa-user-plus mr-1"></i> Tambah Pasien</button>
@@ -4557,6 +4565,132 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         const dbSyncedBaseline = Object.create(null);
         const dbSaveQueues = Object.create(null);
 
+        // Derived in-memory indexes for patient records. Firebase remains the source of truth.
+        const patientsById = new Map();
+        const patientArrayIndexById = new Map();
+        const patientsByRegisterPeriod = new Map();
+
+        function registerPatientPeriodKey(record = {}) {
+            return [
+                String(record.mesin || ''),
+                Number(record.tahun || 0),
+                Number(record.bulan || 0),
+                String(record.jenisPerawatan || 'Rawat Jalan')
+            ].join('|');
+        }
+
+        function addPatientToPeriodIndex(record) {
+            if (!record) return;
+            const key = registerPatientPeriodKey(record);
+            let records = patientsByRegisterPeriod.get(key);
+            if (!records) {
+                records = [];
+                patientsByRegisterPeriod.set(key, records);
+            }
+            records.push(record);
+        }
+
+        function removePatientFromPeriodIndex(record) {
+            if (!record) return;
+            const key = registerPatientPeriodKey(record);
+            const records = patientsByRegisterPeriod.get(key);
+            if (!records) return;
+            const index = records.findIndex(item => String(item.id || '') === String(record.id || ''));
+            if (index >= 0) records.splice(index, 1);
+            if (!records.length) patientsByRegisterPeriod.delete(key);
+        }
+
+        function rebuildPatientIndexes(records = db.patients) {
+            patientsById.clear();
+            patientArrayIndexById.clear();
+            patientsByRegisterPeriod.clear();
+            const list = Array.isArray(records) ? records : [];
+            list.forEach((record, index) => {
+                if (!record || typeof record !== 'object') return;
+                const id = record.id === undefined || record.id === null ? '' : String(record.id);
+                if (id) {
+                    patientsById.set(id, record);
+                    patientArrayIndexById.set(id, index);
+                }
+                addPatientToPeriodIndex(record);
+            });
+        }
+
+        function getPatientRecordById(id) {
+            const key = String(id ?? '');
+            if (!key) return null;
+            const indexed = patientsById.get(key);
+            if (indexed) return indexed;
+            const fallback = (Array.isArray(db.patients) ? db.patients : [])
+                .find(record => String(record.id || '') === key) || null;
+            if (fallback) patientsById.set(key, fallback);
+            return fallback;
+        }
+
+        function upsertPatientRecordCache(record) {
+            if (!record || record.id === undefined || record.id === null || String(record.id) === '') return;
+            if (!Array.isArray(db.patients)) db.patients = [];
+            const id = String(record.id);
+            const previous = getPatientRecordById(id);
+            const index = patientArrayIndexById.get(id);
+            if (Number.isInteger(index) && db.patients[index] && String(db.patients[index].id) === id) {
+                db.patients[index] = record;
+            } else {
+                const fallbackIndex = db.patients.findIndex(item => String(item.id || '') === id);
+                if (fallbackIndex >= 0) {
+                    db.patients[fallbackIndex] = record;
+                    patientArrayIndexById.set(id, fallbackIndex);
+                } else {
+                    patientArrayIndexById.set(id, db.patients.length);
+                    db.patients.push(record);
+                }
+            }
+            patientsById.set(id, record);
+
+            const previousPeriodKey = previous ? registerPatientPeriodKey(previous) : '';
+            const nextPeriodKey = registerPatientPeriodKey(record);
+            if (previous && previousPeriodKey !== nextPeriodKey) {
+                removePatientFromPeriodIndex(previous);
+                addPatientToPeriodIndex(record);
+            } else if (previous) {
+                const periodRecords = patientsByRegisterPeriod.get(nextPeriodKey) || [];
+                const periodIndex = periodRecords.findIndex(item => String(item.id || '') === id);
+                if (periodIndex >= 0) periodRecords[periodIndex] = record;
+                else addPatientToPeriodIndex(record);
+            } else {
+                addPatientToPeriodIndex(record);
+            }
+        }
+
+        function removePatientRecordCache(id) {
+            const key = String(id ?? '');
+            if (!key) return;
+            const record = getPatientRecordById(key);
+            const list = Array.isArray(db.patients) ? db.patients : [];
+            let index = patientArrayIndexById.get(key);
+            if (!Number.isInteger(index) || !list[index] || String(list[index].id || '') !== key) {
+                index = list.findIndex(item => String(item.id || '') === key);
+            }
+            if (index >= 0) {
+                list.splice(index, 1);
+                for (let i = index; i < list.length; i++) {
+                    const shiftedId = list[i]?.id === undefined || list[i]?.id === null ? '' : String(list[i].id);
+                    if (shiftedId) patientArrayIndexById.set(shiftedId, i);
+                }
+            }
+            patientsById.delete(key);
+            patientArrayIndexById.delete(key);
+            if (record) removePatientFromPeriodIndex(record);
+        }
+
+        function removePatientRecordsFromCache(ids) {
+            const deleted = new Set(Array.from(ids || [], id => String(id)));
+            if (!deleted.size) return;
+            db.patients = (Array.isArray(db.patients) ? db.patients : [])
+                .filter(record => !deleted.has(String(record.id || '')));
+            rebuildPatientIndexes(db.patients);
+        }
+
         function setFirebaseKey(record, key) {
             if (!record || !key) return record;
             try {
@@ -4797,6 +4931,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     dbSyncedBaseline[name] = {...db[name]};
                 } else {
                     db[name] = mapFirebaseCollectionRecords(value);
+                    if (name === 'patients') rebuildPatientIndexes(db.patients);
                     if (DB_COLLECTION_ID_FIELDS[name]) dbSyncedBaseline[name] = cloneSyncedRecords(db[name]);
                     if (name === 'users') hbReceiveAccountSnapshot(value);
                 }
@@ -4907,25 +5042,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (!document.getElementById('registerPatientPicker')?.classList.contains('hidden')) renderRegisterPatientPickerResults();
                 if (!editingRegisterNow) updateDashboardPatientCounts();
             }
-            if (has('patients','patientStatuses')) {
-                // Jangan membangun ulang tabel saat ada interaksi atau perubahan lokal
-                // yang belum dikonfirmasi Firebase. Render ulang hanya pada saat aman.
+            if (has('patients')) {
                 const registerPageActive = document.getElementById('registerPasien')?.classList.contains('active');
                 const registerFormVisible = document.getElementById('registerFormStep') &&
                     !document.getElementById('registerFormStep').classList.contains('hidden');
-                const registerBody = document.getElementById('registerSheetBody');
-                const registerHasPendingLocalChanges = !!(
-                    registerBody?.querySelector('tr[data-dirty="1"]') ||
-                    registerAutoSaveInProgress || registerAutoSaveTimer || window.registerColumnResizeInProgress
-                );
-                const registerHasFocus = !!(
-                    document.activeElement?.closest?.('#formRegisterPasien') ||
-                    document.activeElement?.closest?.('#registerPatientPicker')
-                );
-                if (registerPageActive && registerFormVisible && !editingRegisterNow &&
-                    !registerHasPendingLocalChanges && !registerHasFocus &&
+                if (registerPageActive && registerFormVisible &&
                     registerMesinTerpilih && registerTahunTerpilih && registerBulanTerpilih) {
-                    renderRegisterSheetRows();
+                    registerSheetNeedsReconcile = true;
+                    if (registerSheetCanReconcile()) reconcileRegisterSheetRows();
                 }
             }
         }
@@ -4990,7 +5114,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (!record || !record.id) throw new Error('ID pasien tidak tersedia.');
             if (typeof database === 'undefined' || !database) throw new Error('Koneksi Firebase belum tersedia.');
 
-            const knownRecord = (db.patients || []).find(item => String(item.id) === String(record.id));
+            const knownRecord = getPatientRecordById(record.id);
             const firebaseKey = String(record._firebaseKey || knownRecord?._firebaseKey || record.id);
             const payload = { ...record };
             delete payload._firebaseKey;
@@ -5007,9 +5131,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             Object.defineProperty(localRecord, '_firebaseKey', {
                 value: firebaseKey, writable: true, configurable: true, enumerable: false
             });
-            const index = (db.patients || []).findIndex(item => String(item.id) === String(localRecord.id));
-            if (index >= 0) db.patients[index] = localRecord;
-            else db.patients.push(localRecord);
+            upsertPatientRecordCache(localRecord);
 
             updateDashboardPatientCounts();
             refreshUI();
@@ -5045,7 +5167,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 database.ref('rs_airan_raya/patients').child(firebaseKey),
                 record
             );
-            db.patients = (db.patients || []).filter(item => String(item.id) !== String(record.id));
+            removePatientRecordCache(record.id);
             updateDashboardPatientCounts();
             refreshUI();
         }
@@ -6868,7 +6990,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const saved = await saveRegisterNow();
                 if (!saved) {
                     if (typeof window.showToast === 'function') {
-                        window.showToast('Perpindahan halaman dibatalkan. Simpan data register terlebih dahulu.');
+                        window.showToast('Perpindahan halaman dibatalkan karena perubahan register belum tersimpan.');
                     }
                     return false;
                 }
@@ -7551,6 +7673,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         let registerFillSource = null;
         let registerIsFilling = false;
         let registerFillDrag = null;
+        let registerKeyboardEditMode = false;
+        let registerKeyboardEditCell = null;
+        let registerKeyboardEditOriginalValue = '';
+        let registerKeyboardSelectionAnchor = null;
+        let registerKeyboardPreserveSelectionOnFocus = false;
 
 
         const REGISTER_TABLE_SETTINGS_KEY = 'airan_register_global_table_settings_v1';
@@ -7925,6 +8052,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     }
                 });
             }
+            tr.dataset.registerHadData = registerRowHasData(tr) ? '1' : '0';
             return tr;
         }
 
@@ -7932,24 +8060,136 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             return Array.from(tr.querySelectorAll('.register-cell')).some(el => String(el.value || '').trim() !== '');
         }
 
-        function renderRegisterSheetRows() {
-            const body = document.getElementById('registerSheetBody');
-            if (!body) return;
-            const records = (db.patients || []).filter(p =>
+        function getRegisterSheetPeriodRecords() {
+            const context = {
+                mesin: registerMesinTerpilih,
+                tahun: registerTahunTerpilih,
+                bulan: registerBulanTerpilih,
+                jenisPerawatan: registerJenisPerawatanTerpilih || 'Rawat Jalan'
+            };
+            const indexed = patientsByRegisterPeriod.get(registerPatientPeriodKey(context));
+            if (syncReady('patients')) return (indexed || []).filter(registerFieldExists);
+            return (db.patients || []).filter(p =>
                 String(p.mesin || '') === registerMesinTerpilih &&
                 Number(p.tahun || 0) === Number(registerTahunTerpilih) &&
                 Number(p.bulan || 0) === Number(registerBulanTerpilih) &&
                 String(p.jenisPerawatan || 'Rawat Jalan') === String(registerJenisPerawatanTerpilih || 'Rawat Jalan') &&
                 registerFieldExists(p)
             );
-            body.innerHTML = '';
-            records.forEach(record => body.appendChild(createRegisterSheetRow(record)));
+        }
+
+        function renderRegisterSheetRows() {
+            const body = document.getElementById('registerSheetBody');
+            if (!body) return;
+            const records = getRegisterSheetPeriodRecords();
+            const fragment = document.createDocumentFragment();
+            records.forEach(record => fragment.appendChild(createRegisterSheetRow(record)));
             const emptyRows = Math.max(1, 1 - records.length);
-            for (let i = 0; i < emptyRows; i++) body.appendChild(createRegisterSheetRow());
+            for (let i = 0; i < emptyRows; i++) fragment.appendChild(createRegisterSheetRow());
+            body.replaceChildren(fragment);
             initRegisterSpreadsheetClipboard();
             applySavedRegisterTableSettings();
             updateRegisterRowNumbers();
             applyRegisterCapacityFill();
+            registerSheetNeedsReconcile = false;
+            syncRegisterUndoBaseline();
+            setRegisterSaveStatus('saved', 'Data register dimuat — belum ada perubahan lokal');
+        }
+
+        function registerSheetCanReconcile() {
+            const page = document.getElementById('registerPasien');
+            const formStep = document.getElementById('registerFormStep');
+            const body = document.getElementById('registerSheetBody');
+            if (!page?.classList.contains('active') || !formStep || formStep.classList.contains('hidden') || !body) return false;
+            const hasPendingChanges = !!(
+                body.querySelector('tr[data-dirty="1"], tr[data-deleting="1"]') ||
+                registerAutoSaveInProgress || registerAutoSaveTimer || registerSaveQueued ||
+                window.registerColumnResizeInProgress
+            );
+            const hasFocus = !!(
+                document.activeElement?.closest?.('#formRegisterPasien') ||
+                document.activeElement?.closest?.('#registerPatientPicker')
+            );
+            return !hasPendingChanges && !hasFocus;
+        }
+
+        function reconcileRegisterSheetRows() {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !registerSheetCanReconcile()) return false;
+
+            const records = getRegisterSheetPeriodRecords();
+            const rowsByKey = new Map();
+            const rowsWithoutKey = [];
+            Array.from(body.children).forEach(row => {
+                const key = String(row.dataset.firebaseKey || row.dataset.recordId || '');
+                if (key) rowsByKey.set(key, row);
+                else rowsWithoutKey.push(row);
+            });
+
+            const desiredRows = [];
+            let changed = false;
+            records.forEach(record => {
+                const key = String(record._firebaseKey || record.id || '');
+                let row = key ? rowsByKey.get(key) : null;
+                if (row) rowsByKey.delete(key);
+                if (!row) {
+                    row = createRegisterSheetRow(record);
+                    changed = true;
+                } else if (row.dataset.deleting !== '1' && row.dataset.dirty !== '1') {
+                    let baseline = null;
+                    try { baseline = row.dataset.originalRecord ? JSON.parse(row.dataset.originalRecord) : null; } catch (_) {}
+                    if (!baseline || stableFirebaseValue(baseline) !== stableFirebaseValue(record)) {
+                        const replacement = createRegisterSheetRow(record);
+                        if (row.parentElement === body) body.replaceChild(replacement, row);
+                        row = replacement;
+                        changed = true;
+                    }
+                }
+                desiredRows.push(row);
+            });
+
+            // Keep local pending rows; remove clean rows that Firebase no longer contains.
+            rowsByKey.forEach(row => {
+                if (row.dataset.dirty === '1' || row.dataset.deleting === '1') desiredRows.push(row);
+                else {
+                    row.remove();
+                    changed = true;
+                }
+            });
+            rowsWithoutKey.forEach(row => desiredRows.push(row));
+
+            if (!desiredRows.some(row => !registerRowHasData(row))) {
+                desiredRows.push(createRegisterSheetRow());
+                changed = true;
+            }
+
+            // Reorder or insert only the nodes whose position changed; unchanged rows stay mounted.
+            const scrollContainer = body.closest('.register-sheet-wrap');
+            const scrollTop = scrollContainer?.scrollTop || 0;
+            for (let index = 0; index < desiredRows.length; index++) {
+                const desired = desiredRows[index];
+                const current = body.children[index] || null;
+                if (current !== desired) {
+                    body.insertBefore(desired, current);
+                    changed = true;
+                }
+            }
+            while (body.children.length > desiredRows.length) {
+                body.lastElementChild.remove();
+                changed = true;
+            }
+            if (scrollContainer) scrollContainer.scrollTop = scrollTop;
+
+            if (changed) {
+                registerSelectionRange = null;
+                registerSelectedCell = null;
+                updateRegisterRowNumbers();
+                applyRegisterCapacityFill();
+                renderRegisterPatientSearch();
+                syncRegisterUndoBaseline();
+            }
+            registerSheetNeedsReconcile = false;
+            return changed;
         }
 
         function registerFieldExists(record) {
@@ -8211,6 +8451,84 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             return row;
         }
 
+        function setRegisterRowDeletePending(tr, pending) {
+            if (!tr) return;
+            if (pending) {
+                tr.dataset.deleting = '1';
+                tr.setAttribute('aria-busy', 'true');
+                tr.querySelectorAll('.register-cell, button').forEach(element => {
+                    if (element.dataset.registerDeleteDisabled === undefined) {
+                        element.dataset.registerDeleteDisabled = element.disabled ? '1' : '0';
+                    }
+                    element.disabled = true;
+                });
+                return;
+            }
+            delete tr.dataset.deleting;
+            tr.removeAttribute('aria-busy');
+            tr.querySelectorAll('[data-register-delete-disabled]').forEach(element => {
+                element.disabled = element.dataset.registerDeleteDisabled === '1';
+                delete element.dataset.registerDeleteDisabled;
+            });
+        }
+
+        async function waitForRegisterAutoSaveIdle() {
+            const startedAt = Date.now();
+            while (registerAutoSaveInProgress) {
+                const activeSave = registerSavePromise;
+                try { await activeSave; } catch (_) {}
+                // Yield to the event loop so the autosave finally-block can release its flag.
+                if (registerAutoSaveInProgress) {
+                    if (Date.now() - startedAt > 30000) {
+                        throw new Error('Proses penyimpanan belum selesai setelah 30 detik. Baris tidak dihapus agar data tetap aman.');
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                }
+            }
+        }
+
+        function getRegisterRowOriginalRecord(tr) {
+            if (!tr?.dataset?.originalRecord) return null;
+            try {
+                const record = JSON.parse(tr.dataset.originalRecord);
+                return record && typeof record === 'object' ? record : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function getRegisterRowLabel(tr) {
+            return String(tr?.querySelector('[data-field="nama"]')?.value ||
+                tr?.querySelector('[data-field="rm"]')?.value || tr?.dataset?.recordId || 'baris tanpa nama').trim();
+        }
+
+        async function deleteRegisterPersistedRow(tr) {
+            const recordId = String(tr?.dataset?.recordId || '');
+            if (!recordId) return { persisted: false };
+            if (typeof database === 'undefined' || !database) {
+                throw new Error('Koneksi Firebase belum tersedia. Baris tidak dihapus agar data server tetap aman.');
+            }
+
+            const cachedRecord = getPatientRecordById(recordId);
+            const originalRecord = getRegisterRowOriginalRecord(tr);
+            const expectedRecord = cachedRecord || originalRecord;
+            const firebaseKey = String(tr.dataset.firebaseKey || cachedRecord?._firebaseKey ||
+                originalRecord?._firebaseKey || recordId);
+            const recordRef = database.ref('rs_airan_raya/patients').child(firebaseKey);
+
+            if (!expectedRecord) {
+                // Do not remove a row from the UI if its server state cannot be verified.
+                const snapshot = await recordRef.once('value');
+                if (snapshot.exists()) {
+                    throw new Error('Rekaman ditemukan di Firebase, tetapi data pembanding lokal tidak tersedia. Baris dipertahankan. Muat ulang lembar registrasi sebelum menghapusnya kembali.');
+                }
+                return { persisted: false, alreadyMissing: true };
+            }
+
+            await removeFirebaseRecordSafely(recordRef, expectedRecord);
+            return { persisted: true };
+        }
+
         async function deleteRegisterSheetRow(button, referenceRow = null) {
             beginRegisterUndoTransaction();
             const tr = referenceRow || button?.closest('tr');
@@ -8220,39 +8538,34 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 endRegisterUndoTransaction();
                 return;
             }
-            if (registerAutoSaveTimer) {
-                clearTimeout(registerAutoSaveTimer);
-                registerAutoSaveTimer = null;
-            }
 
-            const recordId = String(tr.dataset.recordId || '');
-            if (recordId) {
-                const record = (db.patients || []).find(p => String(p.id) === recordId);
-                const firebaseKey = tr.dataset.firebaseKey || record?._firebaseKey || recordId;
-                if (record && typeof database !== 'undefined' && database) {
-                    try {
-                        await removeFirebaseRecordSafely(
-                            database.ref('rs_airan_raya/patients').child(firebaseKey),
-                            record
-                        );
-                    } catch (error) {
-                        console.error('Gagal menghapus baris register:', error);
-                        alert(error.message || 'Baris belum dapat dihapus karena ada perubahan terbaru.');
-                        endRegisterUndoTransaction();
-                        return;
-                    }
+            setRegisterRowDeletePending(tr, true);
+            try {
+                // Wait for a write already in flight. The deleting marker prevents
+                // a later autosave pass from scheduling this same row again.
+                await waitForRegisterAutoSaveIdle();
+                const recordId = String(tr.dataset.recordId || '');
+                if (recordId) {
+                    await deleteRegisterPersistedRow(tr);
+                    removePatientRecordCache(recordId);
                 }
-                db.patients = (db.patients || []).filter(p => String(p.id) !== recordId);
-            }
 
-            tr.remove();
-            registerSelectionRange = null;
-            registerSelectedCell = null;
-            ensureRegisterTrailingRows();
-            updateRegisterRowNumbers();
-            renderRegisterPatientSearch();
-            updateDashboardPatientCounts();
-            endRegisterUndoTransaction();
+                tr.remove();
+                registerSelectionRange = null;
+                registerSelectedCell = null;
+                ensureRegisterTrailingRows();
+                applyRegisterCapacityFill();
+                renderRegisterPatientSearch();
+                updateDashboardPatientCounts();
+                setRegisterSaveStatus('saved', 'Baris berhasil dihapus');
+            } catch (error) {
+                setRegisterRowDeletePending(tr, false);
+                console.error('Gagal menghapus baris register:', error);
+                setRegisterSaveStatus('error', 'Baris belum berhasil dihapus');
+                alert(error.message || 'Baris belum dapat dihapus. Data tetap dipertahankan.');
+            } finally {
+                endRegisterUndoTransaction();
+            }
         }
 
         function updateRegisterRowNumbers(startAtIndex = 0) {
@@ -8277,23 +8590,35 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             });
         }
 
-        function ensureRegisterTrailingRows() {
+        function ensureRegisterTrailingRows(updateNumbers = true) {
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
-            const rows = Array.from(body.querySelectorAll('tr'));
-            const empty = rows.filter(tr => !registerRowHasData(tr));
-            if (empty.length < 1) {
-                body.appendChild(createRegisterSheetRow());
+            let hasEmptyRow = false;
+            for (const tr of body.children) {
+                if (!registerRowHasData(tr)) {
+                    hasEmptyRow = true;
+                    break;
+                }
             }
-            updateRegisterRowNumbers();
+            if (!hasEmptyRow) body.appendChild(createRegisterSheetRow());
+            if (updateNumbers) updateRegisterRowNumbers();
         }
-
 
         let registerAutoSaveTimer = null;
         let registerAutoSaveInProgress = false;
         let registerSaveQueued = false;
         let registerSavePromise = Promise.resolve();
         let registerLastSaveError = null;
+        let registerSheetNeedsReconcile = false;
+        let registerPatientSearchTimer = null;
+
+        function queueRegisterPatientSearchRender() {
+            if (registerPatientSearchTimer) clearTimeout(registerPatientSearchTimer);
+            registerPatientSearchTimer = setTimeout(() => {
+                registerPatientSearchTimer = null;
+                renderRegisterPatientSearch();
+            }, 140);
+        }
 
         function getRegisterShiftInfo() {
             const now = new Date();
@@ -8354,41 +8679,44 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         let registerUndoTransactionBefore = null;
         const REGISTER_UNDO_LIMIT = 80;
 
+        function getRegisterUndoRowSnapshot(tr) {
+            if (!tr) return null;
+            const record = {};
+            registerSheetFields.forEach(field => {
+                record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value ?? '';
+            });
+            record.id = tr.dataset.recordId || '';
+            record.firebaseKey = tr.dataset.firebaseKey || '';
+            record.shiftLabel = tr.dataset.shiftLabel || '';
+            record.shiftColor = tr.dataset.shiftColor || '';
+            record.inputTime = tr.dataset.inputTime || '';
+            record.inputBy = tr.dataset.inputBy || '';
+            record.cellFillColors = {};
+            tr.querySelectorAll('.register-cell').forEach(cell => {
+                const td = cell.closest('td');
+                const fill = cell.dataset.fillColor || td?.dataset.fillColor || '';
+                if (fill && /^#[0-9a-f]{6}$/i.test(fill)) record.cellFillColors[cell.dataset.field] = fill;
+            });
+            const actionFill = tr.querySelector('td.register-action-cell')?.dataset.fillColor;
+            const inputByFill = tr.querySelector('td.register-input-by-cell')?.dataset.fillColor;
+            if (actionFill && /^#[0-9a-f]{6}$/i.test(actionFill)) record.cellFillColors.__action = actionFill;
+            if (inputByFill && /^#[0-9a-f]{6}$/i.test(inputByFill)) record.cellFillColors.__inputBy = inputByFill;
+            record.manualFill = tr.dataset.manualFill || '';
+            return record;
+        }
+
         function getRegisterUndoSnapshot() {
             const body = document.getElementById('registerSheetBody');
             if (!body) return null;
-            return Array.from(body.querySelectorAll('tr')).map(tr => {
-                const record = {};
-                registerSheetFields.forEach(field => {
-                    record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value ?? '';
-                });
-                record.id = tr.dataset.recordId || '';
-                record.firebaseKey = tr.dataset.firebaseKey || '';
-                record.shiftLabel = tr.dataset.shiftLabel || '';
-                record.shiftColor = tr.dataset.shiftColor || '';
-                record.inputTime = tr.dataset.inputTime || '';
-                record.inputBy = tr.dataset.inputBy || '';
-                record.cellFillColors = {};
-                tr.querySelectorAll('.register-cell').forEach(cell => {
-                    const td = cell.closest('td');
-                    const fill = cell.dataset.fillColor || td?.dataset.fillColor || '';
-                    if (fill && /^#[0-9a-f]{6}$/i.test(fill)) record.cellFillColors[cell.dataset.field] = fill;
-                });
-                const actionFill = tr.querySelector('td.register-action-cell')?.dataset.fillColor;
-                const inputByFill = tr.querySelector('td.register-input-by-cell')?.dataset.fillColor;
-                if (actionFill && /^#[0-9a-f]{6}$/i.test(actionFill)) record.cellFillColors.__action = actionFill;
-                if (inputByFill && /^#[0-9a-f]{6}$/i.test(inputByFill)) record.cellFillColors.__inputBy = inputByFill;
-                record.manualFill = tr.dataset.manualFill || '';
-                return record;
-            });
+            return Array.from(body.querySelectorAll('tr')).map(getRegisterUndoRowSnapshot);
         }
 
-        function pushRegisterUndoState(snapshotOverride = null) {
+        function pushRegisterUndoState(snapshotOverride = null, force = false) {
             if (registerUndoRestoring) return;
             const snapshot = snapshotOverride || getRegisterUndoSnapshot();
             if (!snapshot) return;
             const last = registerUndoStack.length ? registerUndoStack[registerUndoStack.length - 1] : null;
-            if (JSON.stringify(last) === JSON.stringify(snapshot)) return;
+            if (!force && JSON.stringify(last) === JSON.stringify(snapshot)) return;
             registerUndoStack.push(snapshot);
             registerRedoStack = [];
             if (registerUndoStack.length > REGISTER_UNDO_LIMIT) registerUndoStack.shift();
@@ -8411,15 +8739,51 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             registerUndoLastSnapshot = after;
         }
 
+        function registerUndoSnapshotDiffersFromServer(snapshotRecord, serverRecord) {
+            if (!snapshotRecord || !serverRecord) return true;
+            for (const field of registerSheetFields) {
+                if (String(snapshotRecord[field.key] ?? '') !== String(serverRecord[field.key] ?? '')) return true;
+            }
+            for (const key of ['shiftLabel', 'shiftColor', 'inputTime', 'inputBy', 'manualFill']) {
+                if (String(snapshotRecord[key] ?? '') !== String(serverRecord[key] ?? '')) return true;
+            }
+            return stableFirebaseValue(snapshotRecord.cellFillColors || {}) !==
+                stableFirebaseValue(serverRecord.cellFillColors || {});
+        }
+
         function restoreRegisterSnapshot(snapshot) {
             const body = document.getElementById('registerSheetBody');
             if (!body || !snapshot) return;
             registerUndoRestoring = true;
-            body.innerHTML = '';
+            const fragment = document.createDocumentFragment();
             snapshot.forEach(record => {
                 const row = createRegisterSheetRow(record);
-                if (record.id) row.dataset.recordId = record.id;
+                const id = String(record.id || '');
+                const serverRecord = id ? getPatientRecordById(id) : null;
+                if (id) row.dataset.recordId = id;
                 if (record.firebaseKey) row.dataset.firebaseKey = record.firebaseKey;
+
+                if (serverRecord) {
+                    const firebaseKey = String(record.firebaseKey || serverRecord._firebaseKey || id);
+                    row.dataset.firebaseKey = firebaseKey;
+                    row.dataset.originalRecord = JSON.stringify(serverRecord);
+                    if (registerUndoSnapshotDiffersFromServer(record, serverRecord)) {
+                        row.dataset.dirty = '1';
+                        row.dataset.editVersion = '1';
+                    } else {
+                        delete row.dataset.dirty;
+                        delete row.dataset.editVersion;
+                    }
+                } else if (registerRowHasData(row)) {
+                    // Restoring a deleted or unsaved row is a new write at its stable key.
+                    delete row.dataset.originalRecord;
+                    row.dataset.dirty = '1';
+                    row.dataset.editVersion = '1';
+                } else {
+                    delete row.dataset.dirty;
+                    delete row.dataset.editVersion;
+                }
+
                 if (record.shiftLabel) row.dataset.shiftLabel = record.shiftLabel;
                 if (record.shiftColor) row.dataset.shiftColor = record.shiftColor;
                 if (record.inputTime) row.dataset.inputTime = record.inputTime;
@@ -8444,9 +8808,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         td.style.setProperty('background-color', color, 'important');
                     }
                 });
-                body.appendChild(row);
+                row.dataset.registerHadData = registerRowHasData(row) ? '1' : '0';
+                fragment.appendChild(row);
             });
-            if (!body.children.length) body.appendChild(createRegisterSheetRow());
+            if (!fragment.childNodes.length) fragment.appendChild(createRegisterSheetRow());
+            body.replaceChildren(fragment);
             registerUndoRestoring = false;
             registerUndoTransactionDepth = 0;
             registerUndoTransactionBefore = null;
@@ -8481,7 +8847,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             return !!page && page.classList.contains('active');
         }
         function syncRegisterUndoBaseline() {
-            registerUndoLastSnapshot = getRegisterUndoSnapshot();
+            // Build the full snapshot lazily on first cell focus/edit, not on every remote refresh.
+            registerUndoLastSnapshot = null;
         }
         document.addEventListener('keydown', event => {
             if (!(event.ctrlKey || event.metaKey) || !registerPageIsActive()) return;
@@ -8505,19 +8872,48 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (registerActive && hasPendingRows) queueRegisterAutoSave();
         });
 
+        window.addEventListener('offline', () => {
+            if (!registerPageIsActive()) return;
+            const body = document.getElementById('registerSheetBody');
+            const hasPendingRows = !!body && Array.from(body.querySelectorAll('tr')).some(tr =>
+                registerRowHasData(tr) && (tr.dataset.dirty === '1' || !tr.dataset.originalRecord)
+            );
+            if (hasPendingRows || registerAutoSaveInProgress || registerAutoSaveTimer) {
+                setRegisterSaveStatus('offline', 'Offline — perubahan belum dikonfirmasi ke server');
+            }
+        });
+
+        function setRegisterSaveStatus(state, message) {
+            const status = document.getElementById('registerSaveStatus');
+            if (!status) return;
+            const config = {
+                idle: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500', icon: 'fas fa-cloud', label: 'Siap — perubahan akan disimpan otomatis' },
+                pending: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-amber-600', icon: 'fas fa-clock', label: 'Perubahan menunggu disimpan...' },
+                saving: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-blue-600', icon: 'fas fa-spinner fa-spin', label: 'Menyimpan perubahan...' },
+                saved: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600', icon: 'fas fa-check-circle', label: 'Semua perubahan tersimpan' },
+                error: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-red-600', icon: 'fas fa-exclamation-circle', label: 'Gagal menyimpan — perubahan belum terkonfirmasi' },
+                offline: { className: 'mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-orange-600', icon: 'fas fa-wifi', label: 'Offline — perubahan belum dikonfirmasi ke server' }
+            };
+            const selected = config[state] || config.error;
+            status.className = selected.className;
+            status.dataset.state = config[state] ? state : 'error';
+            const icon = status.querySelector('i');
+            const label = status.querySelector('[data-register-save-message]');
+            if (icon) icon.className = selected.icon;
+            if (label) label.textContent = message || selected.label;
+        }
+
         function queueRegisterAutoSave() {
             if (registerAutoSaveTimer) clearTimeout(registerAutoSaveTimer);
-            const status = document.getElementById('server-status');
-            if (status) {
-                status.textContent = 'Perubahan menunggu disimpan...';
-                status.className = 'text-yellow-400 flex items-center gap-1.5 font-medium';
-            }
+            setRegisterSaveStatus('pending', 'Perubahan menunggu disimpan...');
             registerAutoSaveTimer = setTimeout(() => {
                 registerAutoSaveTimer = null;
                 autoSaveRegisterSheet().catch(error => {
                     registerLastSaveError = error;
                     console.error('Autosave register gagal:', error);
-                    setServerSaveStatus('error', 'Gagal menyimpan. Perubahan masih tertahan di halaman ini.');
+                    setRegisterSaveStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
+                        ? 'Gagal menyimpan — perubahan masih tertahan di halaman ini'
+                        : 'Offline — perubahan belum dikonfirmasi ke server');
                 });
             }, 500);
         }
@@ -8525,8 +8921,21 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         async function writeRegisterRowJob(patientsRef, job) {
             const rowRef = patientsRef.child(job.key);
             if (job.isNew) {
-                await rowRef.set(job.record);
-                return job.record;
+                let keyAlreadyExists = false;
+                const result = await rowRef.transaction(current => {
+                    if (current !== null && current !== undefined) {
+                        keyAlreadyExists = true;
+                        return;
+                    }
+                    return job.record;
+                }, undefined, false);
+                if (!result.committed) {
+                    if (keyAlreadyExists || result.snapshot?.val() != null) {
+                        throw new Error('ID baris register sudah digunakan. Data lama tidak ditimpa; muat ulang lembar lalu coba kembali.');
+                    }
+                    throw new Error('Data baru belum berhasil dikonfirmasi oleh Firebase.');
+                }
+                return result.snapshot?.val() || job.record;
             }
 
             let conflictingField = '';
@@ -8640,10 +9049,16 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             registerSaveQueued = false;
             registerLastSaveError = null;
 
-            const existingRecords = Array.isArray(db.patients) ? db.patients.slice() : [];
-            const updatedRecords = existingRecords.slice();
             const writeJobs = [];
-            const rows = Array.from(body.querySelectorAll('tr')).filter(registerRowHasData);
+            // Only dirty rows and new rows are candidates for autosave.
+            const candidates = Array.from(body.querySelectorAll('tr[data-dirty="1"], tr:not([data-original-record])'));
+            candidates.forEach(tr => {
+                if (tr.dataset.deleting !== '1' && !tr.dataset.recordId &&
+                    !tr.dataset.originalRecord && !registerRowHasData(tr)) {
+                    tr.removeAttribute('data-dirty');
+                }
+            });
+            const rows = candidates.filter(tr => registerRowHasData(tr) && tr.dataset.deleting !== '1');
 
             rows.forEach(tr => {
                 const record = {};
@@ -8654,16 +9069,13 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     tr.dataset.recordId = 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
                 }
                 const id = String(tr.dataset.recordId);
-                const oldIndex = updatedRecords.findIndex(p => String(p.id) === id);
-                const latestRecord = oldIndex >= 0 ? updatedRecords[oldIndex] : existingRecords.find(p => String(p.id) === id);
+                const latestRecord = getPatientRecordById(id);
                 let rowOriginal = null;
                 try { rowOriginal = tr.dataset.originalRecord ? JSON.parse(tr.dataset.originalRecord) : null; } catch (_) {}
                 const oldRecord = latestRecord || rowOriginal;
                 const diffBase = rowOriginal || oldRecord;
                 const isNew = !oldRecord;
                 const isDirty = tr.dataset.dirty === '1' || isNew;
-                // Baris yang tidak diedit tidak boleh dibangun ulang dari DOM lokal
-                // yang mungkin sudah tertinggal dari pembaruan pengguna lain.
                 if (!isDirty && oldRecord) return;
                 if (isDirty && tr.dataset.dirty !== '1') markRegisterRowShift(tr);
 
@@ -8703,9 +9115,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     ? { ...record }
                     : mergeRegisterPatchLocally(latestRecord || oldRecord || {}, record, patch);
                 setFirebaseKey(localRecord, firebaseKey);
-                const localIndex = updatedRecords.findIndex(p => String(p.id) === id);
-                if (localIndex >= 0) updatedRecords[localIndex] = localRecord;
-                else updatedRecords.push(localRecord);
 
                 if (isDirty && (isNew || Object.keys(patch || {}).length)) {
                     const editVersion = Number(tr.dataset.editVersion) || 0;
@@ -8719,68 +9128,82 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         row: tr,
                         editVersion
                     });
+                } else if (isDirty && !isNew) {
+                    // A no-op edit needs no Firebase write; clear its dirty marker safely.
+                    const editVersion = Number(tr.dataset.editVersion) || 0;
+                    tr.dataset.originalRecord = JSON.stringify(oldRecord);
+                    if (Number(tr.dataset.editVersion || 0) === editVersion) tr.removeAttribute('data-dirty');
                 }
             });
 
-            // Jangan menganggap perubahan sudah tersimpan di memori global sebelum
-            // Firebase mengonfirmasi seluruh penulisan. Baris DOM tetap dirty jika gagal.
-            applyRegisterCapacityFill();
-
             if (!writeJobs.length) {
                 registerAutoSaveInProgress = false;
+                if (!registerLastSaveError) setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
+                if (registerSheetNeedsReconcile && registerSheetCanReconcile()) reconcileRegisterSheetRows();
                 return;
             }
             if (typeof database === 'undefined' || !database) {
                 registerLastSaveError = new Error('Koneksi database belum tersedia');
-                const status = document.getElementById('server-status');
-                if (status) {
-                    status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Belum tersimpan';
-                    status.className = 'text-red-500 flex items-center gap-1.5 font-medium';
-                }
+                setRegisterSaveStatus('error', 'Koneksi database belum tersedia — perubahan belum tersimpan');
                 registerAutoSaveInProgress = false;
                 return;
             }
 
+            setRegisterSaveStatus('saving', 'Menyimpan perubahan...');
             const patientsRef = database.ref('rs_airan_raya/patients');
-            registerSavePromise = registerSavePromise.catch(() => {}).then(() => Promise.all([
-                ...writeJobs.map(job => writeRegisterRowJob(patientsRef, job).then(savedRecord => {
-                    job.savedRecord = savedRecord;
-                }))
-            ]));
+            registerSavePromise = registerSavePromise.catch(() => {}).then(() => Promise.allSettled(
+                writeJobs.map(job => writeRegisterRowJob(patientsRef, job))
+            ));
             try {
-                await registerSavePromise;
-                // Pertahankan snapshot terbaru; jangan mengganti seluruh cache pasien dengan salinan sebelum await.
-                writeJobs.forEach(job => {
-                    const savedRecord = job.savedRecord || job.fullRecord;
+                const results = await registerSavePromise;
+                const failedJobs = [];
+                let hasSuccessfulWrite = false;
+                results.forEach((result, index) => {
+                    const job = writeJobs[index];
+                    if (result.status !== 'fulfilled') {
+                        failedJobs.push({ job, error: result.reason });
+                        console.error('Gagal menyimpan baris register:', job.key, result.reason);
+                        return;
+                    }
+
+                    hasSuccessfulWrite = true;
+                    const savedRecord = result.value || job.fullRecord;
                     const savedLocalRecord = { ...savedRecord };
                     setFirebaseKey(savedLocalRecord, job.key);
-                    const savedIndex = db.patients.findIndex(item => String(item.id) === String(savedRecord.id));
-                    if (savedIndex >= 0) db.patients[savedIndex] = savedLocalRecord;
-                    else db.patients.push(savedLocalRecord);
+                    upsertPatientRecordCache(savedLocalRecord);
 
-                    job.row.dataset.originalRecord = JSON.stringify(savedRecord);
-                    if (Number(job.row.dataset.editVersion || 0) === job.editVersion) {
-                        job.row.removeAttribute('data-dirty');
+                    if (job.row?.isConnected !== false) {
+                        job.row.dataset.originalRecord = JSON.stringify(savedRecord);
+                        if (Number(job.row.dataset.editVersion || 0) === job.editVersion) {
+                            job.row.removeAttribute('data-dirty');
+                        }
                     }
                 });
-                updateDashboardPatientCounts();
-                const status = document.getElementById('server-status');
-                if (status) {
-                    status.innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan';
-                    status.className = 'text-brand-neon flex items-center gap-1.5 font-medium';
+
+                if (hasSuccessfulWrite) updateDashboardPatientCounts();
+                if (failedJobs.length) {
+                    registerLastSaveError = failedJobs[0].error || new Error('Sebagian baris gagal disimpan.');
+                    const hasConflict = failedJobs.some(item => /konflik|berubah di perangkat lain|sudah dihapus/i.test(String(item.error?.message || '')));
+                    setRegisterSaveStatus('error', hasConflict
+                        ? `${failedJobs.length} baris mengalami konflik — periksa data terbaru`
+                        : `${failedJobs.length} baris gagal disimpan`);
+                } else {
+                    registerLastSaveError = null;
+                    setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
                 }
             } catch (error) {
                 registerLastSaveError = error;
                 console.error('Gagal menyimpan register pasien per baris:', error);
-                const status = document.getElementById('server-status');
-                if (status) {
-                    status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan';
-                    status.className = 'text-red-500 flex items-center gap-1.5 font-medium';
-                }
+                setRegisterSaveStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
+                    ? 'Gagal menyimpan — perubahan belum terkonfirmasi'
+                    : 'Offline — perubahan belum dikonfirmasi ke server');
             } finally {
                 registerAutoSaveInProgress = false;
-                renderRegisterPatientSearch();
+                if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
+                    queueRegisterPatientSearchRender();
+                }
                 if (registerSaveQueued) queueRegisterAutoSave();
+                else if (registerSheetNeedsReconcile && registerSheetCanReconcile()) reconcileRegisterSheetRows();
             }
         }
 
@@ -8808,40 +9231,247 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
 
+        // Internal flush helper used before leaving the register or exporting.
+        // It is intentionally not exposed as a manual-save toolbar action.
         async function saveRegisterNow() {
-            const button = document.getElementById('registerManualSaveButton');
-            const status = document.getElementById('server-status');
             if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) {
+                setRegisterSaveStatus('error', 'Pilih mesin, tahun, dan bulan sebelum melanjutkan');
                 alert('Pilih jenis mesin, tahun, dan bulan terlebih dahulu.');
-                return;
+                return false;
+            }
+            if (document.querySelector('#registerSheetBody tr[data-deleting="1"]')) {
+                setRegisterSaveStatus('pending', 'Tunggu proses penghapusan baris selesai...');
+                alert('Tunggu proses penghapusan baris selesai sebelum melanjutkan.');
+                return false;
             }
             if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
-            if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...'; }
-            if (status) { status.textContent = 'Menyimpan data register...'; status.className = 'text-yellow-600 flex items-center gap-1.5 font-medium'; }
+            setRegisterSaveStatus('saving', 'Memastikan semua perubahan tersimpan...');
             try {
-                // Tunggu penulisan yang sedang berjalan, lalu paksa satu penyimpanan terbaru.
-                if (registerAutoSaveInProgress) await registerSavePromise;
+                // Wait for the current autosave, then flush any queued edits before
+                // navigation or export. The autosave writer remains the only writer.
+                if (registerAutoSaveInProgress) await waitForRegisterAutoSaveIdle();
+                if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
                 await autoSaveRegisterSheet();
-                await registerSavePromise;
+                await waitForRegisterAutoSaveIdle();
                 if (registerLastSaveError) throw registerLastSaveError;
-                if (registerSaveQueued) {
+                if (registerSaveQueued || registerAutoSaveTimer) {
                     if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
                     await autoSaveRegisterSheet();
-                    await registerSavePromise;
+                    await waitForRegisterAutoSaveIdle();
                     if (registerLastSaveError) throw registerLastSaveError;
                 }
                 updateDashboardPatientCounts();
-                if (status) { status.innerHTML = '<i class="fas fa-check-circle"></i> Data register berhasil disimpan'; status.className = 'text-emerald-600 flex items-center gap-1.5 font-semibold'; }
-                if (typeof window.showToast === 'function') window.showToast('Data register berhasil disimpan.');
+                setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
                 return true;
             } catch (error) {
-                console.error('Penyimpanan manual register gagal:', error);
-                if (status) { status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal menyimpan. Coba lagi.'; status.className = 'text-red-600 flex items-center gap-1.5 font-semibold'; }
-                alert('Data belum berhasil disimpan. Periksa koneksi internet lalu tekan Simpan kembali.');
+                registerLastSaveError = error;
+                console.error('Penyelesaian autosave register gagal:', error);
+                setRegisterSaveStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
+                    ? 'Gagal menyimpan — perubahan belum terkonfirmasi'
+                    : 'Offline — perubahan belum dikonfirmasi ke server');
+                alert('Perubahan register belum berhasil disimpan. Periksa koneksi internet lalu coba kembali sebelum meninggalkan halaman atau mengekspor data.');
                 return false;
-            } finally {
-                if (button) { button.disabled = false; button.innerHTML = '<i class="fas fa-save mr-1"></i> Simpan'; }
             }
+        }
+
+        let registerExportInProgress = false;
+
+        function getRegisterExportContext() {
+            if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih || !registerJenisPerawatanTerpilih) {
+                throw new Error('Pilih mesin, tahun, bulan, dan jenis perawatan terlebih dahulu.');
+            }
+
+            const machine = String(registerMesinTerpilih);
+            const year = Number(registerTahunTerpilih);
+            const month = Number(registerBulanTerpilih);
+            const careType = String(registerJenisPerawatanTerpilih || 'Rawat Jalan');
+            const monthName = namaBulanRegister[month] || String(month);
+            const records = (Array.isArray(db.patients) ? db.patients : []).filter(record =>
+                String(record.mesin || '') === machine &&
+                Number(record.tahun || 0) === year &&
+                Number(record.bulan || 0) === month &&
+                String(record.jenisPerawatan || 'Rawat Jalan') === careType &&
+                registerFieldExists(record)
+            );
+
+            const table = document.querySelector('#formRegisterPasien .register-sheet');
+            const headers = Array.from(table?.querySelectorAll('thead th') || [])
+                .slice(1)
+                .map(th => String(th.textContent || '').trim());
+            if (!table || headers.length !== registerSheetFields.length + 1) {
+                throw new Error('Struktur kolom register tidak sesuai. Export dibatalkan agar data tidak salah urut.');
+            }
+
+            const rows = records.map(record => [
+                ...registerSheetFields.map(field => record[field.key] == null ? '' : String(record[field.key])),
+                record.inputBy == null ? '' : String(record.inputBy)
+            ]);
+
+            const safePart = value => String(value)
+                .normalize('NFKD')
+                .replace(/[^A-Za-z0-9_-]+/g, '_')
+                .replace(/^_+|_+$/g, '') || 'Data';
+            const fileBase = [
+                'Register_Pasien',
+                safePart(machine),
+                String(year),
+                String(month).padStart(2, '0'),
+                safePart(careType.replace(/\s+/g, '_'))
+            ].join('_');
+
+            return { machine, year, month, monthName, careType, records, headers, rows, fileBase };
+        }
+
+        async function runRegisterExport(exporter) {
+            if (registerExportInProgress) return;
+            registerExportInProgress = true;
+            const excelButton = document.getElementById('registerExportExcelButton');
+            const pdfButton = document.getElementById('registerExportPdfButton');
+            try {
+                // Export always follows a confirmed save so unsaved edits are not omitted.
+                const saved = await saveRegisterNow();
+                if (!saved) return;
+
+                const context = getRegisterExportContext();
+                if (!context.records.length) {
+                    alert('Tidak ada data pasien pada periode register yang dipilih.');
+                    return;
+                }
+                if (excelButton) excelButton.disabled = true;
+                if (pdfButton) pdfButton.disabled = true;
+                await exporter(context);
+            } catch (error) {
+                console.error('Export register gagal:', error);
+                alert(error.message || 'Export register belum berhasil.');
+            } finally {
+                if (excelButton) excelButton.disabled = false;
+                if (pdfButton) pdfButton.disabled = false;
+                registerExportInProgress = false;
+            }
+        }
+
+        function downloadRegisterCsvFallback(context) {
+            const metadata = [
+                ['REGISTER PASIEN RS AIRAN RAYA'],
+                ['Mesin', context.machine, 'Tahun', context.year, 'Bulan', context.monthName, 'Jenis Perawatan', context.careType],
+                ['Jumlah Pasien', context.records.length],
+                [],
+                context.headers,
+                ...context.rows
+            ];
+            const escapeCell = value => {
+                let text = String(value == null ? '' : value);
+                const formulaLike = /^[\t ]*[=+@]/.test(text) ||
+                    (/^[\t ]*-/.test(text) && !/^\s*-\d+(?:[.,]\d+)?$/.test(text));
+                if (formulaLike) text = "'" + text;
+                return '"' + text.replace(/"/g, '""') + '"';
+            };
+            const csv = '\uFEFFsep=;\r\n' + metadata.map(row => row.map(escapeCell).join(';')).join('\r\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = context.fileBase + '.csv';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function exportRegisterExcel() {
+            await runRegisterExport(async context => {
+                if (!window.XLSX || !window.XLSX.utils || typeof window.XLSX.writeFile !== 'function') {
+                    downloadRegisterCsvFallback(context);
+                    alert('Pustaka Excel belum tersedia. Data diunduh sebagai CSV yang dapat dibuka di Microsoft Excel.');
+                    return;
+                }
+
+                const XLSX = window.XLSX;
+                const sheetRows = [
+                    ['REGISTER PASIEN RS AIRAN RAYA'],
+                    ['Mesin', context.machine, 'Tahun', context.year, 'Bulan', context.monthName, 'Jenis Perawatan', context.careType],
+                    ['Jumlah Pasien', context.records.length],
+                    [],
+                    context.headers,
+                    ...context.rows
+                ];
+                const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+                const widths = [8, 13, 24, 14, 30, 8, 8, 16, 25, 12, 12, 12, 12, 9, 9, 13, 15, 14, 14, 14, 10, 10, 20];
+                worksheet['!cols'] = context.headers.map((_, index) => ({ wch: widths[index] || 16 }));
+                worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: context.headers.length - 1 } }];
+                worksheet['!autofilter'] = {
+                    ref: XLSX.utils.encode_range({
+                        s: { r: 4, c: 0 },
+                        e: { r: 4 + context.rows.length, c: context.headers.length - 1 }
+                    })
+                };
+
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, 'Register Pasien');
+                XLSX.writeFile(workbook, context.fileBase + '.xlsx', { compression: true });
+                if (typeof window.showToast === 'function') window.showToast('File Excel register berhasil dibuat.');
+            });
+        }
+
+        async function printRegisterPDF() {
+            await runRegisterExport(async context => {
+                if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+                    throw new Error('Pustaka PDF belum tersedia. Periksa koneksi internet lalu coba kembali.');
+                }
+                const doc = new window.jspdf.jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a3',
+                    compress: true
+                });
+                if (typeof doc.autoTable !== 'function') {
+                    throw new Error('Komponen tabel PDF belum tersedia. Export PDF dibatalkan.');
+                }
+
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(13);
+                doc.text('REGISTER PASIEN RS AIRAN RAYA', 10, 12);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                const detail = `Mesin: ${context.machine} | Tahun: ${context.year} | Bulan: ${context.monthName} | Jenis Perawatan: ${context.careType} | Jumlah: ${context.records.length} pasien`;
+                doc.text(detail, 10, 18);
+
+                doc.autoTable({
+                    head: [context.headers],
+                    body: context.rows,
+                    startY: 22,
+                    theme: 'grid',
+                    margin: { top: 22, right: 8, bottom: 12, left: 8 },
+                    tableWidth: 'auto',
+                    styles: {
+                        font: 'helvetica',
+                        fontSize: 5,
+                        cellPadding: 1,
+                        overflow: 'linebreak',
+                        valign: 'middle',
+                        lineColor: [203, 213, 225],
+                        lineWidth: 0.1
+                    },
+                    headStyles: {
+                        fillColor: [15, 118, 110],
+                        textColor: [255, 255, 255],
+                        fontStyle: 'bold',
+                        fontSize: 5
+                    },
+                    alternateRowStyles: { fillColor: [245, 248, 250] },
+                    didDrawPage: () => {
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(7);
+                        const pageText = `Halaman ${doc.internal.getNumberOfPages()}`;
+                        doc.text(pageText, pageWidth - 8, pageHeight - 5, { align: 'right' });
+                    }
+                });
+
+                doc.save(context.fileBase + '.pdf');
+                if (typeof window.showToast === 'function') window.showToast('PDF register berhasil dibuat.');
+            });
         }
 
         async function saveRegisterPasien(e) {
@@ -9104,65 +9734,383 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
             if (!confirm(`Hapus ${rowsWithData.length} baris pasien beserta seluruh isinya?`)) return;
 
-            if (registerAutoSaveTimer) {
-                clearTimeout(registerAutoSaveTimer);
-                registerAutoSaveTimer = null;
-            }
+            beginRegisterUndoTransaction();
+            rowsWithData.forEach(tr => setRegisterRowDeletePending(tr, true));
+            try {
+                await waitForRegisterAutoSaveIdle();
+                const settled = await Promise.allSettled(rowsWithData.map(async tr => {
+                    const id = String(tr.dataset.recordId || '');
+                    if (id) await deleteRegisterPersistedRow(tr);
+                    return { tr, id, label: getRegisterRowLabel(tr) };
+                }));
 
-            const deleteJobs = rowsWithData.map(tr => {
-                const id = String(tr.dataset.recordId || '');
-                const record = (db.patients || []).find(item => String(item.id) === id);
-                const key = tr.dataset.firebaseKey || record?._firebaseKey || id;
-                return { tr, id, key, record };
-            }).filter(item => item.id && item.record);
+                const deletedIds = new Set();
+                const failedNames = [];
+                settled.forEach((result, index) => {
+                    const tr = rowsWithData[index];
+                    if (result.status === 'fulfilled') {
+                        const job = result.value;
+                        if (job.id) deletedIds.add(job.id);
+                        tr.remove();
+                    } else {
+                        setRegisterRowDeletePending(tr, false);
+                        failedNames.push(getRegisterRowLabel(tr));
+                        console.error('Penghapusan baris register dibatalkan:', result.reason);
+                    }
+                });
 
-            const results = await Promise.allSettled(deleteJobs.map(item =>
-                removeFirebaseRecordSafely(
-                    database.ref('rs_airan_raya/patients').child(item.key),
-                    item.record
-                )
-            ));
-            const deletedIds = new Set();
-            const failedNames = [];
-            results.forEach((result, index) => {
-                const job = deleteJobs[index];
-                if (result.status === 'fulfilled') {
-                    deletedIds.add(job.id);
-                    job.tr.remove();
+                if (deletedIds.size) removePatientRecordsFromCache(deletedIds);
+                registerSelectionRange = null;
+                registerSelectedCell = null;
+                ensureRegisterTrailingRows();
+                applyRegisterCapacityFill();
+                renderRegisterPatientSearch();
+                updateDashboardPatientCounts();
+
+                if (failedNames.length) {
+                    setRegisterSaveStatus('error', `${failedNames.length} baris gagal dihapus — data tetap dipertahankan`);
+                    alert(`Sebagian baris tidak dihapus karena status Firebase belum dapat diverifikasi atau data berubah di perangkat lain: ${failedNames.join(', ')}. Baris yang gagal tetap dipertahankan.`);
                 } else {
-                    failedNames.push(job.record?.nama || job.id);
-                    console.error('Penghapusan baris register dibatalkan:', result.reason);
+                    setRegisterSaveStatus('saved', 'Baris berhasil dihapus');
                 }
-            });
+                endRegisterUndoTransaction();
+            } catch (error) {
+                rowsWithData.forEach(tr => {
+                    if (tr.isConnected) setRegisterRowDeletePending(tr, false);
+                });
+                console.error('Penghapusan beberapa baris register gagal:', error);
+                setRegisterSaveStatus('error', 'Penghapusan belum berhasil — data tetap dipertahankan');
+                alert(error.message || 'Penghapusan belum berhasil. Data tetap dipertahankan.');
+                endRegisterUndoTransaction();
+            }
+        }
 
-            // Baris yang belum memiliki rekaman server juga dapat dihapus dari tampilan.
-            rowsWithData.forEach(tr => {
-                const id = String(tr.dataset.recordId || '');
-                const existsInLocalData = id && (db.patients || []).some(record => String(record.id) === id);
-                if (!id || !existsInLocalData) tr.remove();
-            });
-            if (deletedIds.size) {
-                db.patients = (db.patients || []).filter(record => !deletedIds.has(String(record.id)));
+        // Excel-like keyboard navigation is delegated from the existing sheet body.
+        // It reuses the current selection, undo, clipboard, fill, and autosave mechanisms.
+        function registerKeyboardSheetIsActive() {
+            const formStep = document.getElementById('registerFormStep');
+            return registerPageIsActive() && !!formStep && !formStep.classList.contains('hidden');
+        }
+
+        function getRegisterKeyboardCell(target = document.activeElement) {
+            const body = document.getElementById('registerSheetBody');
+            const cell = target?.closest?.('.register-cell');
+            return body && cell && body.contains(cell) ? cell : null;
+        }
+
+        function getRegisterKeyboardVisibleRowIndexes() {
+            const body = document.getElementById('registerSheetBody');
+            if (!body) return [];
+            return Array.from(body.children)
+                .map((row, index) => ({ row, index }))
+                .filter(item => !item.row.hidden && item.row.style.display !== 'none')
+                .map(item => item.index);
+        }
+
+        function getRegisterKeyboardNextPosition(current, key, shiftKey = false) {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !current || current.specialKey) return null;
+            const lastCol = registerSheetFields.length - 1;
+            let visibleRows = getRegisterKeyboardVisibleRowIndexes();
+            let rowPosition = visibleRows.indexOf(current.row);
+            if (rowPosition < 0) return null;
+            let row = current.row;
+            let col = current.col;
+            const searchActive = !!(document.getElementById('registerPatientSearch')?.value || '').trim();
+
+            const appendTrailingRowIfNeeded = () => {
+                if (searchActive || current.row !== body.children.length - 1) return;
+                body.appendChild(createRegisterSheetRow());
+                visibleRows = getRegisterKeyboardVisibleRowIndexes();
+                rowPosition = visibleRows.indexOf(current.row);
+            };
+
+            if (key === 'ArrowLeft') {
+                if (col <= 0) return null;
+                col--;
+            } else if (key === 'ArrowRight') {
+                if (col >= lastCol) return null;
+                col++;
+            } else if (key === 'ArrowUp' || (key === 'Enter' && shiftKey)) {
+                if (rowPosition <= 0) return null;
+                row = visibleRows[rowPosition - 1];
+            } else if (key === 'ArrowDown' || (key === 'Enter' && !shiftKey)) {
+                if (rowPosition >= visibleRows.length - 1) appendTrailingRowIfNeeded();
+                if (rowPosition >= visibleRows.length - 1) return null;
+                row = visibleRows[rowPosition + 1];
+            } else if (key === 'Tab') {
+                if (shiftKey) {
+                    if (col > 0) col--;
+                    else {
+                        if (rowPosition <= 0) return null;
+                        row = visibleRows[rowPosition - 1];
+                        col = lastCol;
+                    }
+                } else if (col < lastCol) {
+                    col++;
+                } else {
+                    if (rowPosition >= visibleRows.length - 1) appendTrailingRowIfNeeded();
+                    if (rowPosition >= visibleRows.length - 1) return null;
+                    row = visibleRows[rowPosition + 1];
+                    col = 0;
+                }
+            } else {
+                return null;
             }
 
-            registerSelectionRange = null;
-            registerSelectedCell = null;
-            ensureRegisterTrailingRows();
-            updateRegisterRowNumbers();
-            applyRegisterCapacityFill();
-            renderRegisterPatientSearch();
-            updateDashboardPatientCounts();
+            return { row, col };
+        }
 
-            const status = document.getElementById('server-status');
-            if (failedNames.length) {
-                if (status) {
-                    status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Sebagian baris tidak dihapus';
-                    status.className = 'text-red-500 flex items-center gap-1.5 font-medium';
+        function scrollRegisterKeyboardCellIntoView(cell) {
+            const wrapper = document.querySelector('#formRegisterPasien .register-sheet-wrap');
+            if (!wrapper || !cell) return;
+            const cellRect = cell.getBoundingClientRect();
+            const wrapRect = wrapper.getBoundingClientRect();
+            const headerHeight = wrapper.querySelector('thead')?.getBoundingClientRect().height || 0;
+            if (cellRect.left < wrapRect.left) wrapper.scrollLeft -= (wrapRect.left - cellRect.left);
+            else if (cellRect.right > wrapRect.right) wrapper.scrollLeft += (cellRect.right - wrapRect.right);
+            const visibleTop = wrapRect.top + headerHeight;
+            if (cellRect.top < visibleTop) wrapper.scrollTop -= (visibleTop - cellRect.top);
+            else if (cellRect.bottom > wrapRect.bottom) wrapper.scrollTop += (cellRect.bottom - wrapRect.bottom);
+        }
+
+        function focusRegisterKeyboardCell(position, selectionAnchor = null) {
+            if (!position || position.specialKey) return false;
+            const cell = getRegisterCellAt(position.row, position.col);
+            if (!cell) return false;
+
+            registerKeyboardEditMode = false;
+            registerKeyboardEditCell = cell;
+            registerKeyboardEditOriginalValue = cell.value ?? '';
+            const preserveRange = !!selectionAnchor;
+            registerKeyboardPreserveSelectionOnFocus = preserveRange;
+            cell.focus({ preventScroll: true });
+            registerKeyboardPreserveSelectionOnFocus = false;
+
+            if (preserveRange) {
+                registerKeyboardSelectionAnchor = { ...selectionAnchor };
+                setRegisterSelection(selectionAnchor, position);
+            } else {
+                registerKeyboardSelectionAnchor = { ...position };
+                setRegisterSelection(position, position);
+            }
+            scrollRegisterKeyboardCellIntoView(cell);
+            return true;
+        }
+
+        function beginRegisterKeyboardCellEdit(cell, selectAll = false) {
+            if (!cell || cell.tagName === 'SELECT' || cell.readOnly || cell.disabled) return false;
+            if (registerKeyboardEditCell !== cell || !registerKeyboardEditMode) {
+                registerKeyboardEditOriginalValue = cell.value ?? '';
+            }
+            registerKeyboardEditCell = cell;
+            registerKeyboardEditMode = true;
+            if (selectAll && typeof cell.select === 'function') {
+                cell.select();
+            } else if (typeof cell.setSelectionRange === 'function') {
+                try {
+                    const end = String(cell.value || '').length;
+                    cell.setSelectionRange(end, end);
+                } catch (_) {}
+            }
+            return true;
+        }
+
+        function selectAllRegisterKeyboardData() {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !body.children.length) return;
+            const populatedRows = Array.from(body.children)
+                .map((row, index) => ({ row, index }))
+                .filter(item => registerRowHasData(item.row));
+            const firstRow = populatedRows.length ? populatedRows[0].index : 0;
+            const lastRow = populatedRows.length ? populatedRows[populatedRows.length - 1].index : firstRow;
+            const start = { row: firstRow, col: 0 };
+            const end = { row: lastRow, col: registerSheetFields.length - 1 };
+            registerKeyboardSelectionAnchor = start;
+            setRegisterSelection(start, end);
+        }
+
+        function getRegisterKeyboardLastUsedPosition() {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !body.children.length) return { row: 0, col: 0 };
+            const visibleRows = getRegisterKeyboardVisibleRowIndexes();
+            for (let index = visibleRows.length - 1; index >= 0; index--) {
+                const row = visibleRows[index];
+                const tr = body.children[row];
+                if (!registerRowHasData(tr)) continue;
+                for (let col = registerSheetFields.length - 1; col >= 0; col--) {
+                    const cell = getRegisterCellAt(row, col);
+                    if (String(cell?.value || '').trim() !== '') return { row, col };
                 }
-                alert(`Sebagian baris tidak dihapus karena sudah berubah di perangkat lain: ${failedNames.join(', ')}. Muat ulang register untuk melihat data terbaru.`);
-            } else if (status) {
-                status.innerHTML = '<i class="fas fa-check-circle"></i> Baris berhasil dihapus';
-                status.className = 'text-brand-neon flex items-center gap-1.5 font-medium';
+                return { row, col: 0 };
+            }
+            return { row: visibleRows[0] ?? 0, col: 0 };
+        }
+
+        function applyRegisterKeyboardFill(direction) {
+            const range = registerSelectionRange;
+            if (!range || range.specialKey) return false;
+            const height = range.r2 - range.r1 + 1;
+            const width = range.c2 - range.c1 + 1;
+            if ((direction === 'down' && height < 2) || (direction === 'right' && width < 2)) return false;
+
+            beginRegisterUndoTransaction();
+            try {
+                if (direction === 'down') {
+                    for (let col = range.c1; col <= range.c2; col++) {
+                        const source = getRegisterCellAt(range.r1, col);
+                        if (!source) continue;
+                        const value = source.value ?? '';
+                        for (let row = range.r1 + 1; row <= range.r2; row++) {
+                            const target = getRegisterCellAt(row, col);
+                            if (!target) continue;
+                            if (target.tagName === 'SELECT' && !Array.from(target.options).some(option => option.value === value)) continue;
+                            target.value = value;
+                            target.dispatchEvent(new Event('input', { bubbles: true }));
+                            target.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    }
+                } else if (direction === 'right') {
+                    for (let row = range.r1; row <= range.r2; row++) {
+                        const source = getRegisterCellAt(row, range.c1);
+                        if (!source) continue;
+                        const value = source.value ?? '';
+                        for (let col = range.c1 + 1; col <= range.c2; col++) {
+                            const target = getRegisterCellAt(row, col);
+                            if (!target) continue;
+                            if (target.tagName === 'SELECT' && !Array.from(target.options).some(option => option.value === value)) continue;
+                            target.value = value;
+                            target.dispatchEvent(new Event('input', { bubbles: true }));
+                            target.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    }
+                }
+                applyRegisterCapacityFill();
+                ensureRegisterTrailingRows();
+                queueRegisterAutoSave();
+            } finally {
+                endRegisterUndoTransaction();
+            }
+            return true;
+        }
+
+        function handleRegisterSpreadsheetKeydown(event) {
+            if (!registerKeyboardSheetIsActive()) return;
+            const cell = getRegisterKeyboardCell(event.target) || getRegisterKeyboardCell(document.activeElement);
+            if (!cell) return;
+            const position = getRegisterGridCoordinates(cell);
+            if (!position || position.specialKey) return;
+
+            const key = event.key;
+            const modifier = event.ctrlKey || event.metaKey;
+            const lowerKey = String(key || '').toLowerCase();
+
+            if (modifier && !registerKeyboardEditMode) {
+                if (lowerKey === 'home') {
+                    event.preventDefault();
+                    const firstVisible = getRegisterKeyboardVisibleRowIndexes()[0] ?? 0;
+                    focusRegisterKeyboardCell({ row: firstVisible, col: 0 });
+                    return;
+                }
+                if (lowerKey === 'end') {
+                    event.preventDefault();
+                    focusRegisterKeyboardCell(getRegisterKeyboardLastUsedPosition());
+                    return;
+                }
+                if (lowerKey === 'a') {
+                    event.preventDefault();
+                    selectAllRegisterKeyboardData();
+                    return;
+                }
+                if (lowerKey === 'd' || lowerKey === 'r') {
+                    event.preventDefault();
+                    applyRegisterKeyboardFill(lowerKey === 'd' ? 'down' : 'right');
+                    return;
+                }
+            }
+
+            if (modifier && lowerKey === 'f') {
+                event.preventDefault();
+                const search = document.getElementById('registerPatientSearch');
+                if (search) {
+                    registerKeyboardEditMode = false;
+                    search.focus();
+                    search.select?.();
+                }
+                return;
+            }
+
+            if (modifier && (lowerKey === 'd' || lowerKey === 'r')) {
+                event.preventDefault();
+                return;
+            }
+
+            if (key === 'F2') {
+                event.preventDefault();
+                if (registerSelectionRange && (registerSelectionRange.r1 !== registerSelectionRange.r2 || registerSelectionRange.c1 !== registerSelectionRange.c2)) {
+                    setRegisterSelection(position, position);
+                    registerKeyboardSelectionAnchor = { ...position };
+                }
+                beginRegisterKeyboardCellEdit(cell, false);
+                return;
+            }
+
+            if (key === 'Escape') {
+                if (cell.tagName === 'SELECT') return;
+                event.preventDefault();
+                if (registerKeyboardEditMode && registerKeyboardEditCell === cell) {
+                    const original = registerKeyboardEditOriginalValue;
+                    if (String(cell.value ?? '') !== String(original ?? '')) {
+                        cell.value = original;
+                        cell.dispatchEvent(new Event('input', { bubbles: true }));
+                        cell.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    registerKeyboardEditMode = false;
+                    registerKeyboardEditOriginalValue = cell.value ?? '';
+                } else {
+                    const body = document.getElementById('registerSheetBody');
+                    body?.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
+                    body?.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
+                    registerSelectionRange = null;
+                    registerSelectedCell = null;
+                    registerKeyboardSelectionAnchor = null;
+                }
+                return;
+            }
+
+            if (key === 'Enter' || key === 'Tab') {
+                event.preventDefault();
+                registerKeyboardEditMode = false;
+                const target = getRegisterKeyboardNextPosition(position, key, event.shiftKey);
+                if (target) focusRegisterKeyboardCell(target);
+                return;
+            }
+
+            if (key === 'Home' || key === 'End') {
+                if (registerKeyboardEditMode) return;
+                event.preventDefault();
+                focusRegisterKeyboardCell({ row: position.row, col: key === 'Home' ? 0 : registerSheetFields.length - 1 });
+                return;
+            }
+
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) {
+                if (cell.tagName === 'SELECT' && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+                if (registerKeyboardEditMode && (key === 'ArrowLeft' || key === 'ArrowRight')) return;
+                event.preventDefault();
+                const anchor = event.shiftKey ? (registerKeyboardSelectionAnchor || position) : null;
+                const target = getRegisterKeyboardNextPosition(position, key, false);
+                if (target) focusRegisterKeyboardCell(target, anchor);
+                return;
+            }
+
+            // Typing into a selected text cell replaces its value, as in a spreadsheet.
+            if (!modifier && !event.altKey && !registerKeyboardEditMode && key.length === 1 &&
+                cell.tagName === 'INPUT' && cell.type === 'text' && !cell.readOnly && !cell.disabled) {
+                if (registerSelectionRange && (registerSelectionRange.r1 !== registerSelectionRange.r2 || registerSelectionRange.c1 !== registerSelectionRange.c2)) {
+                    setRegisterSelection(position, position);
+                    registerKeyboardSelectionAnchor = { ...position };
+                }
+                beginRegisterKeyboardCellEdit(cell, true);
             }
         }
 
@@ -9177,6 +10125,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (!registerSelectionRange) return;
                 const registerPage = document.getElementById('registerPasien');
                 if (!registerPage?.classList.contains('active')) return;
+                if (registerKeyboardEditMode && document.activeElement?.classList?.contains('register-cell')) return;
 
                 const active = document.activeElement;
                 const isRegisterCellFocused = !!active?.classList?.contains('register-cell');
@@ -9193,10 +10142,16 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         clearRegisterSelectedCells();
                         return;
                     }
-                    if (!isDraggedRange) return;
+                    // Excel-like Backspace clears selected cell contents. Keep row deletion
+                    // available through the explicit Ctrl+Shift+Backspace shortcut and row menu.
                     event.preventDefault();
                     event.stopImmediatePropagation();
-                    deleteRegisterSelectedRows();
+                    if (event.ctrlKey && event.shiftKey && isDraggedRange) {
+                        deleteRegisterSelectedRows();
+                    } else {
+                        clearRegisterSelectedCells();
+                        registerSelectedCell?.focus();
+                    }
                     return;
                 }
 
@@ -9206,18 +10161,63 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 registerSelectedCell?.focus();
             }, true);
 
+            body.addEventListener('keydown', handleRegisterSpreadsheetKeydown);
+
+            body.addEventListener('beforeinput', event => {
+                const cell = getRegisterKeyboardCell(event.target);
+                if (!cell || cell.readOnly || cell.disabled) return;
+                if (registerKeyboardEditCell !== cell || !registerKeyboardEditMode) {
+                    registerKeyboardEditOriginalValue = cell.value ?? '';
+                }
+                registerKeyboardEditCell = cell;
+                registerKeyboardEditMode = true;
+            });
+
             body.addEventListener('focusin', event => {
                 if (event.target.classList.contains('register-cell')) {
                     if (registerSkipNextFocusUndo) registerSkipNextFocusUndo = false;
-                    else registerUndoLastSnapshot = getRegisterUndoSnapshot();
+                    else if (!registerUndoLastSnapshot) registerUndoLastSnapshot = getRegisterUndoSnapshot();
+                    registerKeyboardEditMode = false;
+                    registerKeyboardEditCell = event.target;
+                    registerKeyboardEditOriginalValue = event.target.value ?? '';
                     const pos = getRegisterGridCoordinates(event.target);
-                    if (pos) setRegisterSelection(pos, pos);
+                    if (pos && !registerKeyboardPreserveSelectionOnFocus) {
+                        registerKeyboardSelectionAnchor = { ...pos };
+                        setRegisterSelection(pos, pos);
+                    }
                 }
             });
+
+            body.addEventListener('focusout', event => {
+                if (event.target === registerKeyboardEditCell) registerKeyboardEditMode = false;
+            });
+
+            body.addEventListener('dblclick', event => {
+                const cell = getRegisterKeyboardCell(event.target);
+                if (cell) beginRegisterKeyboardCellEdit(cell, false);
+            });
+
+            const registerForm = document.getElementById('formRegisterPasien');
+            if (registerForm && registerForm.dataset.reconcileFocusReady !== '1') {
+                registerForm.dataset.reconcileFocusReady = '1';
+                registerForm.addEventListener('focusout', () => {
+                    if (!registerSheetNeedsReconcile) return;
+                    setTimeout(() => {
+                        if (registerSheetCanReconcile()) reconcileRegisterSheetRows();
+                    }, 0);
+                });
+            }
 
             body.addEventListener('mousedown', event => {
                 const pos = getRegisterGridCoordinates(event.target);
                 if (!pos) return;
+                const clickedCell = getRegisterKeyboardCell(event.target);
+                registerKeyboardEditMode = false;
+                if (clickedCell) {
+                    registerKeyboardEditCell = clickedCell;
+                    registerKeyboardEditOriginalValue = clickedCell.value ?? '';
+                }
+                registerKeyboardSelectionAnchor = { ...pos };
                 registerDragStart = pos;
                 registerIsFilling = false;
                 setRegisterSelection(pos, pos);
@@ -9256,35 +10256,75 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             body.addEventListener('input', event => {
                 if (!event.target.classList.contains('register-cell')) return;
                 const row = event.target.closest('tr');
+                if (!row || row.dataset.deleting === '1') return;
                 const beforeEdit = registerUndoLastSnapshot || getRegisterUndoSnapshot();
+                const rowIndex = Array.prototype.indexOf.call(body.children, row);
+                const wasData = row.dataset.registerHadData === '1';
                 if (['bbPreHD', 'ufGoal'].includes(event.target.dataset.field)) updateRegisterCalculatedFields(row);
-                if (event.target.dataset.field === 'nomor') {
-                    const rowIndex = Array.from(body.querySelectorAll('tr')).indexOf(row);
-                    updateRegisterRowNumbers(Math.max(0, rowIndex));
-                } else {
-                    updateRegisterRowNumbers();
-                }
+
                 markRegisterRowShift(row);
-                ensureRegisterTrailingRows();
-                applyRegisterCapacityFill();
-                renderRegisterPatientSearch();
-                queueRegisterAutoSave();
-                const afterEdit = getRegisterUndoSnapshot();
-                if (registerUndoTransactionDepth === 0 && JSON.stringify(beforeEdit) !== JSON.stringify(afterEdit)) {
-                    pushRegisterUndoState(beforeEdit);
+                const hasData = registerRowHasData(row);
+                row.dataset.registerHadData = hasData ? '1' : '0';
+
+                // Numbering and capacity colors only need a full pass when row
+                // occupancy changes or the number column itself is edited.
+                if (wasData !== hasData || event.target.dataset.field === 'nomor') {
+                    updateRegisterRowNumbers(Math.max(0, rowIndex));
+                    if (!wasData && hasData) ensureRegisterTrailingRows(false);
+                    applyRegisterCapacityFill();
                 }
+
+                // With no active filter, row visibility cannot change while typing.
+                if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
+                    queueRegisterPatientSearchRender();
+                }
+                queueRegisterAutoSave();
+
+                let afterEdit;
+                if (Array.isArray(beforeEdit) && beforeEdit.length === body.children.length && rowIndex >= 0) {
+                    afterEdit = beforeEdit.slice();
+                    afterEdit[rowIndex] = getRegisterUndoRowSnapshot(row);
+                } else {
+                    afterEdit = getRegisterUndoSnapshot();
+                }
+                const beforeRow = Array.isArray(beforeEdit) ? beforeEdit[rowIndex] : null;
+                const afterRow = Array.isArray(afterEdit) ? afterEdit[rowIndex] : null;
+                const changed = JSON.stringify(beforeRow) !== JSON.stringify(afterRow) || beforeEdit.length !== afterEdit.length;
+                if (registerUndoTransactionDepth === 0 && changed) pushRegisterUndoState(beforeEdit, true);
                 registerUndoLastSnapshot = afterEdit;
             });
 
             body.addEventListener('change', event => {
                 if (!event.target.classList.contains('register-cell')) return;
-                markRegisterRowShift(event.target.closest('tr'));
-                applyRegisterCapacityFill();
-                queueRegisterAutoSave();
-                const afterChange = getRegisterUndoSnapshot();
-                if (registerUndoTransactionDepth === 0 && registerUndoLastSnapshot && JSON.stringify(registerUndoLastSnapshot) !== JSON.stringify(afterChange)) {
-                    pushRegisterUndoState(registerUndoLastSnapshot);
+                const row = event.target.closest('tr');
+                if (!row || row.dataset.deleting === '1') return;
+                markRegisterRowShift(row);
+                const wasData = row.dataset.registerHadData === '1';
+                const hasData = registerRowHasData(row);
+                row.dataset.registerHadData = hasData ? '1' : '0';
+                if (wasData !== hasData) {
+                    updateRegisterRowNumbers(Math.max(0, Array.prototype.indexOf.call(body.children, row)));
+                    if (!wasData && hasData) ensureRegisterTrailingRows(false);
+                    applyRegisterCapacityFill();
                 }
+                if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
+                    queueRegisterPatientSearchRender();
+                }
+                queueRegisterAutoSave();
+
+                const beforeChange = registerUndoLastSnapshot || getRegisterUndoSnapshot();
+                const rowIndex = Array.prototype.indexOf.call(body.children, row);
+                let afterChange;
+                if (Array.isArray(beforeChange) && beforeChange.length === body.children.length && rowIndex >= 0) {
+                    afterChange = beforeChange.slice();
+                    afterChange[rowIndex] = getRegisterUndoRowSnapshot(row);
+                } else {
+                    afterChange = getRegisterUndoSnapshot();
+                }
+                const beforeRow = Array.isArray(beforeChange) ? beforeChange[rowIndex] : null;
+                const afterRow = Array.isArray(afterChange) ? afterChange[rowIndex] : null;
+                const changed = JSON.stringify(beforeRow) !== JSON.stringify(afterRow) || beforeChange.length !== afterChange.length;
+                if (registerUndoTransactionDepth === 0 && changed) pushRegisterUndoState(beforeChange, true);
                 registerUndoLastSnapshot = afterChange;
             });
 
@@ -9292,6 +10332,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const text = event.clipboardData?.getData('text/plain');
                 if (!text) return;
                 event.preventDefault();
+                registerKeyboardEditMode = false;
+                registerKeyboardEditCell = getRegisterKeyboardCell(event.target) || registerKeyboardEditCell;
                 beginRegisterUndoTransaction();
                 try {
                     applyRegisterClipboardText(text, event.target);
@@ -9393,6 +10435,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
 
         function renderRegisterPatientSearch() {
+            if (registerPatientSearchTimer) {
+                clearTimeout(registerPatientSearchTimer);
+                registerPatientSearchTimer = null;
+            }
             const body = document.getElementById('registerSheetBody');
             const search = (document.getElementById('registerPatientSearch')?.value || '').trim().toLowerCase();
             if (!body) return;
@@ -9909,6 +10955,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
         function updateDashboardPatientCounts() {
+            if (!document.getElementById('dashboard')?.classList.contains('active')) return;
             const records = Array.isArray(db.patients) ? db.patients : [];
             const todayKey = getRegisterLocalDateKey();
             const now = new Date();
