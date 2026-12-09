@@ -1,10 +1,4 @@
 <!DOCTYPE html>
-<!-- Revisi 2.12.5: Excel-like keyboard navigation, range selection, cell editing, and fill shortcuts. -->
-<!-- Revisi 2.12.3: register export to Excel and PDF, period-scoped data, and save-before-export. -->
-<!-- Revisi 2.12.4: remove manual save toolbar action; expose live autosave status; retain internal flush before navigation/export. -->
-<!-- Revisi 2.12.2: indexed patient cache, dirty-row autosave, incremental register reconciliation, batched rendering, and debounced search. -->
-<!-- v1.4 Hb | Hak pengolahan Hb per akun Perawat; Admin dan Ka Tim otomatis, perawat lain hanya lihat. -->
-<!-- Revisi teknis 2.12.1: koordinasi autosave-hapus, konfirmasi per baris, pemulihan Undo, dan optimasi input register. -->
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -661,6 +655,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             font-weight: 600;
             background: #f8fafc;
         }
+        .register-input-by-cell [data-register-account] { display: inline-block; max-width: 125px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+        .register-row-actions-menu button.register-row-reload { display: none !important; }
+        .register-row-actions-menu button.register-row-reload.is-visible { display: flex !important; }
         .register-sheet tbody tr { height: var(--register-row-height, 42px); }
         .register-sheet td input, .register-sheet td select { background-color: var(--register-cell-color, #ffffff); }
         .register-sheet { margin-left: 39px; }
@@ -3673,6 +3670,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                                     <div id="registerSaveStatus" class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500" role="status" aria-live="polite" aria-atomic="true" data-state="idle">
                                         <i class="fas fa-cloud" aria-hidden="true"></i><span data-register-save-message>Siap — perubahan akan disimpan otomatis</span>
                                     </div>
+                                    <div id="registerDraftSummary" class="mt-1 text-xs text-slate-500" aria-live="polite">Final: 0 | Draft: 0</div>
+                                    <button type="button" id="registerResolveConflictsButton" class="hidden mt-1 px-2 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold" onclick="reloadRegisterConflictedRows()"><i class="fas fa-rotate mr-1"></i> Muat ulang data konflik</button>
                                 </div>
                                 <div class="flex flex-wrap gap-2 items-center">
                                     <input id="registerPatientSearch" type="search" oninput="queueRegisterPatientSearchRender()" placeholder="Cari pasien di tabel..." class="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-xs">
@@ -4567,6 +4566,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         // Derived in-memory indexes for patient records. Firebase remains the source of truth.
         const patientsById = new Map();
+        const patientsByFirebaseKey = new Map();
         const patientArrayIndexById = new Map();
         const patientsByRegisterPeriod = new Map();
 
@@ -4595,13 +4595,16 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const key = registerPatientPeriodKey(record);
             const records = patientsByRegisterPeriod.get(key);
             if (!records) return;
-            const index = records.findIndex(item => String(item.id || '') === String(record.id || ''));
+            const index = record.id !== undefined && record.id !== null && String(record.id) !== ''
+                ? records.findIndex(item => String(item.id || '') === String(record.id))
+                : records.indexOf(record);
             if (index >= 0) records.splice(index, 1);
             if (!records.length) patientsByRegisterPeriod.delete(key);
         }
 
         function rebuildPatientIndexes(records = db.patients) {
             patientsById.clear();
+            patientsByFirebaseKey.clear();
             patientArrayIndexById.clear();
             patientsByRegisterPeriod.clear();
             const list = Array.isArray(records) ? records : [];
@@ -4611,6 +4614,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (id) {
                     patientsById.set(id, record);
                     patientArrayIndexById.set(id, index);
+                    if (record._firebaseKey) patientsByFirebaseKey.set(String(record._firebaseKey), record);
                 }
                 addPatientToPeriodIndex(record);
             });
@@ -4628,9 +4632,24 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
         function upsertPatientRecordCache(record) {
-            if (!record || record.id === undefined || record.id === null || String(record.id) === '') return;
+            if (!record || typeof record !== 'object') return;
             if (!Array.isArray(db.patients)) db.patients = [];
-            const id = String(record.id);
+            const id = record.id === undefined || record.id === null ? '' : String(record.id);
+            if (!id) {
+                const firebaseKey = record._firebaseKey ? String(record._firebaseKey) : '';
+                const previousByKey = firebaseKey ? patientsByFirebaseKey.get(firebaseKey) : null;
+                if (previousByKey) {
+                    const indexByObject = db.patients.indexOf(previousByKey);
+                    if (indexByObject >= 0) db.patients[indexByObject] = record;
+                    else db.patients.push(record);
+                    removePatientFromPeriodIndex(previousByKey);
+                } else {
+                    db.patients.push(record);
+                }
+                if (firebaseKey) patientsByFirebaseKey.set(firebaseKey, record);
+                addPatientToPeriodIndex(record);
+                return;
+            }
             const previous = getPatientRecordById(id);
             const index = patientArrayIndexById.get(id);
             if (Number.isInteger(index) && db.patients[index] && String(db.patients[index].id) === id) {
@@ -4646,6 +4665,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 }
             }
             patientsById.set(id, record);
+            const previousFirebaseKey = previous?._firebaseKey ? String(previous._firebaseKey) : "";
+            const nextFirebaseKey = record._firebaseKey ? String(record._firebaseKey) : "";
+            if (previousFirebaseKey && previousFirebaseKey !== nextFirebaseKey) patientsByFirebaseKey.delete(previousFirebaseKey);
+            if (nextFirebaseKey) patientsByFirebaseKey.set(nextFirebaseKey, record);
 
             const previousPeriodKey = previous ? registerPatientPeriodKey(previous) : '';
             const nextPeriodKey = registerPatientPeriodKey(record);
@@ -4680,6 +4703,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
             patientsById.delete(key);
             patientArrayIndexById.delete(key);
+            if (record?._firebaseKey) patientsByFirebaseKey.delete(String(record._firebaseKey));
             if (record) removePatientFromPeriodIndex(record);
         }
 
@@ -4689,6 +4713,28 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             db.patients = (Array.isArray(db.patients) ? db.patients : [])
                 .filter(record => !deleted.has(String(record.id || '')));
             rebuildPatientIndexes(db.patients);
+        }
+
+        function removePatientRecordByFirebaseKey(firebaseKey) {
+            const key = String(firebaseKey || '');
+            if (!key) return;
+            const record = patientsByFirebaseKey.get(key) ||
+                (Array.isArray(db.patients) ? db.patients.find(item => String(item?._firebaseKey || '') === key) : null);
+            if (!record) return;
+            if (record.id !== undefined && record.id !== null && String(record.id) !== '') {
+                removePatientRecordCache(record.id);
+                return;
+            }
+            const index = Array.isArray(db.patients) ? db.patients.indexOf(record) : -1;
+            if (index >= 0) {
+                db.patients.splice(index, 1);
+                for (let i = index; i < db.patients.length; i++) {
+                    const shiftedId = db.patients[i]?.id === undefined || db.patients[i]?.id === null ? '' : String(db.patients[i].id);
+                    if (shiftedId) patientArrayIndexById.set(shiftedId, i);
+                }
+            }
+            patientsByFirebaseKey.delete(key);
+            removePatientFromPeriodIndex(record);
         }
 
         function setFirebaseKey(record, key) {
@@ -4911,10 +4957,120 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             syncWaitForBoot();
             syncScheduleRender('retry');
         }
-        function syncStartNode(name) {
+        function syncDetachNodeListeners(entry) {
+            if (!entry || !entry.ref) return;
+            if (entry.patientChildCallbacks) {
+                entry.ref.off('child_added', entry.patientChildCallbacks.added);
+                entry.ref.off('child_changed', entry.patientChildCallbacks.changed);
+                entry.ref.off('child_removed', entry.patientChildCallbacks.removed);
+            } else if (entry.callback) {
+                entry.ref.off('value', entry.callback);
+            }
+        }
+
+        function syncStartPatientsNode() {
+            const name = 'patients';
             if (syncNodes[name] && !syncNodes[name].error) return syncNodes[name].promise;
             const previous = syncNodes[name];
-            if (previous) previous.ref.off('value', previous.callback);
+            if (previous) syncDetachNodeListeners(previous);
+
+            const ref = database.ref('rs_airan_raya/patients');
+            const entry = { ref, ready: false, error: false, empty: false, patientChildCallbacks: null };
+            let done;
+            let initialized = false;
+            let settled = false;
+            let bufferedEvents = [];
+            let initialKeys = new Set();
+            entry.promise = new Promise(resolve => { done = resolve; });
+            syncNodes[name] = entry;
+
+            const fail = error => {
+                if (syncNodes[name] !== entry || entry.error) return;
+                entry.ready = false;
+                entry.error = true;
+                if (!settled) {
+                    settled = true;
+                    done(false);
+                }
+                console.error('Gagal membaca node Firebase:', name, error);
+                setServerSaveStatus('error', 'Gagal membaca ' + name);
+                syncScheduleRender(name);
+            };
+
+            const applyChildEvent = (type, snapshot) => {
+                const firebaseKey = String(snapshot?.key || '');
+                if (!firebaseKey) return;
+                if (type === 'child_added' && initialKeys.has(firebaseKey)) return;
+                if (type === 'child_removed') {
+                    initialKeys.delete(firebaseKey);
+                    removePatientRecordByFirebaseKey(firebaseKey);
+                    syncScheduleRender(name);
+                    return;
+                }
+                const value = snapshot?.val?.();
+                if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+                const record = setFirebaseKey({ ...value }, firebaseKey);
+                const previousRecord = patientsByFirebaseKey.get(firebaseKey);
+                if (previousRecord && String(previousRecord.id || '') !== String(record.id || '')) {
+                    if (previousRecord.id !== undefined && previousRecord.id !== null && String(previousRecord.id) !== '') {
+                        removePatientRecordCache(previousRecord.id);
+                    } else {
+                        removePatientRecordByFirebaseKey(firebaseKey);
+                    }
+                }
+                upsertPatientRecordCache(record);
+                syncScheduleRender(name);
+            };
+
+            const receiveChildEvent = (type, snapshot) => {
+                if (syncNodes[name] !== entry) return;
+                if (!initialized) {
+                    bufferedEvents.push({ type, snapshot });
+                    return;
+                }
+                applyChildEvent(type, snapshot);
+            };
+
+            const onError = error => fail(error);
+            entry.patientChildCallbacks = {
+                added: snapshot => receiveChildEvent('child_added', snapshot),
+                changed: snapshot => receiveChildEvent('child_changed', snapshot),
+                removed: snapshot => receiveChildEvent('child_removed', snapshot),
+                error: onError
+            };
+            ref.on('child_added', entry.patientChildCallbacks.added, onError);
+            ref.on('child_changed', entry.patientChildCallbacks.changed, onError);
+            ref.on('child_removed', entry.patientChildCallbacks.removed, onError);
+
+            // One initial snapshot establishes the shared array; subsequent updates are incremental.
+            // Child events arriving during the initial read are replayed after the snapshot.
+            ref.once('value').then(snapshot => {
+                if (syncNodes[name] !== entry || settled) return;
+                const initialValue = snapshot.val();
+                const initialRecords = mapFirebaseCollectionRecords(initialValue);
+                db.patients = initialRecords;
+                rebuildPatientIndexes(initialRecords);
+                initialKeys = new Set(initialRecords.map(record => String(record._firebaseKey || '')).filter(Boolean));
+                initialized = true;
+                const pending = bufferedEvents;
+                bufferedEvents = [];
+                pending.forEach(item => applyChildEvent(item.type, item.snapshot));
+                entry.empty = initialValue == null;
+                entry.ready = true;
+                entry.error = false;
+                settled = true;
+                done(true);
+                syncScheduleRender(name);
+            }).catch(fail);
+
+            return entry.promise;
+        }
+
+        function syncStartNode(name) {
+            if (name === 'patients') return syncStartPatientsNode();
+            if (syncNodes[name] && !syncNodes[name].error) return syncNodes[name].promise;
+            const previous = syncNodes[name];
+            if (previous) syncDetachNodeListeners(previous);
             const ref = database.ref('rs_airan_raya/' + name);
             const entry = { ref, ready:false, error:false, empty:false };
             let done;
@@ -4931,7 +5087,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     dbSyncedBaseline[name] = {...db[name]};
                 } else {
                     db[name] = mapFirebaseCollectionRecords(value);
-                    if (name === 'patients') rebuildPatientIndexes(db.patients);
                     if (DB_COLLECTION_ID_FIELDS[name]) dbSyncedBaseline[name] = cloneSyncedRecords(db[name]);
                     if (name === 'users') hbReceiveAccountSnapshot(value);
                 }
@@ -5503,13 +5658,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
 
         function downloadPDFPasien() {
-            if(!db.patients || db.patients.length === 0) return alert('Data pasien kosong!');
+            const masterRecords = (Array.isArray(db.patients) ? db.patients : []).filter(isSelectablePatientRecord);
+            if (!masterRecords.length) return alert('Data pasien kosong!');
             const { jsPDF } = window.jspdf; const doc = new jsPDF('landscape');
             doc.setFontSize(14); doc.setTextColor(6, 78, 59); doc.text("RS AIRAN RAYA - UNIT DIALISIS", 14, 15);
             doc.setFontSize(10); doc.setTextColor(0,0,0); doc.text("Laporan Master Data Pasien", 14, 21);
             doc.setFontSize(8); doc.setTextColor(100,100,100); doc.text("Dicetak pada: " + new Date().toLocaleString('id-ID'), 14, 26);
             const tableColumn = ["No RM", "Nama Lengkap", "Tgl Lahir", "Umur", "JK", "Diagnosis", "BB Kering", "Jadwal", "Status"];
-            const tableRows = []; db.patients.forEach(p => { tableRows.push([ p.rm || '-', p.nama || '-', formatDateIndo(p.lahir) || '-', (p.umur||'-') + ' Thn', p.jk || '-', p.diag || '-', (p.bb||'-') + ' Kg', p.jadwal || '-', p.status || '-' ]); });
+            const tableRows = []; masterRecords.forEach(p => { tableRows.push([ p.rm || '-', p.nama || '-', formatDateIndo(p.lahir) || '-', (p.umur||'-') + ' Thn', p.jk || '-', p.diag || '-', (p.bb||'-') + ' Kg', p.jadwal || '-', p.status || '-' ]); });
             doc.autoTable({ head: [tableColumn], body: tableRows, startY: 30, theme: 'grid', styles: { fontSize: 8 }, headStyles: { fillColor: [6, 78, 59] } });
             doc.save("Master_Pasien_RS_Airan_Raya.pdf");
         }
@@ -6233,7 +6389,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function getRekapHDPatientGroups() {
             const groups = new Map();
             (Array.isArray(db.patients) ? db.patients : []).forEach(record => {
-                if (!registerFieldExists(record)) return;
+                if (!registerFieldExists(record) || isRegisterDraftRecord(record)) return;
                 const key = rekapPatientKey(record);
                 if (!key || key === 'fallback:|') return;
                 if (!groups.has(key)) groups.set(key, { key, records: [], names: new Set(), addresses: new Set(), rm: '' });
@@ -6399,7 +6555,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     const machineValid = item.record.mesin === 'Nipro' || item.record.mesin === 'Fresenius';
                     const validDate = item.date.year >= 2023 && item.date.month >= 1 && item.date.month <= 12 &&
                         item.date.day >= 1 && item.date.day <= 31;
-                    return hasIdentity && machineValid && validDate;
+                    return hasIdentity && machineValid && validDate && !isRegisterDraftRecord(item.record);
                 });
 
             const fixedYears = Array.from({ length: 8 }, (_, index) => 2023 + index);
@@ -7949,7 +8105,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             tr.innerHTML = registerSheetFields.map(field => `<td>${registerFieldCell(field, record[field.key] ?? '')}</td>`).join('');
             const inputByCell = document.createElement('td');
             inputByCell.className = 'register-input-by-cell';
-            inputByCell.textContent = record.inputBy || '—';
+            const accountLabel = document.createElement('span');
+            accountLabel.dataset.registerAccount = '1';
+            accountLabel.textContent = record.inputBy || '—';
+            inputByCell.appendChild(accountLabel);
             inputByCell.title = record.inputBy ? `Terakhir diinput oleh ${record.inputBy}` : 'Belum ada informasi akun penginput';
             tr.appendChild(inputByCell);
             updateRegisterCalculatedFields(tr);
@@ -7966,7 +8125,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (actionCellTarget) {
                 const actionGroup = document.createElement('div');
                 actionGroup.className = 'register-row-actions';
-
                 const trigger = document.createElement('button');
                 trigger.type = 'button';
                 trigger.className = 'register-row-menu-trigger';
@@ -7974,57 +8132,26 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 trigger.setAttribute('aria-label', 'Buka aksi baris');
                 trigger.setAttribute('aria-expanded', 'false');
                 trigger.innerHTML = '<i class="fas fa-pen"></i>';
-                trigger.addEventListener('click', event => {
-                    event.stopPropagation();
-                    const willOpen = !actionGroup.classList.contains('is-open');
-                    document.querySelectorAll('.register-row-actions.is-open').forEach(group => {
-                        group.classList.remove('is-open');
-                        group.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
-                    });
-                    if (willOpen) {
-                        actionGroup.classList.add('is-open');
-                        trigger.setAttribute('aria-expanded', 'true');
-                    }
-                });
                 actionGroup.appendChild(trigger);
 
                 const menu = document.createElement('div');
                 menu.className = 'register-row-actions-menu';
-                menu.addEventListener('click', event => event.stopPropagation());
-
-                const copyButton = document.createElement('button');
-                copyButton.type = 'button';
-                copyButton.className = 'register-row-copy';
-                copyButton.innerHTML = '<i class="fas fa-copy"></i><span>Salin baris</span>';
-                copyButton.addEventListener('click', async () => {
-                    actionGroup.classList.remove('is-open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                    await copyRegisterPatientRow(copyButton, tr);
+                const actions = [
+                    ['copy', 'register-row-copy', '<i class="fas fa-copy"></i><span>Salin baris</span>'],
+                    ['reload', 'register-row-reload', '<i class="fas fa-rotate"></i><span>Muat ulang data terbaru</span>'],
+                    ['add', 'register-row-add', '<i class="fas fa-plus"></i><span>Tambah baris</span>'],
+                    ['delete', 'register-row-delete', '<i class="fas fa-trash-alt"></i><span>Hapus baris</span>']
+                ];
+                actions.forEach(([action, className, markup]) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = className;
+                    button.dataset.registerRowAction = action;
+                    if (action === 'reload') button.dataset.registerReloadConflict = '1';
+                    button.innerHTML = markup;
+                    menu.appendChild(button);
                 });
-                menu.appendChild(copyButton);
-
-                const addButton = document.createElement('button');
-                addButton.type = 'button';
-                addButton.className = 'register-row-add';
-                addButton.innerHTML = '<i class="fas fa-plus"></i><span>Tambah baris</span>';
-                addButton.addEventListener('click', () => {
-                    actionGroup.classList.remove('is-open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                    toggleRegisterRowInsertMenu(addButton, tr);
-                });
-                menu.appendChild(addButton);
-
-                const deleteButton = document.createElement('button');
-                deleteButton.type = 'button';
-                deleteButton.className = 'register-row-delete';
-                deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i><span>Hapus baris</span>';
-                deleteButton.addEventListener('click', async () => {
-                    actionGroup.classList.remove('is-open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                    await deleteRegisterSheetRow(deleteButton, tr);
-                });
-                menu.appendChild(deleteButton);
-                actionGroup.appendChild(menu);
+                actionGroup.append(trigger, menu);
                 actionCellTarget.appendChild(actionGroup);
             }
             if (record.shiftColor) {
@@ -8053,11 +8180,95 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 });
             }
             tr.dataset.registerHadData = registerRowHasData(tr) ? '1' : '0';
+            updateRegisterRowSearchText(tr);
+            updateRegisterRowStatusUI(tr);
             return tr;
         }
 
         function registerRowHasData(tr) {
             return Array.from(tr.querySelectorAll('.register-cell')).some(el => String(el.value || '').trim() !== '');
+        }
+
+        function isValidRegisterDateValue(value) {
+            const match = String(value || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!match) return false;
+            const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+            const date = new Date(year, month - 1, day);
+            return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+        }
+
+        function getRegisterRecordStatus(record = {}) {
+            const missing = [];
+            if (!String(record.nama || '').trim()) missing.push('Nama');
+            if (!String(record.rm || '').trim()) missing.push('No. RM');
+            if (!isValidRegisterDateValue(record.tanggal || record.tgl || '')) missing.push('Tanggal');
+            return { status: missing.length ? 'draft' : 'final', missing };
+        }
+
+        function isRegisterRecordFinal(record) {
+            return getRegisterRecordStatus(record).status === 'final';
+        }
+
+        function isRegisterDraftRecord(record) {
+            if (!record || (record.mesin !== 'Nipro' && record.mesin !== 'Fresenius')) return false;
+            const hasRegisterContext = record.tahun !== undefined || record.bulan !== undefined ||
+                !!record.tanggal || !!record.jenisPerawatan;
+            return hasRegisterContext && !isRegisterRecordFinal(record);
+        }
+
+        function isSelectablePatientRecord(record) {
+            return !isRegisterDraftRecord(record);
+        }
+
+        function getRegisterRowStatus(tr) {
+            return getRegisterRecordStatus({
+                nama: tr?.querySelector('[data-field="nama"]')?.value,
+                rm: tr?.querySelector('[data-field="rm"]')?.value,
+                tanggal: tr?.querySelector('[data-field="tanggal"]')?.value
+            });
+        }
+
+        function updateRegisterRowStatusUI(tr) {
+            if (!tr) return;
+            const hasData = registerRowHasData(tr);
+            const status = hasData ? getRegisterRowStatus(tr) : { status: 'empty', missing: [] };
+            tr.dataset.registerStatus = status.status;
+            const account = tr.querySelector('[data-register-account]');
+            if (account && tr.dataset.inputBy) account.textContent = tr.dataset.inputBy;
+            tr.classList.toggle('register-row-draft', status.status === 'draft');
+        }
+
+        const registerDraftSummaryCounts = { final: 0, draft: 0, initialized: false };
+
+        function updateRegisterDraftSummary(changedRow = null) {
+            const summary = document.getElementById('registerDraftSummary');
+            const body = document.getElementById('registerSheetBody');
+            if (!summary || !body) return;
+
+            if (changedRow && registerDraftSummaryCounts.initialized) {
+                const previousStatus = changedRow.dataset.registerCountedStatus || 'empty';
+                const nextStatus = registerRowHasData(changedRow) ? getRegisterRowStatus(changedRow).status : 'empty';
+                if (previousStatus !== nextStatus) {
+                    if (previousStatus === 'final') registerDraftSummaryCounts.final = Math.max(0, registerDraftSummaryCounts.final - 1);
+                    if (previousStatus === 'draft') registerDraftSummaryCounts.draft = Math.max(0, registerDraftSummaryCounts.draft - 1);
+                    if (nextStatus === 'final') registerDraftSummaryCounts.final++;
+                    if (nextStatus === 'draft') registerDraftSummaryCounts.draft++;
+                }
+                changedRow.dataset.registerCountedStatus = nextStatus;
+            } else {
+                let finalCount = 0, draftCount = 0;
+                Array.from(body.querySelectorAll('tr.register-data-row')).forEach(tr => {
+                    const status = registerRowHasData(tr) ? getRegisterRowStatus(tr).status : 'empty';
+                    tr.dataset.registerCountedStatus = status;
+                    if (status === 'final') finalCount++;
+                    else if (status === 'draft') draftCount++;
+                });
+                registerDraftSummaryCounts.final = finalCount;
+                registerDraftSummaryCounts.draft = draftCount;
+                registerDraftSummaryCounts.initialized = true;
+            }
+            summary.textContent = `Final: ${registerDraftSummaryCounts.final} | Draft: ${registerDraftSummaryCounts.draft}`;
+            summary.title = 'Draft tetap tersimpan otomatis, tetapi tidak masuk laporan final.';
         }
 
         function getRegisterSheetPeriodRecords() {
@@ -8094,6 +8305,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             registerSheetNeedsReconcile = false;
             syncRegisterUndoBaseline();
             setRegisterSaveStatus('saved', 'Data register dimuat — belum ada perubahan lokal');
+            updateRegisterDraftSummary();
         }
 
         function registerSheetCanReconcile() {
@@ -8188,6 +8400,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 renderRegisterPatientSearch();
                 syncRegisterUndoBaseline();
             }
+            updateRegisterDraftSummary();
             registerSheetNeedsReconcile = false;
             return changed;
         }
@@ -8198,16 +8411,32 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         // Warna otomatis berubah pada setiap baris pasien, dimulai dari nomor 1.
         // Urutan warna mengikuti urutan baris register dari atas ke bawah.
-        function applyRegisterCapacityFill() {
+        function applyRegisterCapacityFill(startAtIndex = 0) {
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
             const machine = String(registerMesinTerpilih || '').trim().toLowerCase();
             const palette = ['#FFF2B2','#DCEBFF','#DDF3DF','#FCE0E8','#E9E0FF','#FFE5CC','#D5F2F0','#F4E4C8','#E1E8F0','#F3DDF5','#E8F0C9','#FFDDE0','#D8E8E8','#F7E2D0','#E3E0D2'];
             const enabled = machine === 'nipro' || machine === 'fresenius';
             const rows = Array.from(body.querySelectorAll('tr.register-data-row'));
+            let start = Math.max(0, Math.min(rows.length, Number(startAtIndex) || 0));
             let groupIndex = -1;
             let activeColor = '';
-            rows.forEach(tr => {
+
+            if (start > 0 && enabled) {
+                let previousDataRow = null;
+                for (let index = start - 1; index >= 0; index--) {
+                    if (registerRowHasData(rows[index])) { previousDataRow = rows[index]; break; }
+                }
+                if (previousDataRow && Number.isFinite(Number(previousDataRow.dataset.capacityColorIndex))) {
+                    groupIndex = Number(previousDataRow.dataset.capacityColorIndex);
+                    activeColor = palette[groupIndex % palette.length];
+                } else if (previousDataRow) {
+                    start = 0;
+                }
+            }
+
+            for (let index = start; index < rows.length; index++) {
+                const tr = rows[index];
                 const hasData = registerRowHasData(tr);
                 const number = String(tr.querySelector('[data-field="nomor"]')?.value || '').trim();
                 if (hasData && (number === '1' || groupIndex < 0)) {
@@ -8236,7 +8465,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     delete tr.dataset.capacityGroup;
                     delete tr.dataset.capacityColorIndex;
                 }
-            });
+            }
         }
 
         function toggleRegisterPatientPicker() {
@@ -8272,7 +8501,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const hasIdentity = name || rm;
                 const matches = name.toLowerCase().includes(query) || rm.toLowerCase().includes(query);
                 return hasIdentity && matches &&
-                    (p.mesin === 'Nipro' || p.mesin === 'Fresenius');
+                    (p.mesin === 'Nipro' || p.mesin === 'Fresenius') && !isRegisterDraftRecord(p);
             });
 
             // Satu pilihan per No. RM: ambil rekaman terakhir agar data identitas terbaru
@@ -8322,68 +8551,97 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
         function selectRegisterPatientHistory(recordId) {
-            // Pilih berdasarkan ID rekaman saja. Sumber boleh berasal dari mesin
-            // dan jenis perawatan lain; autosave akan menempatkan salinan pada konteks aktif.
             const history = (Array.isArray(db.patients) ? db.patients : [])
                 .find(p => String(p.id) === String(recordId));
-            if (!history) {
-                alert('Data pasien tidak ditemukan. Muat ulang rekapan lalu coba kembali.');
+            if (!history || isRegisterDraftRecord(history)) {
+                alert('Data pasien final tidak ditemukan. Draft tidak dapat digunakan sebagai sumber riwayat pasien.');
                 return;
             }
 
             const body = document.getElementById('registerSheetBody');
-            if (!body) return;
+            if (!body || registerUndoBatchInProgress) return;
 
-            const row = Array.from(body.querySelectorAll('tr')).find(tr => !registerRowHasData(tr))
-                || createRegisterSheetRow();
-            if (!row.isConnected) body.appendChild(row);
+            beginRegisterUndoTransaction();
+            const beforeSnapshot = registerUndoTransactionBefore;
+            const rowsBefore = new Set(Array.from(body.children));
+            let row = null;
+            let completed = false;
 
-            // Salin data identitas dan informasi dasar pasien.
-            // Gunakan parameter tindakan dari rekaman HD terakhir pasien.
-            // Hanya parameter yang wajib diisi ulang pada sesi baru yang dikosongkan.
-            const template = {};
-            registerSheetFields.forEach(field => { template[field.key] = history[field.key] ?? ''; });
-            ['bbPreHD', 'bbPostHD', 'ufGoal', 'qb'].forEach(key => { template[key] = ''; });
+            try {
+                row = Array.from(body.querySelectorAll('tr')).find(tr =>
+                    !registerRowHasData(tr) && !tr.dataset.recordId && !tr.dataset.firebaseKey &&
+                    !tr.dataset.originalRecord && tr.dataset.deleting !== '1' && tr.dataset.dirty !== '1' &&
+                    !tr.dataset.inputBy && !tr.dataset.shiftLabel && !tr.dataset.shiftColor && !tr.dataset.inputTime &&
+                    !tr.dataset.manualFill
+                ) || createRegisterSheetRow();
+                if (!row.isConnected) body.appendChild(row);
 
-            const now = new Date();
-            template.tanggal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            template.nomor = '';
-            template.id = '';
+                ['recordId', 'firebaseKey', 'originalRecord', 'dirty', 'editVersion', 'saveConflict',
+                    'conflictDetails', 'deleting', 'shiftLabel', 'shiftColor', 'inputTime', 'inputBy', 'manualFill']
+                    .forEach(key => delete row.dataset[key]);
 
-            registerSheetFields.forEach(field => {
-                const cell = row.querySelector(`[data-field="${field.key}"]`);
-                if (!cell) return;
-                cell.value = template[field.key] ?? '';
-                cell.dispatchEvent(new Event('input', { bubbles: true }));
-                cell.dispatchEvent(new Event('change', { bubbles: true }));
-            });
+                const template = {};
+                registerSheetFields.forEach(field => { template[field.key] = history[field.key] ?? ''; });
+                ['bbPreHD', 'bbPostHD', 'ufGoal', 'qb'].forEach(key => { template[key] = ''; });
 
-            // Pastikan salinan menjadi entri kunjungan baru, bukan menimpa rekaman asal.
-            row.dataset.recordId = '';
-            row.classList.remove('register-empty-row');
-            row.querySelectorAll('.register-cell').forEach(cell => {
-                if (cell.dataset.fillColor) {
-                    cell.style.removeProperty('background-color');
-                    delete cell.dataset.fillColor;
+                const now = new Date();
+                template.tanggal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                template.nomor = '';
+                template.id = '';
+
+                registerSheetFields.forEach(field => {
+                    const cell = row.querySelector(`[data-field="${field.key}"]`);
+                    if (!cell) return;
+                    cell.value = template[field.key] ?? '';
+                    cell.dispatchEvent(new Event('input', { bubbles: true }));
+                    cell.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+
+                row.dataset.recordId = '';
+                row.classList.remove('register-empty-row');
+                row.querySelectorAll('.register-cell').forEach(cell => {
+                    if (cell.dataset.fillColor) {
+                        cell.style.removeProperty('background-color');
+                        delete cell.dataset.fillColor;
+                    }
+                    const td = cell.closest('td');
+                    if (td?.dataset.fillColor) {
+                        td.style.removeProperty('background-color');
+                        delete td.dataset.fillColor;
+                    }
+                });
+                delete row.dataset.manualFill;
+                markRegisterRowShift(row);
+                row.dataset.registerHadData = registerRowHasData(row) ? '1' : '0';
+                updateRegisterRowSearchText(row);
+                updateRegisterRowStatusUI(row);
+
+                document.getElementById('registerPatientPicker')?.classList.add('hidden');
+                updateRegisterRowNumbers();
+                ensureRegisterTrailingRows();
+                applyRegisterCapacityFill();
+                renderRegisterPatientSearch();
+                completed = true;
+            } catch (error) {
+                console.error('Gagal menambahkan pasien dari riwayat:', error);
+                alert(error.message || 'Pasien belum berhasil ditambahkan. Periksa kembali lembar registrasi.');
+            } finally {
+                endRegisterUndoTransaction({ record: false });
+                if (completed && beforeSnapshot) {
+                    const trailingPlaceholder = Array.from(body.children).find(candidate =>
+                        !rowsBefore.has(candidate) && candidate !== row && !registerRowHasData(candidate) &&
+                        !candidate.dataset.recordId && !candidate.dataset.firebaseKey && !candidate.dataset.originalRecord
+                    ) || null;
+                    pushRegisterBatchUndoState(beforeSnapshot, registerUndoLastSnapshot, 'add-patient', {
+                        trailingPlaceholder
+                    });
                 }
-                const td = cell.closest('td');
-                if (td?.dataset.fillColor) {
-                    td.style.removeProperty('background-color');
-                    delete td.dataset.fillColor;
-                }
-            });
-            delete row.dataset.manualFill;
-            markRegisterRowShift(row);
+            }
 
-            document.getElementById('registerPatientPicker')?.classList.add('hidden');
-            updateRegisterRowNumbers();
-            ensureRegisterTrailingRows();
-            applyRegisterCapacityFill();
-
+            if (!completed) return;
             const focus = row.querySelector('[data-field="bbPreHD"]') || row.querySelector('[data-field="tanggal"]');
             focus?.focus();
             queueRegisterAutoSave();
-            renderRegisterPatientSearch();
         }
 
         document.addEventListener('click', event => {
@@ -8479,8 +8737,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 try { await activeSave; } catch (_) {}
                 // Yield to the event loop so the autosave finally-block can release its flag.
                 if (registerAutoSaveInProgress) {
-                    if (Date.now() - startedAt > 30000) {
-                        throw new Error('Proses penyimpanan belum selesai setelah 30 detik. Baris tidak dihapus agar data tetap aman.');
+                    if (Date.now() - startedAt > 60000) {
+                        throw new Error('Proses penyimpanan belum selesai setelah 60 detik. Baris tidak dihapus agar data tetap aman.');
                     }
                     await new Promise(resolve => setTimeout(resolve, 0));
                 }
@@ -8502,7 +8760,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 tr?.querySelector('[data-field="rm"]')?.value || tr?.dataset?.recordId || 'baris tanpa nama').trim();
         }
 
-        async function deleteRegisterPersistedRow(tr) {
+        async function deleteRegisterPersistedRow(tr, expectedOverride = null) {
             const recordId = String(tr?.dataset?.recordId || '');
             if (!recordId) return { persisted: false };
             if (typeof database === 'undefined' || !database) {
@@ -8511,7 +8769,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             const cachedRecord = getPatientRecordById(recordId);
             const originalRecord = getRegisterRowOriginalRecord(tr);
-            const expectedRecord = cachedRecord || originalRecord;
+            const expectedRecord = expectedOverride || cachedRecord || originalRecord;
             const firebaseKey = String(tr.dataset.firebaseKey || cachedRecord?._firebaseKey ||
                 originalRecord?._firebaseKey || recordId);
             const recordRef = database.ref('rs_airan_raya/patients').child(firebaseKey);
@@ -8556,6 +8814,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 ensureRegisterTrailingRows();
                 applyRegisterCapacityFill();
                 renderRegisterPatientSearch();
+                updateRegisterDraftSummary();
                 updateDashboardPatientCounts();
                 setRegisterSaveStatus('saved', 'Baris berhasil dihapus');
             } catch (error) {
@@ -8572,22 +8831,31 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
             const rows = Array.from(body.querySelectorAll('tr'));
+            const start = Math.max(0, Math.min(rows.length, Number(startAtIndex) || 0));
             let nextNumber = 1;
-            rows.forEach((tr, index) => {
-                const numberCell = tr.querySelector('[data-field="nomor"]');
-                if (!numberCell) return;
-                const current = String(numberCell.value || '').trim();
-                const hasPatientData = Array.from(tr.querySelectorAll('.register-cell'))
-                    .some(cell => cell !== numberCell && String(cell.value || '').trim() !== '');
+
+            for (let index = 0; index < start; index++) {
+                const numberCell = rows[index].querySelector('[data-field="nomor"]');
+                const current = String(numberCell?.value || '').trim();
                 if (current !== '') {
-                    const n = Number(current);
-                    if (Number.isFinite(n) && n > 0) nextNumber = n + 1;
-                    return;
+                    const number = Number(current);
+                    if (Number.isFinite(number) && number > 0) nextNumber = number + 1;
                 }
-                if (hasPatientData && index >= startAtIndex) {
-                    numberCell.value = String(nextNumber++);
+            }
+
+            for (let index = start; index < rows.length; index++) {
+                const tr = rows[index];
+                const numberCell = tr.querySelector('[data-field="nomor"]');
+                if (!numberCell) continue;
+                const current = String(numberCell.value || '').trim();
+                const hasPatientData = tr.dataset.registerHadData === '1' || registerRowHasData(tr);
+                if (current !== '') {
+                    const number = Number(current);
+                    if (Number.isFinite(number) && number > 0) nextNumber = number + 1;
+                    continue;
                 }
-            });
+                if (hasPatientData) numberCell.value = String(nextNumber++);
+            }
         }
 
         function ensureRegisterTrailingRows(updateNumbers = true) {
@@ -8657,12 +8925,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (account) {
                 tr.dataset.inputBy = account;
                 const accountCell = tr.querySelector('.register-input-by-cell');
-                if (accountCell) {
-                    accountCell.textContent = account;
-                    accountCell.title = `Terakhir diinput oleh ${account}`;
-                }
+                const accountLabel = accountCell?.querySelector('[data-register-account]');
+                if (accountLabel) accountLabel.textContent = account;
+                if (accountCell) accountCell.title = `Terakhir diinput oleh ${account}`;
             }
 
+            updateRegisterRowStatusUI(tr);
             if (tr.dataset.shiftColor) return;
             const shift = getRegisterShiftInfo();
             tr.dataset.shiftColor = shift.color;
@@ -8674,6 +8942,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         let registerUndoStack = [];
         let registerRedoStack = [];
         let registerUndoRestoring = false;
+        let registerUndoBatchInProgress = false;
         let registerSkipNextFocusUndo = false;
         let registerUndoTransactionDepth = 0;
         let registerUndoTransactionBefore = null;
@@ -8722,21 +8991,600 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (registerUndoStack.length > REGISTER_UNDO_LIMIT) registerUndoStack.shift();
         }
 
+        function pushRegisterUndoRowState(row, before, after) {
+            if (registerUndoRestoring || registerUndoTransactionDepth > 0 || !row || !before || !after) return;
+            if (JSON.stringify(before) === JSON.stringify(after)) return;
+            const body = document.getElementById('registerSheetBody');
+            const action = {
+                type: 'row',
+                rowKey: String(row.dataset.firebaseKey || row.dataset.recordId || ''),
+                rowIndex: body ? Array.prototype.indexOf.call(body.children, row) : -1,
+                rowElement: row,
+                before: { ...before, cellFillColors: { ...(before.cellFillColors || {}) } },
+                after: { ...after, cellFillColors: { ...(after.cellFillColors || {}) } }
+            };
+            registerUndoStack.push(action);
+            registerRedoStack = [];
+            if (registerUndoStack.length > REGISTER_UNDO_LIMIT) registerUndoStack.shift();
+        }
+
+        function registerUndoSnapshotHasData(snapshot) {
+            return !!snapshot && registerSheetFields.some(field =>
+                String(snapshot[field.key] ?? '').trim() !== ''
+            );
+        }
+
+        function registerUndoSnapshotHasIdentity(snapshot) {
+            return !!(snapshot && (snapshot.id || snapshot.firebaseKey));
+        }
+
+        function cloneRegisterUndoRowSnapshot(snapshot) {
+            if (!snapshot) return null;
+            return { ...snapshot, cellFillColors: { ...(snapshot.cellFillColors || {}) } };
+        }
+
+        function pushRegisterBatchUndoState(beforeSnapshot, afterSnapshot, operation = 'paste', metadata = {}) {
+            if (registerUndoRestoring || !Array.isArray(beforeSnapshot) || !Array.isArray(afterSnapshot)) return;
+            const body = document.getElementById('registerSheetBody');
+            if (!body) return;
+            const rows = [];
+            const length = Math.max(beforeSnapshot.length, afterSnapshot.length);
+
+            for (let index = 0; index < length; index++) {
+                const before = cloneRegisterUndoRowSnapshot(beforeSnapshot[index] || null);
+                const after = cloneRegisterUndoRowSnapshot(afterSnapshot[index] || null);
+                if (stableFirebaseValue(before) === stableFirebaseValue(after)) continue;
+                if (!registerUndoSnapshotHasData(before) && !registerUndoSnapshotHasIdentity(before) &&
+                    !registerUndoSnapshotHasData(after) && !registerUndoSnapshotHasIdentity(after)) continue;
+
+                const row = body.children[index] || null;
+                const isNew = !registerUndoSnapshotHasData(before) && !registerUndoSnapshotHasIdentity(before);
+
+                // Baris baru diberi identitas tetap saat transaksi Paste dicatat,
+                // bukan menunggu autosave. Ini menjaga referensi Undo ketika DOM
+                // direkonsiliasi ulang setelah Firebase mengirim snapshot.
+                if (isNew && registerUndoSnapshotHasData(after) && row) {
+                    const id = String(row.dataset.recordId ||
+                        `reg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`);
+                    const key = String(row.dataset.firebaseKey || id);
+                    row.dataset.recordId = id;
+                    row.dataset.firebaseKey = key;
+                    row.dataset.dirty = '1';
+                    after.id = id;
+                    after.firebaseKey = key;
+                }
+
+                rows.push({
+                    rowIndex: index,
+                    rowElement: row,
+                    rowKey: String(row?.dataset?.firebaseKey || row?.dataset?.recordId || after?.firebaseKey || after?.id || ''),
+                    isNew,
+                    before,
+                    after,
+                    afterServerRecord: null,
+                    wasRemovedByUndo: false,
+                    wasRestoredByRedo: false
+                });
+            }
+
+            if (!rows.length) return;
+            const action = { type: 'batch', operation, rows, ...metadata };
+            registerUndoStack.push(action);
+            registerRedoStack = [];
+            if (registerUndoStack.length > REGISTER_UNDO_LIMIT) registerUndoStack.shift();
+            registerUndoLastSnapshot = getRegisterUndoSnapshot();
+            return action;
+        }
+
+        function updateRegisterUndoActionAfterSave(row, savedRecord, firebaseKey) {
+            const id = String(savedRecord?.id || row?.dataset?.recordId || '');
+            const key = String(firebaseKey || savedRecord?._firebaseKey || row?.dataset?.firebaseKey || id);
+            if (!key) return;
+
+            [registerUndoStack, registerRedoStack].forEach(stack => stack.forEach(action => {
+                if (action?.type === 'row' && action.rowElement === row) {
+                    action.rowKey = key;
+                    if (id) {
+                        action.before.id = id;
+                        action.before.firebaseKey = key;
+                        action.after.id = id;
+                        action.after.firebaseKey = key;
+                    }
+                    return;
+                }
+                if (action?.type !== 'batch' || !Array.isArray(action.rows)) return;
+                action.rows.forEach(item => {
+                    if (item.rowElement !== row && String(item.rowKey || '') !== key) return;
+                    item.rowKey = key;
+                    if (item.after) {
+                        const savedValues = {};
+                        registerSheetFields.forEach(field => { savedValues[field.key] = savedRecord?.[field.key] ?? item.after[field.key] ?? ''; });
+                        item.after = {
+                            ...item.after,
+                            ...savedValues,
+                            id: id || item.after.id || '',
+                            firebaseKey: key,
+                            shiftLabel: savedRecord?.shiftLabel ?? item.after.shiftLabel ?? '',
+                            shiftColor: savedRecord?.shiftColor ?? item.after.shiftColor ?? '',
+                            inputTime: savedRecord?.inputTime ?? item.after.inputTime ?? '',
+                            inputBy: savedRecord?.inputBy ?? item.after.inputBy ?? '',
+                            cellFillColors: { ...(savedRecord?.cellFillColors || item.after.cellFillColors || {}) },
+                            manualFill: savedRecord?.manualFill ?? item.after.manualFill ?? ''
+                        };
+                    }
+                    if (item.before && !item.isNew) item.before = { ...item.before, id: id || item.before.id || '', firebaseKey: key };
+                    item.afterServerRecord = savedRecord ? { ...savedRecord } : item.afterServerRecord;
+                });
+            }));
+        }
+
+        function findRegisterBatchUndoRow(item) {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !item) return null;
+            if (item.rowElement?.isConnected && body.contains(item.rowElement)) return item.rowElement;
+            if (item.rowKey) {
+                const found = Array.from(body.querySelectorAll('tr.register-data-row')).find(row =>
+                    String(row.dataset.firebaseKey || row.dataset.recordId || '') === String(item.rowKey)
+                );
+                if (found) return found;
+            }
+            if (item.wasRemovedByUndo && item.isNew && Number.isInteger(item.rowIndex)) {
+                const candidate = body.children[item.rowIndex];
+                if (candidate && !candidate.dataset.recordId && !candidate.dataset.firebaseKey &&
+                    !candidate.dataset.originalRecord && !registerRowHasData(candidate)) return candidate;
+            }
+            return null;
+        }
+
+        function mergeRegisterBatchUndoSnapshot(target, comparison, serverRecord) {
+            const merged = { ...(serverRecord || {}) };
+            const conflicts = [];
+            const sameText = (a, b) => String(a ?? '') === String(b ?? '');
+
+            registerSheetFields.forEach(field => {
+                const targetValue = target?.[field.key] ?? '';
+                const comparisonValue = comparison?.[field.key] ?? '';
+                if (sameText(targetValue, comparisonValue)) return;
+                const serverValue = serverRecord?.[field.key] ?? '';
+                if (!sameText(serverValue, comparisonValue) && !sameText(serverValue, targetValue)) {
+                    conflicts.push({ field: field.key, before: targetValue, operation: comparisonValue, server: serverValue });
+                    return;
+                }
+                merged[field.key] = targetValue;
+            });
+
+            ['shiftLabel', 'shiftColor', 'inputTime', 'inputBy', 'manualFill'].forEach(field => {
+                const targetValue = target?.[field] ?? '';
+                const comparisonValue = comparison?.[field] ?? '';
+                if (sameText(targetValue, comparisonValue)) return;
+                const serverValue = serverRecord?.[field] ?? '';
+                if (!sameText(serverValue, comparisonValue) && !sameText(serverValue, targetValue)) {
+                    conflicts.push({ field, before: targetValue, operation: comparisonValue, server: serverValue });
+                    return;
+                }
+                merged[field] = targetValue;
+            });
+
+            const targetColors = target?.cellFillColors || {};
+            const comparisonColors = comparison?.cellFillColors || {};
+            const serverColors = serverRecord?.cellFillColors || {};
+            const mergedColors = { ...serverColors };
+            const colorKeys = new Set([...Object.keys(targetColors), ...Object.keys(comparisonColors)]);
+            colorKeys.forEach(field => {
+                const targetHas = Object.prototype.hasOwnProperty.call(targetColors, field);
+                const comparisonHas = Object.prototype.hasOwnProperty.call(comparisonColors, field);
+                const serverHas = Object.prototype.hasOwnProperty.call(serverColors, field);
+                const targetValue = targetColors[field];
+                const comparisonValue = comparisonColors[field];
+                const serverValue = serverColors[field];
+                if (targetHas === comparisonHas && stableFirebaseValue(targetValue) === stableFirebaseValue(comparisonValue)) return;
+                const serverMatchesComparison = serverHas === comparisonHas &&
+                    stableFirebaseValue(serverValue) === stableFirebaseValue(comparisonValue);
+                const serverMatchesTarget = serverHas === targetHas &&
+                    stableFirebaseValue(serverValue) === stableFirebaseValue(targetValue);
+                if (!serverMatchesComparison && !serverMatchesTarget) {
+                    conflicts.push({ field: `cellFillColors/${field}`, before: targetValue, operation: comparisonValue, server: serverValue });
+                    return;
+                }
+                if (targetHas) mergedColors[field] = targetValue;
+                else delete mergedColors[field];
+            });
+            merged.cellFillColors = mergedColors;
+            return { record: merged, conflicts };
+        }
+
+        async function getRegisterBatchDeleteExpectedRecord(item, row, id) {
+            const key = String(item?.after?.firebaseKey || row?.dataset?.firebaseKey || item?.rowKey || id);
+
+            // Baseline ini adalah versi terakhir yang berhasil ditulis oleh transaksi
+            // lokal. Transaksi Firebase akan menolak penghapusan jika server berubah
+            // setelah baseline tersebut, termasuk perubahan dari pengguna lain.
+            if (item?.afterServerRecord) return item.afterServerRecord;
+
+            const expected = getRegisterRowOriginalRecord(row);
+            if (expected) {
+                const operation = item?.after || getRegisterUndoRowSnapshot(row);
+                const changedFields = [];
+                registerSheetFields.forEach(field => {
+                    if (String(expected?.[field.key] ?? '') !== String(operation?.[field.key] ?? '')) {
+                        changedFields.push(field.key);
+                    }
+                });
+                ['shiftLabel', 'shiftColor', 'inputTime', 'inputBy', 'manualFill'].forEach(field => {
+                    if (String(expected?.[field] ?? '') !== String(operation?.[field] ?? '')) changedFields.push(field);
+                });
+                if (changedFields.length) {
+                    throw new Error(`Baris ${item.rowIndex + 1} berubah setelah Paste (${changedFields.join(', ')}). Penghapusan Undo dibatalkan agar perubahan terbaru tidak hilang.`);
+                }
+                return expected;
+            }
+
+            if (typeof database === 'undefined' || !database) {
+                throw new Error('Koneksi Firebase belum tersedia. Baris hasil Paste tetap dipertahankan.');
+            }
+            const snapshot = await database.ref('rs_airan_raya/patients').child(key).once('value');
+            if (!snapshot.exists()) return null;
+            throw new Error(`Baseline penyimpanan baris ${item.rowIndex + 1} tidak tersedia. Baris dipertahankan agar data server tidak terhapus tanpa pembanding.`);
+        }
+
+        async function applyRegisterBatchUndoAction(action, direction) {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !action?.rows?.length) throw new Error('Transaksi perubahan register tidak ditemukan.');
+            const blankRowsBefore = new Set(Array.from(body.children).filter(row =>
+                !registerRowHasData(row) && !row.dataset.recordId && !row.dataset.firebaseKey && !row.dataset.originalRecord
+            ));
+
+            if (registerAutoSaveTimer) {
+                clearTimeout(registerAutoSaveTimer);
+                registerAutoSaveTimer = null;
+            }
+            await waitForRegisterAutoSaveIdle();
+            if (registerAutoSaveTimer) {
+                clearTimeout(registerAutoSaveTimer);
+                registerAutoSaveTimer = null;
+            }
+
+            if (direction === 'undo') {
+                action.rows.forEach(item => {
+                    const row = findRegisterBatchUndoRow(item);
+                    if (!row) return;
+                    item.rowElement = row;
+                    const isUndoPlaceholder = item.wasRemovedByUndo &&
+                        !row.dataset.recordId && !registerRowHasData(row);
+                    if (isUndoPlaceholder) return;
+                    const currentAfter = getRegisterUndoRowSnapshot(row);
+                    item.rowKey = String(row.dataset.firebaseKey || row.dataset.recordId || item.rowKey || '');
+                    // Nilai sesudah Paste adalah pembanding tetap untuk deteksi konflik.
+                    // Jangan menggantinya dengan snapshot server terbaru saat Undo diulang.
+                    item.after = {
+                        ...(item.after || {}),
+                        id: currentAfter.id || item.after?.id || '',
+                        firebaseKey: currentAfter.firebaseKey || item.after?.firebaseKey || ''
+                    };
+                });
+            }
+
+            const plans = [];
+            for (const item of action.rows) {
+                const row = findRegisterBatchUndoRow(item);
+                const target = direction === 'undo' ? item.before : item.after;
+                const comparison = direction === 'undo' ? item.after : item.before;
+
+                if (direction === 'undo' && item.isNew) {
+                    if (item.wasRemovedByUndo) {
+                        if (row && (row.dataset.recordId || registerRowHasData(row))) {
+                            throw new Error(`Baris ${item.rowIndex + 1} sudah berubah setelah Undo sebelumnya. Periksa data sebelum mengulangi transaksi.`);
+                        }
+                        continue;
+                    }
+
+                    let deleteRow = row;
+                    const id = String(item.after?.id || row?.dataset?.recordId || item.rowKey || '');
+                    if (!deleteRow && id) {
+                        deleteRow = createRegisterSheetRow(item.after || {});
+                        deleteRow.dataset.recordId = id;
+                        deleteRow.dataset.firebaseKey = String(item.after?.firebaseKey || item.rowKey || id);
+                        if (item.afterServerRecord) deleteRow.dataset.originalRecord = JSON.stringify(item.afterServerRecord);
+                    }
+                    if (!deleteRow) {
+                        item.wasRemovedByUndo = true;
+                        continue;
+                    }
+                    plans.push({ type: 'delete', item, row: deleteRow, restore: target });
+                    continue;
+                }
+
+                if (!target) {
+                    if (row && registerRowHasData(row)) plans.push({ type: 'delete', item, row, restore: null });
+                    continue;
+                }
+
+                const id = String(target.id || row?.dataset?.recordId || item.rowKey || '');
+                const firebaseKey = String(target.firebaseKey || row?.dataset?.firebaseKey || id);
+                const serverRecord = id ? getPatientRecordById(id) : null;
+                if (direction === 'redo' && item.isNew && serverRecord && !item.wasRestoredByRedo) {
+                    throw new Error(`Data hasil Paste pada baris ${item.rowIndex + 1} sudah ada kembali di server. Redo dibatalkan agar data tidak tertimpa.`);
+                }
+                if (id && !serverRecord && registerUndoSnapshotHasIdentity(item.before) && !item.isNew) {
+                    throw new Error(`Data pada baris ${item.rowIndex + 1} sudah tidak ditemukan di server. Undo/Redo dibatalkan agar data tidak dibuat ulang tanpa pemeriksaan.`);
+                }
+
+                let restored = { ...(target || {}) };
+                if (serverRecord) {
+                    const merged = mergeRegisterBatchUndoSnapshot(target, comparison || {}, serverRecord);
+                    if (merged.conflicts.length) {
+                        const error = new Error(`Konflik pada baris ${item.rowIndex + 1}, kolom ${merged.conflicts.map(x => x.field).join(', ')}. Perubahan pengguna lain dipertahankan.`);
+                        error.registerConflict = { row: item.rowIndex + 1, fields: merged.conflicts };
+                        throw error;
+                    }
+                    restored = merged.record;
+                }
+                if (id) restored.id = id;
+                if (firebaseKey) restored.firebaseKey = firebaseKey;
+                plans.push({ type: 'restore', item, row, snapshot: restored, serverRecord });
+            }
+
+            const deletePlans = plans.filter(plan => plan.type === 'delete')
+                .sort((a, b) => b.item.rowIndex - a.item.rowIndex);
+            const deleteFailures = [];
+            for (const plan of deletePlans) {
+                const row = plan.row;
+                const id = String(row?.dataset?.recordId || plan.item.after?.id || plan.item.rowKey || '');
+                if (row && id && !row.dataset.recordId) row.dataset.recordId = id;
+                if (row && id && !row.dataset.firebaseKey) row.dataset.firebaseKey = String(plan.item.after?.firebaseKey || id);
+                if (row) setRegisterRowDeletePending(row, true);
+
+                try {
+                    if (id) {
+                        const expectedRecord = await getRegisterBatchDeleteExpectedRecord(plan.item, row, id);
+                        if (expectedRecord) await deleteRegisterPersistedRow(row, expectedRecord);
+                        removePatientRecordCache(id);
+                    }
+
+                    if (row?.isConnected) row.remove();
+                    plan.item.rowElement = null;
+                    plan.item.rowKey = id || plan.item.rowKey || '';
+                    plan.item.wasRemovedByUndo = direction === 'undo';
+                    plan.item.wasRestoredByRedo = false;
+
+                    if (plan.restore) {
+                        const blankRow = createRegisterSheetRow(plan.restore);
+                        blankRow.dataset.registerHadData = registerRowHasData(blankRow) ? '1' : '0';
+                        body.insertBefore(blankRow, body.children[Math.max(0, Math.min(body.children.length, plan.item.rowIndex))] || null);
+                        plan.item.rowElement = blankRow;
+                        plan.item.rowKey = '';
+                    }
+                } catch (error) {
+                    if (row?.isConnected) setRegisterRowDeletePending(row, false);
+                    plan.item.rowElement = row?.isConnected ? row : null;
+                    plan.item.rowKey = id || plan.item.rowKey || '';
+                    deleteFailures.push({ item: plan.item, error });
+                }
+            }
+
+            const restorePlans = plans.filter(plan => plan.type === 'restore')
+                .sort((a, b) => a.item.rowIndex - b.item.rowIndex);
+            for (const plan of restorePlans) {
+                const item = plan.item;
+                const currentRow = findRegisterBatchUndoRow(item) || plan.row;
+                const snapshot = { ...plan.snapshot };
+                const id = String(snapshot.id || currentRow?.dataset?.recordId || '');
+                const firebaseKey = String(snapshot.firebaseKey || currentRow?.dataset?.firebaseKey || id);
+                if (id) snapshot.id = id;
+                if (firebaseKey) snapshot.firebaseKey = firebaseKey;
+                const replacement = createRegisterSheetRow(snapshot);
+                if (id) replacement.dataset.recordId = id;
+                if (firebaseKey) replacement.dataset.firebaseKey = firebaseKey;
+
+                if (plan.serverRecord) {
+                    replacement.dataset.originalRecord = JSON.stringify(plan.serverRecord);
+                    if (registerUndoSnapshotDiffersFromServer(snapshot, plan.serverRecord)) {
+                        replacement.dataset.dirty = '1';
+                        replacement.dataset.editVersion = String((Number(currentRow?.dataset?.editVersion) || 0) + 1);
+                    } else {
+                        delete replacement.dataset.dirty;
+                        delete replacement.dataset.editVersion;
+                    }
+                } else if (registerRowHasData(replacement)) {
+                    delete replacement.dataset.originalRecord;
+                    replacement.dataset.dirty = '1';
+                    replacement.dataset.editVersion = String((Number(currentRow?.dataset?.editVersion) || 0) + 1);
+                } else {
+                    delete replacement.dataset.originalRecord;
+                    delete replacement.dataset.dirty;
+                    delete replacement.dataset.editVersion;
+                }
+
+                replacement.dataset.registerHadData = registerRowHasData(replacement) ? '1' : '0';
+                updateRegisterRowSearchText(replacement);
+                updateRegisterRowStatusUI(replacement);
+                if (currentRow?.isConnected) body.replaceChild(replacement, currentRow);
+                else body.insertBefore(replacement, body.children[Math.max(0, Math.min(body.children.length, item.rowIndex))] || null);
+                item.rowElement = replacement;
+                item.rowKey = String(replacement.dataset.firebaseKey || replacement.dataset.recordId || item.rowKey || '');
+                item.wasRemovedByUndo = false;
+                item.wasRestoredByUndo = direction === 'undo' && !item.isNew;
+                item.wasRestoredByRedo = direction === 'redo' && !!item.isNew;
+            }
+
+            registerSelectionRange = null;
+            registerSelectedCell = null;
+            registerKeyboardEditCell = null;
+            registerKeyboardEditMode = false;
+            updateRegisterRowNumbers();
+            if (action.operation === 'add-patient' && direction === 'undo' && action.trailingPlaceholder?.isConnected) {
+                const placeholder = action.trailingPlaceholder;
+                if (!registerRowHasData(placeholder) && !placeholder.dataset.recordId &&
+                    !placeholder.dataset.firebaseKey && !placeholder.dataset.originalRecord) placeholder.remove();
+                action.trailingPlaceholder = null;
+            }
+            ensureRegisterTrailingRows();
+            if (action.operation === 'add-patient' && direction === 'redo') {
+                action.trailingPlaceholder = Array.from(body.children).find(row =>
+                    !blankRowsBefore.has(row) && !registerRowHasData(row) && !row.dataset.recordId &&
+                    !row.dataset.firebaseKey && !row.dataset.originalRecord
+                ) || null;
+            }
+            applyRegisterCapacityFill();
+            updateRegisterDraftSummary();
+            renderRegisterPatientSearch();
+            updateDashboardPatientCounts();
+            syncRegisterUndoBaseline();
+
+            if (restorePlans.length) {
+                const saved = await saveRegisterNow();
+                if (!saved) throw new Error('Sebagian perubahan hasil Undo/Redo belum dikonfirmasi Firebase. Riwayat transaksi tetap tersedia untuk dicoba kembali.');
+                restorePlans.forEach(plan => {
+                    if (!plan.item.isNew) return;
+                    const id = String(plan.item.after?.id || plan.item.rowKey || '');
+                    const savedRecord = id ? getPatientRecordById(id) : null;
+                    if (savedRecord) plan.item.afterServerRecord = { ...savedRecord };
+                });
+            }
+
+            if (deleteFailures.length) {
+                const details = deleteFailures.map(item => `baris ${item.item.rowIndex + 1}: ${item.error?.message || 'gagal dihapus'}`).join('; ');
+                setRegisterSaveStatus('error', `${deleteFailures.length} perubahan belum berhasil dibatalkan`);
+                throw new Error(`Undo baru berhasil untuk sebagian perubahan. ${details}. Perbaiki konflik/koneksi lalu tekan Undo lagi untuk melanjutkan.`);
+            }
+        }
+
+        function findRegisterUndoActionRow(action, createIfMissing = false, snapshot = null) {
+            const body = document.getElementById('registerSheetBody');
+            if (!body) return null;
+            if (action.rowElement?.isConnected && body.contains(action.rowElement)) return action.rowElement;
+            if (action.rowKey) {
+                const found = Array.from(body.querySelectorAll('tr.register-data-row')).find(row =>
+                    String(row.dataset.firebaseKey || row.dataset.recordId || '') === String(action.rowKey)
+                );
+                if (found) return found;
+                if (!createIfMissing) return null;
+            } else if (action.rowElement && !action.rowElement.isConnected && createIfMissing) {
+                // The original row was removed by Undo; recreate at its former position below.
+            } else if (Number.isInteger(action.rowIndex) && action.rowIndex >= 0 && body.children[action.rowIndex]) {
+                return body.children[action.rowIndex];
+            }
+            if (!createIfMissing || !snapshot || !registerSheetFields.some(field => String(snapshot[field.key] ?? '').trim() !== '')) return null;
+            const row = createRegisterSheetRow(snapshot);
+            const index = Math.max(0, Math.min(body.children.length, Number(action.rowIndex) || body.children.length));
+            body.insertBefore(row, body.children[index] || null);
+            return row;
+        }
+
+        async function applyRegisterUndoRowSnapshot(action, snapshot) {
+            const body = document.getElementById('registerSheetBody');
+            let currentRow = findRegisterUndoActionRow(action, true, snapshot);
+            if (!body || !currentRow || !snapshot) throw new Error('Baris untuk Undo/Redo tidak ditemukan.');
+            const currentIndex = Array.prototype.indexOf.call(body.children, currentRow);
+            const id = String(snapshot.id || currentRow.dataset.recordId || '');
+            const firebaseKey = String(snapshot.firebaseKey || currentRow.dataset.firebaseKey || id);
+            const serverRecord = id ? getPatientRecordById(id) : null;
+            const snapshotHasData = registerSheetFields.some(field => String(snapshot[field.key] ?? '').trim() !== '');
+            const currentHasData = registerRowHasData(currentRow);
+
+            // Undoing the first edit of a newly created row removes that new record safely.
+            if (!snapshotHasData && currentHasData) {
+                if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
+                setRegisterRowDeletePending(currentRow, true);
+                try {
+                    await waitForRegisterAutoSaveIdle();
+                } catch (error) {
+                    setRegisterRowDeletePending(currentRow, false);
+                    throw error;
+                }
+                if (id) {
+                    try {
+                        await deleteRegisterPersistedRow(currentRow);
+                    } catch (error) {
+                        setRegisterRowDeletePending(currentRow, false);
+                        throw error;
+                    }
+                    removePatientRecordCache(id);
+                    currentRow.remove();
+                    ensureRegisterTrailingRows();
+                    applyRegisterCapacityFill(Math.max(0, currentIndex));
+                    updateRegisterDraftSummary();
+                    renderRegisterPatientSearch();
+                    updateDashboardPatientCounts();
+                    registerSelectionRange = null;
+                    registerSelectedCell = null;
+                    registerKeyboardEditCell = null;
+                    registerKeyboardEditMode = false;
+                    setRegisterSaveStatus('saved', 'Penambahan baris dibatalkan melalui Undo');
+                    action.rowElement = null;
+                    queueRegisterAutoSave();
+                    return;
+                }
+                setRegisterRowDeletePending(currentRow, false);
+            }
+
+            const replacement = createRegisterSheetRow(snapshot);
+            if (id) replacement.dataset.recordId = id;
+            if (firebaseKey) replacement.dataset.firebaseKey = firebaseKey;
+            if (snapshot.shiftLabel) replacement.dataset.shiftLabel = snapshot.shiftLabel;
+            if (snapshot.shiftColor) replacement.dataset.shiftColor = snapshot.shiftColor;
+            if (snapshot.inputTime) replacement.dataset.inputTime = snapshot.inputTime;
+            if (snapshot.inputBy) replacement.dataset.inputBy = snapshot.inputBy;
+            if (snapshot.manualFill) replacement.dataset.manualFill = snapshot.manualFill;
+
+            if (serverRecord) {
+                replacement.dataset.originalRecord = JSON.stringify(serverRecord);
+                if (registerUndoSnapshotDiffersFromServer(snapshot, serverRecord)) {
+                    replacement.dataset.dirty = '1';
+                    replacement.dataset.editVersion = String((Number(currentRow.dataset.editVersion) || 0) + 1);
+                } else {
+                    delete replacement.dataset.dirty;
+                    delete replacement.dataset.editVersion;
+                }
+            } else if (registerRowHasData(replacement)) {
+                delete replacement.dataset.originalRecord;
+                replacement.dataset.dirty = '1';
+                replacement.dataset.editVersion = String((Number(currentRow.dataset.editVersion) || 0) + 1);
+            } else {
+                delete replacement.dataset.dirty;
+                delete replacement.dataset.editVersion;
+            }
+            replacement.dataset.registerHadData = registerRowHasData(replacement) ? '1' : '0';
+            updateRegisterRowSearchText(replacement);
+            updateRegisterRowStatusUI(replacement);
+            body.replaceChild(replacement, currentRow);
+            action.rowElement = replacement;
+            action.rowIndex = currentIndex;
+            action.rowKey = String(replacement.dataset.firebaseKey || replacement.dataset.recordId || action.rowKey || '');
+            updateRegisterRowNumbers(Math.max(0, currentIndex));
+            ensureRegisterTrailingRows(false);
+            applyRegisterCapacityFill(Math.max(0, currentIndex));
+            updateRegisterDraftSummary();
+            renderRegisterPatientSearch();
+            queueRegisterAutoSave();
+            const activeField = document.activeElement?.closest?.('tr') === currentRow
+                ? document.activeElement.dataset.field : '';
+            const focusCell = activeField ? replacement.querySelector(`[data-field="${activeField}"]`) : null;
+            if (focusCell) {
+                const position = getRegisterGridCoordinates(focusCell);
+                focusRegisterKeyboardCell(position);
+            }
+            registerUndoActiveRow = replacement;
+            registerUndoLastRowSnapshot = getRegisterUndoRowSnapshot(replacement);
+        }
+
         function beginRegisterUndoTransaction() {
             if (registerUndoRestoring) return;
             if (registerUndoTransactionDepth === 0) registerUndoTransactionBefore = getRegisterUndoSnapshot();
             registerUndoTransactionDepth++;
         }
 
-        function endRegisterUndoTransaction() {
+        function endRegisterUndoTransaction(options = {}) {
             if (registerUndoTransactionDepth <= 0) return;
             registerUndoTransactionDepth--;
             if (registerUndoTransactionDepth !== 0) return;
             const before = registerUndoTransactionBefore;
             const after = getRegisterUndoSnapshot();
             registerUndoTransactionBefore = null;
-            if (before && after && JSON.stringify(before) !== JSON.stringify(after)) pushRegisterUndoState(before);
+            if (options.record !== false && before && after && JSON.stringify(before) !== JSON.stringify(after)) pushRegisterUndoState(before);
             registerUndoLastSnapshot = after;
+            registerUndoActiveRow = null;
+            registerUndoLastRowSnapshot = null;
         }
 
         function registerUndoSnapshotDiffersFromServer(snapshotRecord, serverRecord) {
@@ -8809,11 +9657,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     }
                 });
                 row.dataset.registerHadData = registerRowHasData(row) ? '1' : '0';
+                updateRegisterRowStatusUI(row);
                 fragment.appendChild(row);
             });
             if (!fragment.childNodes.length) fragment.appendChild(createRegisterSheetRow());
             body.replaceChildren(fragment);
             registerUndoRestoring = false;
+            registerUndoActiveRow = null;
+            registerUndoLastRowSnapshot = null;
             registerUndoTransactionDepth = 0;
             registerUndoTransactionBefore = null;
             registerSelectionRange = null;
@@ -8822,26 +9673,87 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             applyRegisterCapacityFill();
             queueRegisterAutoSave();
             renderRegisterPatientSearch();
+            updateRegisterDraftSummary();
             syncRegisterUndoBaseline();
         }
 
-        function undoRegisterChange() {
-            if (!registerUndoStack.length || registerUndoRestoring) return;
-            const current = getRegisterUndoSnapshot();
+        async function undoRegisterChange() {
+            if (!registerUndoStack.length || registerUndoRestoring || registerUndoBatchInProgress) return;
             const previous = registerUndoStack.pop();
+            if (previous?.type === 'batch') {
+                registerUndoBatchInProgress = true;
+                try {
+                    await applyRegisterBatchUndoAction(previous, 'undo');
+                    registerRedoStack.push(previous);
+                } catch (error) {
+                    registerUndoStack.push(previous);
+                    const label = previous.operation === 'add-patient' ? 'penambahan pasien' : 'Paste';
+                    console.error('Undo transaksi register gagal:', error);
+                    setRegisterSaveStatus('error', `Undo ${label} belum dapat diselesaikan`);
+                    alert(error.message || `${label} belum dapat dibatalkan seluruhnya. Data yang belum aman tetap dipertahankan.`);
+                } finally {
+                    registerUndoBatchInProgress = false;
+                }
+                return;
+            }
+            if (previous?.type === 'row') {
+                try {
+                    registerRedoStack.push(previous);
+                    await applyRegisterUndoRowSnapshot(previous, previous.before);
+                } catch (error) {
+                    registerRedoStack.pop();
+                    registerUndoStack.push(previous);
+                    console.error('Undo baris register gagal:', error);
+                    setRegisterSaveStatus('error', 'Undo belum dapat diterapkan');
+                    alert(error.message || 'Perubahan belum dapat dibatalkan. Data tetap dipertahankan.');
+                }
+                return;
+            }
+            const current = getRegisterUndoSnapshot();
             if (current) registerRedoStack.push(current);
             restoreRegisterSnapshot(previous);
         }
 
-        function redoRegisterChange() {
-            if (!registerRedoStack.length || registerUndoRestoring) return;
-            const current = getRegisterUndoSnapshot();
+        async function redoRegisterChange() {
+            if (!registerRedoStack.length || registerUndoRestoring || registerUndoBatchInProgress) return;
             const next = registerRedoStack.pop();
+            if (next?.type === 'batch') {
+                registerUndoBatchInProgress = true;
+                try {
+                    await applyRegisterBatchUndoAction(next, 'redo');
+                    registerUndoStack.push(next);
+                } catch (error) {
+                    registerRedoStack.push(next);
+                    const label = next.operation === 'add-patient' ? 'penambahan pasien' : 'Paste';
+                    console.error('Redo transaksi register gagal:', error);
+                    setRegisterSaveStatus('error', `Redo ${label} belum dapat diselesaikan`);
+                    alert(error.message || `${label} belum dapat dipulihkan seluruhnya. Data tetap dipertahankan.`);
+                } finally {
+                    registerUndoBatchInProgress = false;
+                }
+                return;
+            }
+            if (next?.type === 'row') {
+                try {
+                    registerUndoStack.push(next);
+                    await applyRegisterUndoRowSnapshot(next, next.after);
+                } catch (error) {
+                    registerUndoStack.pop();
+                    registerRedoStack.push(next);
+                    console.error('Redo baris register gagal:', error);
+                    setRegisterSaveStatus('error', 'Redo belum dapat diterapkan');
+                    alert(error.message || 'Perubahan belum dapat dipulihkan. Data tetap dipertahankan.');
+                }
+                return;
+            }
+            const current = getRegisterUndoSnapshot();
             if (current) registerUndoStack.push(current);
             restoreRegisterSnapshot(next);
         }
 
         let registerUndoLastSnapshot = null;
+        let registerUndoActiveRow = null;
+        let registerUndoLastRowSnapshot = null;
         function registerPageIsActive() {
             const page = document.getElementById('registerPasien');
             return !!page && page.classList.contains('active');
@@ -8849,6 +9761,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function syncRegisterUndoBaseline() {
             // Build the full snapshot lazily on first cell focus/edit, not on every remote refresh.
             registerUndoLastSnapshot = null;
+            registerUndoActiveRow = null;
+            registerUndoLastRowSnapshot = null;
         }
         document.addEventListener('keydown', event => {
             if (!(event.ctrlKey || event.metaKey) || !registerPageIsActive()) return;
@@ -8869,7 +9783,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const hasPendingRows = !!body && Array.from(body.querySelectorAll('tr')).some(tr =>
                 registerRowHasData(tr) && (tr.dataset.dirty === '1' || !tr.dataset.originalRecord)
             );
-            if (registerActive && hasPendingRows) queueRegisterAutoSave();
+            if (registerActive && (hasPendingRows || registerLastSaveError)) queueRegisterAutoSave();
         });
 
         window.addEventListener('offline', () => {
@@ -8881,6 +9795,26 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (hasPendingRows || registerAutoSaveInProgress || registerAutoSaveTimer) {
                 setRegisterSaveStatus('offline', 'Offline — perubahan belum dikonfirmasi ke server');
             }
+        });
+
+        window.addEventListener('beforeunload', event => {
+            if (!hasRegisterPendingChanges()) return;
+            event.preventDefault();
+            event.returnValue = '';
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'hidden' || !registerPageIsActive() || !hasRegisterPendingChanges()) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setRegisterSaveStatus('offline', 'Offline - perubahan belum dikonfirmasi ke server');
+                return;
+            }
+            if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
+            autoSaveRegisterSheet().catch(error => {
+                registerLastSaveError = error;
+                console.error('Flush register saat halaman tidak aktif gagal:', error);
+                setRegisterSaveStatus('error', 'Perubahan belum terkonfirmasi ke server');
+            });
         });
 
         function setRegisterSaveStatus(state, message) {
@@ -8918,6 +9852,122 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }, 500);
         }
 
+        const REGISTER_SAVE_RETRY_DELAYS = [2000, 5000, 10000, 20000];
+
+        function isRetryableRegisterSaveError(error) {
+            const code = String(error?.code || error?.name || '').toLowerCase();
+            const message = String(error?.message || error || '').toLowerCase();
+            const combined = `${code} ${message}`;
+            if (/permission_denied|permission denied|unauthori[sz]ed|unauthenticated|forbidden|conflict|konflik|sudah dihapus|sudah digunakan|invalid|validation/.test(combined)) return false;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+            return /network|disconnect|offline|unavailable|timeout|timed out|temporar|connection|socket|websocket|transport|internal_error|server error|service unavailable/.test(combined);
+        }
+
+        async function writeRegisterRowJobWithRetry(patientsRef, job) {
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    return await writeRegisterRowJob(patientsRef, job);
+                } catch (error) {
+                    if (!isRetryableRegisterSaveError(error) || attempt >= REGISTER_SAVE_RETRY_DELAYS.length) throw error;
+                    const delay = REGISTER_SAVE_RETRY_DELAYS[attempt];
+                    setRegisterSaveStatus('pending', `Koneksi terganggu. Mencoba ulang ${attempt + 1}/${REGISTER_SAVE_RETRY_DELAYS.length} dalam ${delay / 1000} detik...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        function hasRegisterPendingChanges() {
+            if (!registerPageIsActive()) return false;
+            const body = document.getElementById('registerSheetBody');
+            const pendingRows = !!body && Array.from(body.querySelectorAll('tr')).some(tr =>
+                registerRowHasData(tr) && (tr.dataset.dirty === '1' || !tr.dataset.originalRecord || tr.dataset.deleting === '1')
+            );
+            return pendingRows || !!registerAutoSaveTimer || registerAutoSaveInProgress || registerSaveQueued || !!registerLastSaveError;
+        }
+
+        async function reloadRegisterConflictedRow(tr, alreadyConfirmed = false) {
+            if (!tr || tr.dataset.saveConflict !== '1') return;
+            const id = String(tr.dataset.recordId || '');
+            const firebaseKey = String(tr.dataset.firebaseKey || id);
+            if (!id || typeof database === 'undefined' || !database) {
+                alert('Koneksi Firebase belum tersedia. Data lokal tetap dipertahankan.');
+                return;
+            }
+            let details = null;
+            try { details = tr.dataset.conflictDetails ? JSON.parse(tr.dataset.conflictDetails) : null; } catch (_) {}
+            const detailText = details?.deleted
+                ? 'Rekaman ini sudah dihapus di server oleh pengguna lain.'
+                : details?.field
+                    ? `Kolom: ${details.field}\nNilai awal: ${JSON.stringify(details.baselineValue)}\nNilai server: ${JSON.stringify(details.serverValue)}\nNilai lokal: ${JSON.stringify(details.localValue)}`
+                    : 'Data pada baris ini berubah di perangkat lain.';
+            if (!alreadyConfirmed && !confirm(`Konflik data terdeteksi. Jika dimuat ulang, perubahan lokal pada baris ini akan diganti dengan data server.\n\n${detailText}\n\nLanjutkan muat ulang?`)) return;
+            try {
+                const snapshot = await database.ref('rs_airan_raya/patients').child(firebaseKey).once('value');
+                if (!snapshot.exists()) {
+                    alert('Rekaman tidak lagi tersedia di Firebase. Baris lokal dipertahankan agar dapat diperiksa; jangan mengekspor sebagai data final.');
+                    return;
+                }
+                const remoteRecord = snapshot.val();
+                setFirebaseKey(remoteRecord, firebaseKey);
+                upsertPatientRecordCache(remoteRecord);
+                const remotePeriodKey = registerPatientPeriodKey(remoteRecord);
+                const activePeriodKey = registerPatientPeriodKey({
+                    mesin: registerMesinTerpilih,
+                    tahun: registerTahunTerpilih,
+                    bulan: registerBulanTerpilih,
+                    jenisPerawatan: registerJenisPerawatanTerpilih || 'Rawat Jalan'
+                });
+                if (tr.parentElement) {
+                    if (remotePeriodKey === activePeriodKey) {
+                        tr.parentElement.replaceChild(createRegisterSheetRow(remoteRecord), tr);
+                    } else {
+                        tr.remove();
+                    }
+                }
+                updateRegisterRowNumbers();
+                applyRegisterCapacityFill();
+                updateRegisterDraftSummary();
+                renderRegisterPatientSearch();
+                syncRegisterUndoBaseline();
+                const body = document.getElementById('registerSheetBody');
+                const otherPendingRows = Array.from(body?.querySelectorAll('tr') || []).filter(row =>
+                    registerRowHasData(row) && (row.dataset.saveConflict === '1' || row.dataset.dirty === '1' || !row.dataset.originalRecord)
+                );
+                const hasOtherConflicts = otherPendingRows.some(row => row.dataset.saveConflict === '1');
+                if (!otherPendingRows.length) {
+                    registerLastSaveError = null;
+                    setRegisterSaveStatus('saved', 'Data terbaru dari server berhasil dimuat');
+                    document.getElementById('registerResolveConflictsButton')?.classList.add('hidden');
+                } else if (!hasOtherConflicts) {
+                    registerLastSaveError = null;
+                    setRegisterSaveStatus('pending', 'Baris konflik dimuat ulang. Menyimpan perubahan lokal lainnya...');
+                    queueRegisterAutoSave();
+                } else {
+                    setRegisterSaveStatus('error', 'Masih ada baris lain yang mengalami konflik');
+                }
+            } catch (error) {
+                console.error('Gagal memuat ulang baris konflik:', error);
+                setRegisterSaveStatus('error', 'Gagal memuat data terbaru dari server');
+                alert(error.message || 'Data terbaru belum dapat dimuat. Baris lokal tetap dipertahankan.');
+            }
+        }
+
+        async function reloadRegisterConflictedRows() {
+            const body = document.getElementById('registerSheetBody');
+            const rows = Array.from(body?.querySelectorAll('tr[data-save-conflict="1"]') || []);
+            if (!rows.length) return;
+            const summary = rows.map(row => {
+                let details = null;
+                try { details = row.dataset.conflictDetails ? JSON.parse(row.dataset.conflictDetails) : null; } catch (_) {}
+                return `${getRegisterRowLabel(row)}${details?.field ? ` (${details.field})` : ''}`;
+            }).join(', ');
+            if (!confirm(`Muat ulang ${rows.length} baris konflik dari Firebase? Perubahan lokal pada baris berikut akan diganti: ${summary}`)) return;
+            for (const row of rows) {
+                if (!row.isConnected) continue;
+                await reloadRegisterConflictedRow(row, true);
+            }
+        }
+
         async function writeRegisterRowJob(patientsRef, job) {
             const rowRef = patientsRef.child(job.key);
             if (job.isNew) {
@@ -8939,6 +9989,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
 
             let conflictingField = '';
+            let conflictDetails = null;
             const result = await rowRef.transaction(current => {
                 if (!current || typeof current !== 'object') return;
                 const nextRecord = { ...current };
@@ -8960,6 +10011,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             stableFirebaseValue(currentValue) === stableFirebaseValue(desiredValue);
                         if (!matchesBaseline && !matchesDesired) {
                             conflictingField = field;
+                            conflictDetails = { field, baselineValue: beforeValue, serverValue: currentValue, localValue: desiredValue };
                             return;
                         }
                         nextRecord.cellFillColors = { ...(nextRecord.cellFillColors || {}) };
@@ -8980,6 +10032,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     const lastEditorMetadata = ['inputBy', 'inputTime', 'shiftLabel', 'shiftColor'].includes(path);
                     if (!matchesBaseline && !matchesDesired && !lastEditorMetadata) {
                         conflictingField = path;
+                        conflictDetails = { field: path, baselineValue: beforeValue, serverValue: currentValue, localValue: desiredValue };
                         return;
                     }
                     if (desiredHas) nextRecord[path] = desiredValue;
@@ -8990,9 +10043,15 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             if (!result.committed) {
                 const current = result.snapshot?.val();
-                if (current == null) throw new Error('Baris register sudah dihapus oleh pengguna lain.');
+                if (current == null) {
+                    const deletedError = new Error('Baris register sudah dihapus oleh pengguna lain.');
+                    deletedError.registerConflict = { deleted: true };
+                    throw deletedError;
+                }
                 if (conflictingField) {
-                    throw new Error(`Konflik pada kolom ${conflictingField}. Data terbaru dari pengguna lain tidak ditimpa. Muat ulang baris sebelum mengedit kembali.`);
+                    const conflictError = new Error(`Konflik pada kolom ${conflictingField}. Data terbaru dari pengguna lain tidak ditimpa.`);
+                    conflictError.registerConflict = conflictDetails || { field: conflictingField };
+                    throw conflictError;
                 }
             }
             return result.snapshot?.val() || job.fullRecord;
@@ -9045,124 +10104,128 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
             const body = document.getElementById('registerSheetBody');
             if (!body || !registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) return;
+
             registerAutoSaveInProgress = true;
             registerSaveQueued = false;
             registerLastSaveError = null;
-
             const writeJobs = [];
-            // Only dirty rows and new rows are candidates for autosave.
-            const candidates = Array.from(body.querySelectorAll('tr[data-dirty="1"], tr:not([data-original-record])'));
-            candidates.forEach(tr => {
-                if (tr.dataset.deleting !== '1' && !tr.dataset.recordId &&
-                    !tr.dataset.originalRecord && !registerRowHasData(tr)) {
-                    tr.removeAttribute('data-dirty');
-                }
-            });
-            const rows = candidates.filter(tr => registerRowHasData(tr) && tr.dataset.deleting !== '1');
 
-            rows.forEach(tr => {
-                const record = {};
-                registerSheetFields.forEach(field => {
-                    record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value?.trim?.() ?? '';
-                });
-                if (!tr.dataset.recordId) {
-                    tr.dataset.recordId = 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
-                }
-                const id = String(tr.dataset.recordId);
-                const latestRecord = getPatientRecordById(id);
-                let rowOriginal = null;
-                try { rowOriginal = tr.dataset.originalRecord ? JSON.parse(tr.dataset.originalRecord) : null; } catch (_) {}
-                const oldRecord = latestRecord || rowOriginal;
-                const diffBase = rowOriginal || oldRecord;
-                const isNew = !oldRecord;
-                const isDirty = tr.dataset.dirty === '1' || isNew;
-                if (!isDirty && oldRecord) return;
-                if (isDirty && tr.dataset.dirty !== '1') markRegisterRowShift(tr);
-
-                tr.classList.remove('register-empty-row');
-                record.id = id;
-                record.mesin = registerMesinTerpilih;
-                record.tahun = Number(registerTahunTerpilih);
-                record.bulan = Number(registerBulanTerpilih);
-                record.jenisPerawatan = registerJenisPerawatanTerpilih || 'Rawat Jalan';
-                record.namaBulan = namaBulanRegister[registerBulanTerpilih];
-                record.shiftLabel = tr.dataset.shiftLabel || oldRecord?.shiftLabel || '';
-                record.shiftColor = tr.dataset.shiftColor || oldRecord?.shiftColor || '';
-                record.inputTime = tr.dataset.inputTime || oldRecord?.inputTime || '';
-                record.inputBy = tr.dataset.inputBy || oldRecord?.inputBy || '';
-                record.cellFillColors = {};
-                tr.querySelectorAll('.register-cell').forEach(cell => {
-                    const td = cell.closest('td');
-                    const fill = cell.dataset.fillColor || td?.dataset.fillColor ||
-                        (cell.style.backgroundColor && cell.style.backgroundColor !== 'transparent' ? cell.style.backgroundColor : '') ||
-                        (td?.style.backgroundColor && td.style.backgroundColor !== 'transparent' ? td.style.backgroundColor : '');
-                    if (!fill) return;
-                    const normalized = normalizeRegisterColor(fill);
-                    if (normalized) record.cellFillColors[cell.dataset.field] = normalized;
-                });
-                const actionFill = normalizeRegisterColor(tr.querySelector('td.register-action-cell')?.dataset.fillColor || '');
-                const inputByFill = normalizeRegisterColor(tr.querySelector('td.register-input-by-cell')?.dataset.fillColor || '');
-                if (actionFill) record.cellFillColors.__action = actionFill;
-                if (inputByFill) record.cellFillColors.__inputBy = inputByFill;
-                record.manualFill = tr.dataset.manualFill || oldRecord?.manualFill || '';
-
-                const existingKey = tr.dataset.firebaseKey || latestRecord?._firebaseKey || oldRecord?._firebaseKey;
-                const firebaseKey = String(existingKey || id);
-                tr.dataset.firebaseKey = firebaseKey;
-
-                const patch = isNew ? null : buildRegisterRecordPatch(diffBase || {}, record);
-                const localRecord = isNew
-                    ? { ...record }
-                    : mergeRegisterPatchLocally(latestRecord || oldRecord || {}, record, patch);
-                setFirebaseKey(localRecord, firebaseKey);
-
-                if (isDirty && (isNew || Object.keys(patch || {}).length)) {
-                    const editVersion = Number(tr.dataset.editVersion) || 0;
-                    writeJobs.push({
-                        key: firebaseKey,
-                        record: { ...record },
-                        patch: patch || {},
-                        baselineRecord: { ...(diffBase || {}) },
-                        fullRecord: { ...localRecord },
-                        isNew,
-                        row: tr,
-                        editVersion
-                    });
-                } else if (isDirty && !isNew) {
-                    // A no-op edit needs no Firebase write; clear its dirty marker safely.
-                    const editVersion = Number(tr.dataset.editVersion) || 0;
-                    tr.dataset.originalRecord = JSON.stringify(oldRecord);
-                    if (Number(tr.dataset.editVersion || 0) === editVersion) tr.removeAttribute('data-dirty');
-                }
-            });
-
-            if (!writeJobs.length) {
-                registerAutoSaveInProgress = false;
-                if (!registerLastSaveError) setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
-                if (registerSheetNeedsReconcile && registerSheetCanReconcile()) reconcileRegisterSheetRows();
-                return;
-            }
-            if (typeof database === 'undefined' || !database) {
-                registerLastSaveError = new Error('Koneksi database belum tersedia');
-                setRegisterSaveStatus('error', 'Koneksi database belum tersedia — perubahan belum tersimpan');
-                registerAutoSaveInProgress = false;
-                return;
-            }
-
-            setRegisterSaveStatus('saving', 'Menyimpan perubahan...');
-            const patientsRef = database.ref('rs_airan_raya/patients');
-            registerSavePromise = registerSavePromise.catch(() => {}).then(() => Promise.allSettled(
-                writeJobs.map(job => writeRegisterRowJob(patientsRef, job))
-            ));
             try {
+                // Build write jobs only from dirty rows and new draft/final rows.
+                const candidates = Array.from(body.querySelectorAll('tr[data-dirty="1"], tr:not([data-original-record])'));
+                candidates.forEach(tr => {
+                    if (tr.dataset.deleting !== '1' && !tr.dataset.recordId &&
+                        !tr.dataset.originalRecord && !registerRowHasData(tr)) {
+                        tr.removeAttribute('data-dirty');
+                    }
+                });
+                const rows = candidates.filter(tr => registerRowHasData(tr) && tr.dataset.deleting !== '1');
+
+                rows.forEach(tr => {
+                    const record = {};
+                    registerSheetFields.forEach(field => {
+                        record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value?.trim?.() ?? '';
+                    });
+                    if (!tr.dataset.recordId) {
+                        tr.dataset.recordId = 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+                    }
+                    const id = String(tr.dataset.recordId);
+                    const latestRecord = getPatientRecordById(id);
+                    let rowOriginal = null;
+                    try { rowOriginal = tr.dataset.originalRecord ? JSON.parse(tr.dataset.originalRecord) : null; } catch (_) {}
+                    const oldRecord = latestRecord || rowOriginal;
+                    const diffBase = rowOriginal || oldRecord;
+                    const isNew = !oldRecord;
+                    const isDirty = tr.dataset.dirty === '1' || isNew;
+                    if (!isDirty && oldRecord) return;
+                    if (isDirty && tr.dataset.dirty !== '1') markRegisterRowShift(tr);
+
+                    tr.classList.remove('register-empty-row');
+                    record.id = id;
+                    record.mesin = registerMesinTerpilih;
+                    record.tahun = Number(registerTahunTerpilih);
+                    record.bulan = Number(registerBulanTerpilih);
+                    record.jenisPerawatan = registerJenisPerawatanTerpilih || 'Rawat Jalan';
+                    record.namaBulan = namaBulanRegister[registerBulanTerpilih];
+                    record.shiftLabel = tr.dataset.shiftLabel || oldRecord?.shiftLabel || '';
+                    record.shiftColor = tr.dataset.shiftColor || oldRecord?.shiftColor || '';
+                    record.inputTime = tr.dataset.inputTime || oldRecord?.inputTime || '';
+                    record.inputBy = tr.dataset.inputBy || oldRecord?.inputBy || '';
+                    record.cellFillColors = {};
+                    tr.querySelectorAll('.register-cell').forEach(cell => {
+                        const td = cell.closest('td');
+                        const fill = cell.dataset.fillColor || td?.dataset.fillColor ||
+                            (cell.style.backgroundColor && cell.style.backgroundColor !== 'transparent' ? cell.style.backgroundColor : '') ||
+                            (td?.style.backgroundColor && td.style.backgroundColor !== 'transparent' ? td.style.backgroundColor : '');
+                        if (!fill) return;
+                        const normalized = normalizeRegisterColor(fill);
+                        if (normalized) record.cellFillColors[cell.dataset.field] = normalized;
+                    });
+                    const actionFill = normalizeRegisterColor(tr.querySelector('td.register-action-cell')?.dataset.fillColor || '');
+                    const inputByFill = normalizeRegisterColor(tr.querySelector('td.register-input-by-cell')?.dataset.fillColor || '');
+                    if (actionFill) record.cellFillColors.__action = actionFill;
+                    if (inputByFill) record.cellFillColors.__inputBy = inputByFill;
+                    record.manualFill = tr.dataset.manualFill || oldRecord?.manualFill || '';
+
+                    const existingKey = tr.dataset.firebaseKey || latestRecord?._firebaseKey || oldRecord?._firebaseKey;
+                    const firebaseKey = String(existingKey || id);
+                    tr.dataset.firebaseKey = firebaseKey;
+
+                    const patch = isNew ? null : buildRegisterRecordPatch(diffBase || {}, record);
+                    const localRecord = isNew
+                        ? { ...record }
+                        : mergeRegisterPatchLocally(latestRecord || oldRecord || {}, record, patch);
+                    setFirebaseKey(localRecord, firebaseKey);
+
+                    if (isDirty && (isNew || Object.keys(patch || {}).length)) {
+                        const editVersion = Number(tr.dataset.editVersion) || 0;
+                        writeJobs.push({
+                            key: firebaseKey,
+                            record: { ...record },
+                            patch: patch || {},
+                            baselineRecord: { ...(diffBase || {}) },
+                            fullRecord: { ...localRecord },
+                            isNew,
+                            row: tr,
+                            editVersion
+                        });
+                    } else if (isDirty && !isNew) {
+                        const editVersion = Number(tr.dataset.editVersion) || 0;
+                        tr.dataset.originalRecord = JSON.stringify(oldRecord);
+                        if (Number(tr.dataset.editVersion || 0) === editVersion) tr.removeAttribute('data-dirty');
+                    }
+                    updateRegisterRowStatusUI(tr);
+                });
+
+                if (!writeJobs.length) {
+                    setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
+                    return;
+                }
+                if (typeof database === 'undefined' || !database) {
+                    throw new Error('Koneksi database belum tersedia. Perubahan belum tersimpan.');
+                }
+
+                setRegisterSaveStatus('saving', 'Menyimpan perubahan...');
+                const patientsRef = database.ref('rs_airan_raya/patients');
+                const writeBatch = () => Promise.allSettled(
+                    writeJobs.map(job => writeRegisterRowJobWithRetry(patientsRef, job))
+                );
+                registerSavePromise = registerSavePromise.catch(() => {}).then(writeBatch);
                 const results = await registerSavePromise;
                 const failedJobs = [];
                 let hasSuccessfulWrite = false;
+
                 results.forEach((result, index) => {
                     const job = writeJobs[index];
                     if (result.status !== 'fulfilled') {
                         failedJobs.push({ job, error: result.reason });
                         console.error('Gagal menyimpan baris register:', job.key, result.reason);
+                        if (job.row?.isConnected !== false && result.reason?.registerConflict) {
+                            job.row.dataset.saveConflict = '1';
+                            job.row.dataset.conflictDetails = JSON.stringify(result.reason.registerConflict);
+                            job.row.title = result.reason.message || 'Konflik perubahan data';
+                            job.row.querySelector('[data-register-reload-conflict]')?.classList.add('is-visible');
+                        }
                         return;
                     }
 
@@ -9172,33 +10235,47 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     setFirebaseKey(savedLocalRecord, job.key);
                     upsertPatientRecordCache(savedLocalRecord);
 
+                    const savedId = String(savedRecord.id || job.row?.dataset?.recordId || '');
+                    updateRegisterUndoActionAfterSave(job.row, savedRecord, job.key);
                     if (job.row?.isConnected !== false) {
+                        job.row.dataset.recordId = savedId || job.row.dataset.recordId || '';
+                        job.row.dataset.firebaseKey = String(job.key);
                         job.row.dataset.originalRecord = JSON.stringify(savedRecord);
                         if (Number(job.row.dataset.editVersion || 0) === job.editVersion) {
                             job.row.removeAttribute('data-dirty');
+                            delete job.row.dataset.saveConflict;
+                            delete job.row.dataset.conflictDetails;
+                            job.row.querySelector('[data-register-reload-conflict]')?.classList.remove('is-visible');
                         }
+                        updateRegisterRowStatusUI(job.row);
                     }
                 });
 
                 if (hasSuccessfulWrite) updateDashboardPatientCounts();
+                updateRegisterDraftSummary();
+                const conflictCount = failedJobs.filter(item => item.error?.registerConflict).length;
                 if (failedJobs.length) {
                     registerLastSaveError = failedJobs[0].error || new Error('Sebagian baris gagal disimpan.');
-                    const hasConflict = failedJobs.some(item => /konflik|berubah di perangkat lain|sudah dihapus/i.test(String(item.error?.message || '')));
+                    const hasConflict = conflictCount > 0 || failedJobs.some(item => /konflik|berubah di perangkat lain|sudah dihapus/i.test(String(item.error?.message || '')));
                     setRegisterSaveStatus('error', hasConflict
-                        ? `${failedJobs.length} baris mengalami konflik — periksa data terbaru`
+                        ? `${failedJobs.length} baris mengalami konflik - periksa data terbaru`
                         : `${failedJobs.length} baris gagal disimpan`);
+                    if (hasConflict) document.getElementById('registerResolveConflictsButton')?.classList.remove('hidden');
                 } else {
                     registerLastSaveError = null;
                     setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
+                    document.getElementById('registerResolveConflictsButton')?.classList.add('hidden');
                 }
             } catch (error) {
                 registerLastSaveError = error;
-                console.error('Gagal menyimpan register pasien per baris:', error);
-                setRegisterSaveStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
-                    ? 'Gagal menyimpan — perubahan belum terkonfirmasi'
-                    : 'Offline — perubahan belum dikonfirmasi ke server');
+                console.error('Gagal menyiapkan atau menyimpan register pasien:', error);
+                setRegisterSaveStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error',
+                    typeof navigator !== 'undefined' && navigator.onLine === false
+                        ? 'Offline - perubahan belum dikonfirmasi ke server'
+                        : 'Gagal menyimpan - perubahan belum terkonfirmasi');
             } finally {
                 registerAutoSaveInProgress = false;
+                updateRegisterDraftSummary();
                 if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
                     queueRegisterPatientSearchRender();
                 }
@@ -9213,7 +10290,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const values = registerSheetFields.map(field =>
                 tr.querySelector(`[data-field="${field.key}"]`)?.value ?? ''
             );
-            values.push(tr.dataset.inputBy || tr.querySelector('.register-input-by-cell')?.textContent || '—');
+            values.push(tr.dataset.inputBy || tr.querySelector('[data-register-account]')?.textContent || '—');
             const text = values.join('\t');
             try {
                 await navigator.clipboard.writeText(text);
@@ -9233,6 +10310,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         // Internal flush helper used before leaving the register or exporting.
         // It is intentionally not exposed as a manual-save toolbar action.
+        // Internal flush helper used before leaving the register or exporting.
+        // Autosave remains the only Firebase writer.
         async function saveRegisterNow() {
             if (!registerMesinTerpilih || !registerTahunTerpilih || !registerBulanTerpilih) {
                 setRegisterSaveStatus('error', 'Pilih mesin, tahun, dan bulan sebelum melanjutkan');
@@ -9244,31 +10323,34 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 alert('Tunggu proses penghapusan baris selesai sebelum melanjutkan.');
                 return false;
             }
-            if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
-            setRegisterSaveStatus('saving', 'Memastikan semua perubahan tersimpan...');
+
             try {
-                // Wait for the current autosave, then flush any queued edits before
-                // navigation or export. The autosave writer remains the only writer.
-                if (registerAutoSaveInProgress) await waitForRegisterAutoSaveIdle();
-                if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
-                await autoSaveRegisterSheet();
-                await waitForRegisterAutoSaveIdle();
-                if (registerLastSaveError) throw registerLastSaveError;
-                if (registerSaveQueued || registerAutoSaveTimer) {
+                for (let pass = 0; pass < 6; pass++) {
+                    if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
+                    if (registerAutoSaveInProgress) await waitForRegisterAutoSaveIdle();
                     if (registerAutoSaveTimer) { clearTimeout(registerAutoSaveTimer); registerAutoSaveTimer = null; }
                     await autoSaveRegisterSheet();
                     await waitForRegisterAutoSaveIdle();
                     if (registerLastSaveError) throw registerLastSaveError;
+
+                    const body = document.getElementById('registerSheetBody');
+                    const pendingRows = !!body && Array.from(body.querySelectorAll('tr')).some(tr =>
+                        registerRowHasData(tr) && (tr.dataset.dirty === '1' || !tr.dataset.originalRecord)
+                    );
+                    if (!pendingRows && !registerSaveQueued && !registerAutoSaveTimer && !registerAutoSaveInProgress) {
+                        updateDashboardPatientCounts();
+                        setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
+                        return true;
+                    }
                 }
-                updateDashboardPatientCounts();
-                setRegisterSaveStatus('saved', 'Semua perubahan tersimpan');
-                return true;
+                throw new Error('Masih ada perubahan register yang belum dapat dikonfirmasi. Coba kembali setelah proses penyimpanan selesai.');
             } catch (error) {
                 registerLastSaveError = error;
                 console.error('Penyelesaian autosave register gagal:', error);
-                setRegisterSaveStatus(navigator.onLine ? 'error' : 'offline', navigator.onLine
-                    ? 'Gagal menyimpan — perubahan belum terkonfirmasi'
-                    : 'Offline — perubahan belum dikonfirmasi ke server');
+                setRegisterSaveStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error',
+                    typeof navigator !== 'undefined' && navigator.onLine === false
+                        ? 'Offline - perubahan belum dikonfirmasi ke server'
+                        : 'Gagal menyimpan - perubahan belum terkonfirmasi');
                 alert('Perubahan register belum berhasil disimpan. Periksa koneksi internet lalu coba kembali sebelum meninggalkan halaman atau mengekspor data.');
                 return false;
             }
@@ -9286,13 +10368,15 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const month = Number(registerBulanTerpilih);
             const careType = String(registerJenisPerawatanTerpilih || 'Rawat Jalan');
             const monthName = namaBulanRegister[month] || String(month);
-            const records = (Array.isArray(db.patients) ? db.patients : []).filter(record =>
+            const periodRecords = (Array.isArray(db.patients) ? db.patients : []).filter(record =>
                 String(record.mesin || '') === machine &&
                 Number(record.tahun || 0) === year &&
                 Number(record.bulan || 0) === month &&
                 String(record.jenisPerawatan || 'Rawat Jalan') === careType &&
                 registerFieldExists(record)
             );
+            const records = periodRecords.filter(isRegisterRecordFinal);
+            const draftCount = periodRecords.length - records.length;
 
             const table = document.querySelector('#formRegisterPasien .register-sheet');
             const headers = Array.from(table?.querySelectorAll('thead th') || [])
@@ -9319,7 +10403,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 safePart(careType.replace(/\s+/g, '_'))
             ].join('_');
 
-            return { machine, year, month, monthName, careType, records, headers, rows, fileBase };
+            return { machine, year, month, monthName, careType, records, draftCount, headers, rows, fileBase };
         }
 
         async function runRegisterExport(exporter) {
@@ -9334,7 +10418,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
                 const context = getRegisterExportContext();
                 if (!context.records.length) {
-                    alert('Tidak ada data pasien pada periode register yang dipilih.');
+                    alert(context.draftCount
+                        ? `Belum ada data Final pada periode ini. ${context.draftCount} baris Draft tetap tersimpan, tetapi tidak disertakan dalam laporan.`
+                        : 'Tidak ada data pasien pada periode register yang dipilih.');
                     return;
                 }
                 if (excelButton) excelButton.disabled = true;
@@ -9354,7 +10440,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const metadata = [
                 ['REGISTER PASIEN RS AIRAN RAYA'],
                 ['Mesin', context.machine, 'Tahun', context.year, 'Bulan', context.monthName, 'Jenis Perawatan', context.careType],
-                ['Jumlah Pasien', context.records.length],
+                ['Jumlah Pasien Final', context.records.length],
+                ['Jumlah Draft (tidak diekspor)', context.draftCount],
                 [],
                 context.headers,
                 ...context.rows
@@ -9390,7 +10477,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const sheetRows = [
                     ['REGISTER PASIEN RS AIRAN RAYA'],
                     ['Mesin', context.machine, 'Tahun', context.year, 'Bulan', context.monthName, 'Jenis Perawatan', context.careType],
-                    ['Jumlah Pasien', context.records.length],
+                    ['Jumlah Pasien Final', context.records.length],
+                    ['Jumlah Draft (tidak diekspor)', context.draftCount],
                     [],
                     context.headers,
                     ...context.rows
@@ -9401,8 +10489,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: context.headers.length - 1 } }];
                 worksheet['!autofilter'] = {
                     ref: XLSX.utils.encode_range({
-                        s: { r: 4, c: 0 },
-                        e: { r: 4 + context.rows.length, c: context.headers.length - 1 }
+                        s: { r: 5, c: 0 },
+                        e: { r: 5 + context.rows.length, c: context.headers.length - 1 }
                     })
                 };
 
@@ -9435,7 +10523,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 doc.text('REGISTER PASIEN RS AIRAN RAYA', 10, 12);
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8);
-                const detail = `Mesin: ${context.machine} | Tahun: ${context.year} | Bulan: ${context.monthName} | Jenis Perawatan: ${context.careType} | Jumlah: ${context.records.length} pasien`;
+                const detail = `Mesin: ${context.machine} | Tahun: ${context.year} | Bulan: ${context.monthName} | Jenis Perawatan: ${context.careType} | Final: ${context.records.length} | Draft tidak disertakan: ${context.draftCount}`;
                 doc.text(detail, 10, 18);
 
                 doc.autoTable({
@@ -9482,29 +10570,23 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
-            const rows = Array.from(body.querySelectorAll('tr'))
-                .filter(registerRowHasData);
-            if (!rows.length) {
-                return alert('Isi minimal satu baris data pasien.');
-            }
+            const rows = Array.from(body.querySelectorAll('tr')).filter(registerRowHasData);
+            if (!rows.length) return alert('Isi minimal satu baris data pasien.');
 
             const existingRecords = Array.isArray(db.patients) ? db.patients : [];
             const staged = [];
+            let draftCount = 0;
 
-            // Validasi dilakukan terhadap semua baris, tetapi tidak mengubah inputBy
-            // atau menulis ulang baris yang tidak diedit.
             for (const tr of rows) {
                 updateRegisterCalculatedFields(tr);
                 const record = {};
                 registerSheetFields.forEach(field => {
                     record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value?.trim?.() ?? '';
                 });
-                if (!record.nama && !record.rm) continue;
-                if (!record.nama || !record.rm) {
-                    return alert('Setiap baris yang diisi wajib memiliki Nama dan No. RM.');
-                }
-                if (!record.tanggal) {
-                    return alert(`Tanggal wajib diisi untuk pasien ${record.nama}.`);
+
+                if (!isRegisterRecordFinal(record)) {
+                    draftCount++;
+                    continue;
                 }
 
                 const normalizedRM = record.rm.toLowerCase();
@@ -9512,11 +10594,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     item.rm.toLowerCase() === normalizedRM && item.tanggal === record.tanggal
                 );
                 if (duplicateInBatch) {
-                    return alert('No. RM yang sama tidak boleh memiliki dua input pada tanggal yang sama.');
+                    return alert('No. RM yang sama tidak boleh memiliki dua input Final pada tanggal yang sama.');
                 }
 
                 const currentId = String(tr.dataset.recordId || '');
                 const duplicate = existingRecords.find(item =>
+                    isRegisterRecordFinal(item) &&
                     String(item.rm || '').trim().toLowerCase() === normalizedRM &&
                     String(item.mesin || '') === registerMesinTerpilih &&
                     Number(item.tahun || 0) === Number(registerTahunTerpilih) &&
@@ -9532,7 +10615,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             const saved = await saveRegisterNow();
             if (saved) {
-                alert(`${staged.length} data pasien berhasil disimpan.`);
+                const message = `${staged.length} data Final tersimpan. ${draftCount} baris Draft tetap tersimpan otomatis dan tidak masuk laporan Final.`;
+                if (typeof window.showToast === 'function') window.showToast(message);
+                else alert(message);
             }
         }
 
@@ -9725,7 +10810,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             const { r1, r2 } = registerSelectionRange;
             const allRows = Array.from(body.querySelectorAll('tr.register-data-row'));
-            const selectedRows = allRows.slice(Math.max(0, r1), Math.min(allRows.length, r2 + 1));
+            const selectedRows = allRows.filter((row, index) =>
+                index >= Math.max(0, r1) && index <= Math.min(allRows.length - 1, r2) &&
+                !row.hidden && row.style.display !== 'none'
+            );
             const rowsWithData = selectedRows.filter(registerRowHasData);
             if (!rowsWithData.length) {
                 registerSelectionRange = null;
@@ -9765,6 +10853,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 ensureRegisterTrailingRows();
                 applyRegisterCapacityFill();
                 renderRegisterPatientSearch();
+                updateRegisterDraftSummary();
                 updateDashboardPatientCounts();
 
                 if (failedNames.length) {
@@ -9785,8 +10874,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
         }
 
-        // Excel-like keyboard navigation is delegated from the existing sheet body.
-        // It reuses the current selection, undo, clipboard, fill, and autosave mechanisms.
+        // Penanganan keyboard terpusat pada elemen lembar registrasi.
+        // Seleksi, Undo/Redo, clipboard, Fill, dan autosave memakai mekanisme yang sama.
         function registerKeyboardSheetIsActive() {
             const formStep = document.getElementById('registerFormStep');
             return registerPageIsActive() && !!formStep && !formStep.classList.contains('hidden');
@@ -10120,6 +11209,40 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (!sheet || !body || sheet.dataset.clipboardReady === '1') return;
             sheet.dataset.clipboardReady = '1';
 
+            body.addEventListener('click', async event => {
+                const trigger = event.target.closest('.register-row-menu-trigger');
+                if (trigger && body.contains(trigger)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const group = trigger.closest('.register-row-actions');
+                    const willOpen = !group?.classList.contains('is-open');
+                    document.querySelectorAll('.register-row-actions.is-open').forEach(item => {
+                        item.classList.remove('is-open');
+                        item.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
+                    });
+                    if (willOpen && group) {
+                        group.classList.add('is-open');
+                        trigger.setAttribute('aria-expanded', 'true');
+                    }
+                    return;
+                }
+
+                const button = event.target.closest('[data-register-row-action]');
+                if (!button || !body.contains(button)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const row = button.closest('tr.register-data-row');
+                const group = button.closest('.register-row-actions');
+                group?.classList.remove('is-open');
+                group?.querySelector('.register-row-menu-trigger')?.setAttribute('aria-expanded', 'false');
+                if (!row) return;
+                const action = button.dataset.registerRowAction;
+                if (action === 'copy') await copyRegisterPatientRow(button, row);
+                else if (action === 'reload') await reloadRegisterConflictedRow(row);
+                else if (action === 'add') toggleRegisterRowInsertMenu(button, row);
+                else if (action === 'delete') await deleteRegisterSheetRow(button, row);
+            });
+
             document.addEventListener('keydown', event => {
                 if (event.key !== 'Delete' && event.key !== 'Backspace') return;
                 if (!registerSelectionRange) return;
@@ -10136,22 +11259,18 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const isDraggedRange = r1 !== r2 || c1 !== c2;
 
                 if (event.key === 'Backspace') {
-                    if (registerSelectionRange.specialKey) {
-                        event.preventDefault();
-                        event.stopImmediatePropagation();
-                        clearRegisterSelectedCells();
-                        return;
-                    }
-                    // Excel-like Backspace clears selected cell contents. Keep row deletion
-                    // available through the explicit Ctrl+Shift+Backspace shortcut and row menu.
                     event.preventDefault();
                     event.stopImmediatePropagation();
-                    if (event.ctrlKey && event.shiftKey && isDraggedRange) {
+
+                    // Rentang yang dipilih dengan drag menghapus baris yang tercakup.
+                    // Backspace pada satu sel tetap hanya mengosongkan isi sel.
+                    if (isDraggedRange) {
                         deleteRegisterSelectedRows();
-                    } else {
-                        clearRegisterSelectedCells();
-                        registerSelectedCell?.focus();
+                        return;
                     }
+
+                    clearRegisterSelectedCells();
+                    registerSelectedCell?.focus();
                     return;
                 }
 
@@ -10176,7 +11295,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             body.addEventListener('focusin', event => {
                 if (event.target.classList.contains('register-cell')) {
                     if (registerSkipNextFocusUndo) registerSkipNextFocusUndo = false;
-                    else if (!registerUndoLastSnapshot) registerUndoLastSnapshot = getRegisterUndoSnapshot();
+                    registerUndoActiveRow = event.target.closest('tr');
+                    registerUndoLastRowSnapshot = getRegisterUndoRowSnapshot(registerUndoActiveRow);
                     registerKeyboardEditMode = false;
                     registerKeyboardEditCell = event.target;
                     registerKeyboardEditOriginalValue = event.target.value ?? '';
@@ -10254,10 +11374,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             document.addEventListener('mouseup', () => { registerDragStart = null; });
 
             body.addEventListener('input', event => {
-                if (!event.target.classList.contains('register-cell')) return;
+                if (registerUndoRestoring || !event.target.classList.contains('register-cell')) return;
                 const row = event.target.closest('tr');
                 if (!row || row.dataset.deleting === '1') return;
-                const beforeEdit = registerUndoLastSnapshot || getRegisterUndoSnapshot();
+                const beforeRow = registerUndoActiveRow === row && registerUndoLastRowSnapshot
+                    ? registerUndoLastRowSnapshot : getRegisterUndoRowSnapshot(row);
                 const rowIndex = Array.prototype.indexOf.call(body.children, row);
                 const wasData = row.dataset.registerHadData === '1';
                 if (['bbPreHD', 'ufGoal'].includes(event.target.dataset.field)) updateRegisterCalculatedFields(row);
@@ -10265,67 +11386,54 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 markRegisterRowShift(row);
                 const hasData = registerRowHasData(row);
                 row.dataset.registerHadData = hasData ? '1' : '0';
+                updateRegisterRowStatusUI(row);
+                updateRegisterDraftSummary(row);
+                updateRegisterRowSearchText(row);
 
-                // Numbering and capacity colors only need a full pass when row
-                // occupancy changes or the number column itself is edited.
                 if (wasData !== hasData || event.target.dataset.field === 'nomor') {
                     updateRegisterRowNumbers(Math.max(0, rowIndex));
                     if (!wasData && hasData) ensureRegisterTrailingRows(false);
-                    applyRegisterCapacityFill();
+                    applyRegisterCapacityFill(Math.max(0, rowIndex));
                 }
-
-                // With no active filter, row visibility cannot change while typing.
                 if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
-                    queueRegisterPatientSearchRender();
+                    updateRegisterPatientSearchRow(row);
                 }
                 queueRegisterAutoSave();
 
-                let afterEdit;
-                if (Array.isArray(beforeEdit) && beforeEdit.length === body.children.length && rowIndex >= 0) {
-                    afterEdit = beforeEdit.slice();
-                    afterEdit[rowIndex] = getRegisterUndoRowSnapshot(row);
-                } else {
-                    afterEdit = getRegisterUndoSnapshot();
-                }
-                const beforeRow = Array.isArray(beforeEdit) ? beforeEdit[rowIndex] : null;
-                const afterRow = Array.isArray(afterEdit) ? afterEdit[rowIndex] : null;
-                const changed = JSON.stringify(beforeRow) !== JSON.stringify(afterRow) || beforeEdit.length !== afterEdit.length;
-                if (registerUndoTransactionDepth === 0 && changed) pushRegisterUndoState(beforeEdit, true);
-                registerUndoLastSnapshot = afterEdit;
+                const afterRow = getRegisterUndoRowSnapshot(row);
+                if (registerUndoTransactionDepth === 0) pushRegisterUndoRowState(row, beforeRow, afterRow);
+                registerUndoActiveRow = row;
+                registerUndoLastRowSnapshot = afterRow;
             });
 
             body.addEventListener('change', event => {
-                if (!event.target.classList.contains('register-cell')) return;
+                if (registerUndoRestoring || !event.target.classList.contains('register-cell')) return;
                 const row = event.target.closest('tr');
                 if (!row || row.dataset.deleting === '1') return;
+                const beforeRow = registerUndoActiveRow === row && registerUndoLastRowSnapshot
+                    ? registerUndoLastRowSnapshot : getRegisterUndoRowSnapshot(row);
                 markRegisterRowShift(row);
                 const wasData = row.dataset.registerHadData === '1';
                 const hasData = registerRowHasData(row);
                 row.dataset.registerHadData = hasData ? '1' : '0';
+                updateRegisterRowStatusUI(row);
+                updateRegisterDraftSummary(row);
+                updateRegisterRowSearchText(row);
+                const rowIndex = Math.max(0, Array.prototype.indexOf.call(body.children, row));
                 if (wasData !== hasData) {
-                    updateRegisterRowNumbers(Math.max(0, Array.prototype.indexOf.call(body.children, row)));
+                    updateRegisterRowNumbers(rowIndex);
                     if (!wasData && hasData) ensureRegisterTrailingRows(false);
-                    applyRegisterCapacityFill();
+                    applyRegisterCapacityFill(rowIndex);
                 }
                 if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
-                    queueRegisterPatientSearchRender();
+                    updateRegisterPatientSearchRow(row);
                 }
                 queueRegisterAutoSave();
 
-                const beforeChange = registerUndoLastSnapshot || getRegisterUndoSnapshot();
-                const rowIndex = Array.prototype.indexOf.call(body.children, row);
-                let afterChange;
-                if (Array.isArray(beforeChange) && beforeChange.length === body.children.length && rowIndex >= 0) {
-                    afterChange = beforeChange.slice();
-                    afterChange[rowIndex] = getRegisterUndoRowSnapshot(row);
-                } else {
-                    afterChange = getRegisterUndoSnapshot();
-                }
-                const beforeRow = Array.isArray(beforeChange) ? beforeChange[rowIndex] : null;
-                const afterRow = Array.isArray(afterChange) ? afterChange[rowIndex] : null;
-                const changed = JSON.stringify(beforeRow) !== JSON.stringify(afterRow) || beforeChange.length !== afterChange.length;
-                if (registerUndoTransactionDepth === 0 && changed) pushRegisterUndoState(beforeChange, true);
-                registerUndoLastSnapshot = afterChange;
+                const afterRow = getRegisterUndoRowSnapshot(row);
+                if (registerUndoTransactionDepth === 0) pushRegisterUndoRowState(row, beforeRow, afterRow);
+                registerUndoActiveRow = row;
+                registerUndoLastRowSnapshot = afterRow;
             });
 
             body.addEventListener('paste', event => {
@@ -10335,10 +11443,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 registerKeyboardEditMode = false;
                 registerKeyboardEditCell = getRegisterKeyboardCell(event.target) || registerKeyboardEditCell;
                 beginRegisterUndoTransaction();
+                const beforeSnapshot = registerUndoTransactionBefore;
                 try {
                     applyRegisterClipboardText(text, event.target);
                 } finally {
-                    endRegisterUndoTransaction();
+                    endRegisterUndoTransaction({ record: false });
+                    pushRegisterBatchUndoState(beforeSnapshot, registerUndoLastSnapshot);
                 }
             });
 
@@ -10434,23 +11544,59 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
 
 
+        function updateRegisterRowSearchText(tr) {
+            if (!tr) return '';
+            const text = registerSheetFields.map(field =>
+                String(tr.querySelector(`[data-field="${field.key}"]`)?.value || '')
+            ).join(' ').toLowerCase();
+            tr.dataset.registerSearchText = text;
+            tr.dataset.registerHadData = registerRowHasData(tr) ? '1' : '0';
+            return text;
+        }
+
+        function updateRegisterPatientSearchRow(tr) {
+            if (!tr) return;
+            const body = document.getElementById('registerSheetBody');
+            const input = document.getElementById('registerPatientSearch');
+            if (!body || !input) return;
+            const search = input.value.trim().toLowerCase();
+            const text = tr.dataset.registerSearchText || updateRegisterRowSearchText(tr);
+            const isEmpty = tr.dataset.registerHadData !== '1' && !registerRowHasData(tr);
+            const matches = !search || text.includes(search);
+            const shouldShow = (!search && isEmpty) || matches;
+            tr.style.display = shouldShow ? '' : 'none';
+
+            const counter = document.getElementById('registerSearchCount');
+            if (!counter) return;
+            const wasCounted = tr.dataset.registerSearchCounted === '1';
+            const isCounted = !isEmpty && matches;
+            let visible = Number(counter.dataset.visibleCount) || 0;
+            if (wasCounted !== isCounted) visible = Math.max(0, visible + (isCounted ? 1 : -1));
+            tr.dataset.registerSearchCounted = isCounted ? '1' : '0';
+            counter.dataset.visibleCount = String(visible);
+            counter.textContent = search ? `${visible} hasil ditemukan` : '';
+        }
+
         function renderRegisterPatientSearch() {
             if (registerPatientSearchTimer) {
                 clearTimeout(registerPatientSearchTimer);
                 registerPatientSearchTimer = null;
             }
             const body = document.getElementById('registerSheetBody');
-            const search = (document.getElementById('registerPatientSearch')?.value || '').trim().toLowerCase();
+            const input = document.getElementById('registerPatientSearch');
+            const search = (input?.value || '').trim().toLowerCase();
             if (!body) return;
 
             let visible = 0;
             Array.from(body.querySelectorAll('tr')).forEach(tr => {
-                const values = Array.from(tr.querySelectorAll('.register-cell')).map(el => el.value || '');
-                const isEmpty = !values.some(v => String(v).trim() !== '');
-                const matches = !search || values.join(' ').toLowerCase().includes(search);
-                // Keep blank input rows visible only when no search is active.
-                tr.style.display = (!search && isEmpty) || matches ? '' : 'none';
-                if (!isEmpty && matches) visible++;
+                const text = updateRegisterRowSearchText(tr);
+                const isEmpty = tr.dataset.registerHadData !== '1';
+                const matches = !search || text.includes(search);
+                const shouldShow = (!search && isEmpty) || matches;
+                tr.style.display = shouldShow ? '' : 'none';
+                const counted = !isEmpty && matches;
+                tr.dataset.registerSearchCounted = counted ? '1' : '0';
+                if (counted) visible++;
             });
 
             let counter = document.getElementById('registerSearchCount');
@@ -10458,9 +11604,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 counter = document.createElement('span');
                 counter.id = 'registerSearchCount';
                 counter.className = 'text-xs text-gray-500';
-                document.getElementById('registerPatientSearch')?.insertAdjacentElement('afterend', counter);
+                input?.insertAdjacentElement('afterend', counter);
             }
-            counter.textContent = search ? `${visible} hasil ditemukan` : '';
+            if (counter) {
+                counter.dataset.visibleCount = String(visible);
+                counter.textContent = search ? `${visible} hasil ditemukan` : '';
+            }
         }
 
 
@@ -10965,7 +12114,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const rm = String(p?.rm || '').trim();
                 const machineValid = p?.mesin === 'Nipro' || p?.mesin === 'Fresenius';
                 const dateText = String(p?.tanggal || p?.tgl || '').trim().slice(0, 10);
-                return !!name && !!rm && machineValid && /^\d{4}-\d{2}-\d{2}$/.test(dateText);
+                return !!name && !!rm && machineValid && /^\d{4}-\d{2}-\d{2}$/.test(dateText) && isRegisterRecordFinal(p);
             };
             const todayRecords = records.filter(p => isValidRegisterVisit(p) &&
                 String(p.tanggal || p.tgl).slice(0, 10) === todayKey);
@@ -11070,7 +12219,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             refreshSelect2('#editLmbPerawat', { placeholder: '-- Cari Pegawai --', allowClear: true, width: '100%', dropdownParent: $('#modalEditLembur') }, selectState.editLmbPerawat);
             refreshSelect2('#editJdwPerawat', { placeholder: '-- Pilih Pegawai PJ --', allowClear: true, width: '100%', dropdownParent: $('#modalEditJadwal') }, selectState.editJdwPerawat);
 
-            let optPsn = '<option value="">-- Pilih --</option>' + db.patients.map(p => `<option value="${p.id}">${p.nama} (${p.rm})</option>`).join('');
+            let optPsn = '<option value="">-- Pilih --</option>' + db.patients.filter(isSelectablePatientRecord).map(p => `<option value="${p.id}">${p.nama} (${p.rm})</option>`).join('');
             document.getElementById('jdwPasien').innerHTML = optPsn; 
             document.getElementById('editJdwPasien').innerHTML = optPsn; 
             
@@ -11081,7 +12230,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (wants('perawat')) document.getElementById('listPerawat').innerHTML = db.nurses.map(n => `<tr><td class="p-4 font-medium">${n.nama}</td><td class="p-4 text-gray-500">${n.nik}</td><td class="p-4"><span class="bg-indigo-50 text-indigo-700 px-2 py-1 rounded text-xs">${n.jabatan}</span></td><td class="p-4 text-gray-600">${n.pendidikan || '-'}</td><td class="p-4 text-center"><button onclick="editPerawat('${n.id}')" class="text-brand-blue bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mr-2 transition"><i class="fas fa-edit"></i></button><button onclick="hapusPerawat('${n.id}')" class="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition"><i class="fas fa-trash"></i></button></td></tr>`).join('') || '<tr><td colspan="5" class="p-8 text-center text-gray-400">Belum ada data pegawai Dialisis</td></tr>';
             
             let isAdminOrKaTim = (currentUser.role === 'Admin' || currentUser.role === 'Ka Tim');
-            if (wants('pasien')) document.getElementById('listPasien').innerHTML = db.patients.map(p => {
+            if (wants('pasien')) document.getElementById('listPasien').innerHTML = db.patients.filter(isSelectablePatientRecord).map(p => {
                 let btnAction = isAdminOrKaTim ? `<button onclick="editPasien('${p.id}')" class="text-brand-blue bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mr-2 transition"><i class="fas fa-edit"></i></button><button onclick="hapusPasien('${p.id}')" class="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition"><i class="fas fa-trash"></i></button>` : `<span class="text-gray-300">-</span>`;
                 return `<tr><td class="p-4 font-semibold text-brand-dark">${p.rm}</td><td class="p-4">${p.nama} <div class="text-[11px] text-gray-400 font-medium mt-0.5"><i class="fas fa-ruler-vertical"></i> ${p.tinggi||'-'} cm &nbsp;&nbsp;|&nbsp;&nbsp; <i class="fas fa-birthday-cake"></i> ${p.umur||'-'} Thn</div></td><td class="p-4 text-gray-600">${p.diag}</td><td class="p-4 font-medium text-blue-600">${p.bb} Kg</td><td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">${p.jadwal}</span></td><td class="p-4">${p.status === 'Aktif' ? '<span class="text-emerald-600 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> Aktif</span>' : '<span class="text-gray-400 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> '+p.status+'</span>'}</td><td class="p-4 text-center">${btnAction}</td></tr>`;
             }).join('') || '<tr><td colspan="7" class="p-8 text-center text-gray-400">Belum ada data</td></tr>';
@@ -11200,7 +12349,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             });
             // Tabel jadwal ringkas dashboard dihilangkan; pengelolaan jadwal utama tetap tersedia.
             
-            let notifs = ''; if(!db.patients.length) notifs += '<li class="text-rose-500 bg-rose-50 p-3 rounded-lg border border-rose-100 flex items-start gap-3"><i class="fas fa-exclamation-circle mt-0.5"></i> <span>Master Data Pasien kosong. Silakan isi terlebih dahulu.</span></li>'; db.sessions.filter(s => s.tgl === today).slice(-3).reverse().forEach(s => { let nama = "-"; if(s.isManualSesi){nama = s.namaManual;} else if(s.patientId.startsWith('manual_')) { let j = db.schedules.find(x => x.id === s.patientId.replace('manual_', '')); if(j) nama = j.nama; } else { let p = db.patients.find(x => x.id === s.patientId); if(p) nama = p.nama; } notifs += `<li class="text-brand-dark bg-emerald-50 p-3 rounded-lg border border-emerald-100 flex items-start gap-3"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> <div>Sesi HD <span class="font-bold">${nama}</span> telah berhasil diinput ke sistem.</div></li>`; }); document.getElementById('notificationList').innerHTML = notifs || '<li class="text-gray-400 text-center italic py-4">Tidak ada notifikasi baru.</li>';
+            let notifs = ''; if(!db.patients.some(isSelectablePatientRecord)) notifs += '<li class="text-rose-500 bg-rose-50 p-3 rounded-lg border border-rose-100 flex items-start gap-3"><i class="fas fa-exclamation-circle mt-0.5"></i> <span>Master Data Pasien kosong. Silakan isi terlebih dahulu.</span></li>'; db.sessions.filter(s => s.tgl === today).slice(-3).reverse().forEach(s => { let nama = "-"; if(s.isManualSesi){nama = s.namaManual;} else if(s.patientId.startsWith('manual_')) { let j = db.schedules.find(x => x.id === s.patientId.replace('manual_', '')); if(j) nama = j.nama; } else { let p = db.patients.find(x => x.id === s.patientId); if(p) nama = p.nama; } notifs += `<li class="text-brand-dark bg-emerald-50 p-3 rounded-lg border border-emerald-100 flex items-start gap-3"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> <div>Sesi HD <span class="font-bold">${nama}</span> telah berhasil diinput ke sistem.</div></li>`; }); document.getElementById('notificationList').innerHTML = notifs || '<li class="text-gray-400 text-center italic py-4">Tidak ada notifikasi baru.</li>';
             }
         }
 
