@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistem Dialisis | RS Airan Raya</title>
+    <!-- Revision: 2026-12-10 performance optimization (JavaScript, selection, rendering, diagnostics). -->
     
     <link rel="icon" type="image/png" sizes="32x32" href="airanraya.png">
     <link rel="icon" type="image/png" sizes="192x192" href="airanraya.png">
@@ -658,7 +659,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         .register-input-by-cell [data-register-account] { display: inline-block; max-width: 125px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
         .register-row-actions-menu button.register-row-reload { display: none !important; }
         .register-row-actions-menu button.register-row-reload.is-visible { display: flex !important; }
-        .register-sheet tbody tr { height: var(--register-row-height, 42px); }
+        .register-sheet tbody tr {
+            height: var(--register-row-height, 42px) !important;
+            min-height: var(--register-row-height, 42px) !important;
+        }
         .register-sheet td input, .register-sheet td select { background-color: var(--register-cell-color, #ffffff); }
         .register-sheet { margin-left: 39px; }
         .register-number-cell { position: relative; }
@@ -1079,6 +1083,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         .register-sheet .register-cell::placeholder { color: transparent !important; opacity: 0 !important; }
         .register-fill-handle { border-radius: 1px; box-shadow: 0 0 0 1px rgba(15,118,110,.25); }
         .register-sheet select.register-cell option[value=""] { color: transparent !important; }
+        .register-sheet th { background: var(--register-header-color, #eaf2f8) !important; }
+        .register-sheet th,
+        .register-sheet .register-cell { font-size: var(--register-font-size, 12px) !important; }
         /* Hanya Admin yang melihat dan dapat menggunakan pengatur lebar kolom */
         body:not(.register-admin) .register-column-resizer { display: none !important; pointer-events: none !important; }
 
@@ -4969,6 +4976,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
         function syncStartPatientsNode() {
+            const loadStartedAt = registerPerfNow();
             const name = 'patients';
             if (syncNodes[name] && !syncNodes[name].error) return syncNodes[name].promise;
             const previous = syncNodes[name];
@@ -5001,6 +5009,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 const firebaseKey = String(snapshot?.key || '');
                 if (!firebaseKey) return;
                 if (type === 'child_added' && initialKeys.has(firebaseKey)) return;
+                if (type === 'child_added') registerPerformanceMetrics.patientChildEvents.added++;
+                else if (type === 'child_changed') registerPerformanceMetrics.patientChildEvents.changed++;
+                else if (type === 'child_removed') registerPerformanceMetrics.patientChildEvents.removed++;
                 if (type === 'child_removed') {
                     initialKeys.delete(firebaseKey);
                     removePatientRecordByFirebaseKey(firebaseKey);
@@ -5048,6 +5059,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (syncNodes[name] !== entry || settled) return;
                 const initialValue = snapshot.val();
                 const initialRecords = mapFirebaseCollectionRecords(initialValue);
+                registerPerformanceMetrics.patientInitialLoadMs = registerPerfNow() - loadStartedAt;
+                registerPerformanceMetrics.patientInitialCount = initialRecords.length;
                 db.patients = initialRecords;
                 rebuildPatientIndexes(initialRecords);
                 initialKeys = new Set(initialRecords.map(record => String(record._firebaseKey || '')).filter(Boolean));
@@ -5135,6 +5148,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function syncFlush() {
             syncRenderTimer = null;
             const changed = new Set(syncChanged); syncChanged.clear();
+            if (changed.has('patients')) registerPerformanceMetrics.patientSyncFlushCount++;
             if (!syncBootChecked) {
                 if (syncNodes.users?.error || syncNodes.systemSettings?.error) { syncLoading('Akun atau konfigurasi belum tersedia. Coba lagi.', true); return; }
                 syncCheckBootstrap();
@@ -7823,8 +7837,91 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             { key: 'tinggiBadan', type: 'number', placeholder: 'TB (cm)', width: 90 }
         ];
 
+        // Cache stable cell references per row. A row's input elements are not
+        // replaced during ordinary editing, so repeated selector scans are unnecessary.
+        const registerRowCellCache = new WeakMap();
+        function getRegisterRowCellCache(row) {
+            if (!row) return null;
+            let cache = registerRowCellCache.get(row);
+            if (cache) return cache;
+
+            const cells = Array.from(row.querySelectorAll('.register-cell'));
+            const byField = Object.create(null);
+            const indexByCell = new Map();
+            cells.forEach((cell, index) => {
+                const key = String(cell.dataset.field || '');
+                if (key) byField[key] = cell;
+                indexByCell.set(cell, index);
+                if (cell.__registerLastProcessedValue === undefined) {
+                    cell.__registerLastProcessedValue = String(cell.value ?? '');
+                }
+            });
+            const inputByCell = row.querySelector('td.register-input-by-cell');
+            cache = {
+                cells,
+                byField,
+                indexByCell,
+                actionCell: row.querySelector('td.register-action-cell'),
+                inputByCell,
+                accountLabel: inputByCell?.querySelector('[data-register-account]') || null
+            };
+            registerRowCellCache.set(row, cache);
+            return cache;
+        }
+
+        function getRegisterRowCell(row, fieldKey) {
+            return getRegisterRowCellCache(row)?.byField[fieldKey] || null;
+        }
+
+        function getRegisterRowIndex(row, body = document.getElementById('registerSheetBody')) {
+            if (!row || !body || row.parentElement !== body) return -1;
+            const index = row.sectionRowIndex;
+            return Number.isInteger(index) && index >= 0
+                ? index
+                : Array.prototype.indexOf.call(body.children, row);
+        }
+
+        const registerPerfNow = () => typeof performance !== 'undefined' && typeof performance.now === 'function'
+            ? performance.now() : Date.now();
+        const registerPerformanceMetrics = {
+            startedAt: registerPerfNow(),
+            patientInitialLoadMs: null,
+            patientInitialCount: 0,
+            patientChildEvents: { added: 0, changed: 0, removed: 0 },
+            patientSyncFlushCount: 0,
+            registerRenderCount: 0,
+            registerRenderTotalMs: 0,
+            registerReconcileCount: 0,
+            registerReconcileTotalMs: 0,
+            registerInputCount: 0,
+            registerInputTotalMs: 0,
+            registerSelectionCount: 0,
+            registerSelectionTotalMs: 0
+        };
+        window.getRegisterPerformanceDiagnostics = function () {
+            const m = registerPerformanceMetrics;
+            return {
+                uptimeMs: Math.round(registerPerfNow() - m.startedAt),
+                patientInitialLoadMs: m.patientInitialLoadMs === null ? null : Math.round(m.patientInitialLoadMs),
+                patientInitialCount: m.patientInitialCount,
+                patientChildEvents: { ...m.patientChildEvents },
+                patientSyncFlushCount: m.patientSyncFlushCount,
+                registerRenderCount: m.registerRenderCount,
+                registerRenderAverageMs: m.registerRenderCount ? Number((m.registerRenderTotalMs / m.registerRenderCount).toFixed(2)) : 0,
+                registerReconcileCount: m.registerReconcileCount,
+                registerReconcileAverageMs: m.registerReconcileCount ? Number((m.registerReconcileTotalMs / m.registerReconcileCount).toFixed(2)) : 0,
+                registerInputCount: m.registerInputCount,
+                registerInputAverageMs: m.registerInputCount ? Number((m.registerInputTotalMs / m.registerInputCount).toFixed(3)) : 0,
+                registerSelectionCount: m.registerSelectionCount,
+                registerSelectionAverageMs: m.registerSelectionCount ? Number((m.registerSelectionTotalMs / m.registerSelectionCount).toFixed(3)) : 0
+            };
+        };
+
         let registerSelectedCell = null;
         let registerSelectionRange = null;
+        let registerSelectionFillHandle = null;
+        let registerSelectionFrameId = null;
+        let registerPendingSelection = null;
         let registerDragStart = null;
         let registerFillSource = null;
         let registerIsFilling = false;
@@ -7912,23 +8009,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             table.style.setProperty('--register-header-color', header);
             table.style.setProperty('--register-border-color', border);
 
-            table.querySelectorAll('thead th').forEach(el => {
-                el.style.setProperty('background-color', header, 'important');
-                el.style.setProperty('border-color', border, 'important');
-                el.style.setProperty('font-size', font + 'px', 'important');
-            });
-            table.querySelectorAll('tbody td').forEach(td => {
-                td.style.setProperty('border-color', border, 'important');
-                td.querySelectorAll('.register-cell').forEach(input => {
-                    input.style.setProperty('font-size', font + 'px', 'important');
-                    input.style.setProperty('border-color', border, 'important');
-                });
-            });
+            // Header, cell font, and borders are driven by CSS variables. Avoid
+            // walking every row/cell and writing inline styles on each render.
             if (typeof window.applyRegisterRowHeight === 'function') {
                 window.applyRegisterRowHeight(row);
             } else {
                 table.style.setProperty('--register-row-height', row + 'px');
-                table.querySelectorAll('tbody tr').forEach(el => el.style.setProperty('height', row + 'px', 'important'));
             }
         }
 
@@ -8076,18 +8162,20 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         function updateRegisterCalculatedFields(row) {
             if (!row) return;
-            const preCell = row.querySelector('[data-field="bbPreHD"]');
-            const ufCell = row.querySelector('[data-field="ufGoal"]');
-            const postCell = row.querySelector('[data-field="bbPostHD"]');
+            const preCell = getRegisterRowCell(row, 'bbPreHD');
+            const ufCell = getRegisterRowCell(row, 'ufGoal');
+            const postCell = getRegisterRowCell(row, 'bbPostHD');
             if (!preCell || !ufCell || !postCell) return;
             const bbPre = parseRegisterNumericValue(preCell.value);
             const ufMl = parseRegisterNumericValue(ufCell.value);
             if (!Number.isFinite(bbPre) || !Number.isFinite(ufMl) || bbPre < 0 || ufMl < 0) {
                 postCell.value = '';
+                postCell.__registerLastProcessedValue = '';
                 return;
             }
             const bbPost = Math.max(0, bbPre - (ufMl / 1000));
             postCell.value = Number(bbPost.toFixed(2)).toString();
+            postCell.__registerLastProcessedValue = String(postCell.value ?? '');
             postCell.title = 'Dihitung otomatis: BB Pre HD − (UF Goal ÷ 1.000).';
         }
 
@@ -8111,16 +8199,19 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             inputByCell.appendChild(accountLabel);
             inputByCell.title = record.inputBy ? `Terakhir diinput oleh ${record.inputBy}` : 'Belum ada informasi akun penginput';
             tr.appendChild(inputByCell);
-            updateRegisterCalculatedFields(tr);
             const actionCell = document.createElement('td');
             actionCell.className = 'register-action-cell';
-            tr.children[0]?.insertAdjacentElement('beforebegin', actionCell);
-            if (!registerRowHasData(tr)) {
+            tr.insertBefore(actionCell, tr.firstChild);
+            const rowCache = getRegisterRowCellCache(tr);
+            updateRegisterCalculatedFields(tr);
+            const hasData = registerRowHasData(tr);
+            if (!hasData) {
                 tr.classList.add('register-empty-row');
-                tr.querySelectorAll('td, .register-cell').forEach(el => el.style.setProperty('background-color', '#ffffff', 'important'));
+                Array.from(tr.cells).forEach(el => el.style.setProperty('background-color', '#ffffff', 'important'));
+                rowCache.cells.forEach(el => el.style.setProperty('background-color', '#ffffff', 'important'));
             }
-            const numberCell = tr.children[0];
-            const actionCellTarget = tr.querySelector('.register-action-cell');
+            const numberCell = rowCache.actionCell;
+            const actionCellTarget = rowCache.actionCell;
             if (numberCell) numberCell.classList.add('register-number-cell');
             if (actionCellTarget) {
                 const actionGroup = document.createElement('div');
@@ -8169,7 +8260,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         }
                         return;
                     }
-                    const cell = tr.querySelector(`[data-field="${key}"]`);
+                    const cell = rowCache.byField[key];
                     const td = cell?.closest('td');
                     if (td && cell) {
                         td.style.setProperty('background-color', normalized, 'important');
@@ -8179,14 +8270,18 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     }
                 });
             }
-            tr.dataset.registerHadData = registerRowHasData(tr) ? '1' : '0';
-            updateRegisterRowSearchText(tr);
-            updateRegisterRowStatusUI(tr);
+            tr.dataset.registerHadData = hasData ? '1' : '0';
+            updateRegisterRowSearchText(tr, hasData);
+            updateRegisterRowStatusUI(tr, hasData);
             return tr;
         }
 
         function registerRowHasData(tr) {
-            return Array.from(tr.querySelectorAll('.register-cell')).some(el => String(el.value || '').trim() !== '');
+            const cells = getRegisterRowCellCache(tr)?.cells || [];
+            for (const cell of cells) {
+                if (String(cell.value || '').trim() !== '') return true;
+            }
+            return false;
         }
 
         function isValidRegisterDateValue(value) {
@@ -8222,32 +8317,35 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         function getRegisterRowStatus(tr) {
             return getRegisterRecordStatus({
-                nama: tr?.querySelector('[data-field="nama"]')?.value,
-                rm: tr?.querySelector('[data-field="rm"]')?.value,
-                tanggal: tr?.querySelector('[data-field="tanggal"]')?.value
+                nama: getRegisterRowCell(tr, 'nama')?.value,
+                rm: getRegisterRowCell(tr, 'rm')?.value,
+                tanggal: getRegisterRowCell(tr, 'tanggal')?.value
             });
         }
 
-        function updateRegisterRowStatusUI(tr) {
+        function updateRegisterRowStatusUI(tr, hasData = undefined, rowStatus = null) {
             if (!tr) return;
-            const hasData = registerRowHasData(tr);
-            const status = hasData ? getRegisterRowStatus(tr) : { status: 'empty', missing: [] };
+            const hasRowData = hasData === undefined ? registerRowHasData(tr) : hasData;
+            const status = rowStatus || (hasRowData ? getRegisterRowStatus(tr) : { status: 'empty', missing: [] });
             tr.dataset.registerStatus = status.status;
-            const account = tr.querySelector('[data-register-account]');
-            if (account && tr.dataset.inputBy) account.textContent = tr.dataset.inputBy;
+            const account = getRegisterRowCellCache(tr)?.accountLabel;
+            if (account && tr.dataset.inputBy && account.textContent !== tr.dataset.inputBy) {
+                account.textContent = tr.dataset.inputBy;
+            }
             tr.classList.toggle('register-row-draft', status.status === 'draft');
         }
 
         const registerDraftSummaryCounts = { final: 0, draft: 0, initialized: false };
 
-        function updateRegisterDraftSummary(changedRow = null) {
+        function updateRegisterDraftSummary(changedRow = null, hasData = undefined, rowStatus = null) {
             const summary = document.getElementById('registerDraftSummary');
             const body = document.getElementById('registerSheetBody');
             if (!summary || !body) return;
 
             if (changedRow && registerDraftSummaryCounts.initialized) {
                 const previousStatus = changedRow.dataset.registerCountedStatus || 'empty';
-                const nextStatus = registerRowHasData(changedRow) ? getRegisterRowStatus(changedRow).status : 'empty';
+                const hasRowData = hasData === undefined ? registerRowHasData(changedRow) : hasData;
+                const nextStatus = hasRowData ? (rowStatus || getRegisterRowStatus(changedRow)).status : 'empty';
                 if (previousStatus !== nextStatus) {
                     if (previousStatus === 'final') registerDraftSummaryCounts.final = Math.max(0, registerDraftSummaryCounts.final - 1);
                     if (previousStatus === 'draft') registerDraftSummaryCounts.draft = Math.max(0, registerDraftSummaryCounts.draft - 1);
@@ -8257,12 +8355,13 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 changedRow.dataset.registerCountedStatus = nextStatus;
             } else {
                 let finalCount = 0, draftCount = 0;
-                Array.from(body.querySelectorAll('tr.register-data-row')).forEach(tr => {
+                for (const tr of body.children) {
+                    if (!tr.classList.contains('register-data-row')) continue;
                     const status = registerRowHasData(tr) ? getRegisterRowStatus(tr).status : 'empty';
                     tr.dataset.registerCountedStatus = status;
                     if (status === 'final') finalCount++;
                     else if (status === 'draft') draftCount++;
-                });
+                }
                 registerDraftSummaryCounts.final = finalCount;
                 registerDraftSummaryCounts.draft = draftCount;
                 registerDraftSummaryCounts.initialized = true;
@@ -8290,9 +8389,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         }
 
         function renderRegisterSheetRows() {
+            const perfStart = registerPerfNow();
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
             const records = getRegisterSheetPeriodRecords();
+            clearRegisterSelectionClasses(registerSelectionRange);
+            removeRegisterSelectionFillHandle();
+            registerSelectionRange = null;
+            registerSelectedCell = null;
             const fragment = document.createDocumentFragment();
             records.forEach(record => fragment.appendChild(createRegisterSheetRow(record)));
             const emptyRows = Math.max(1, 1 - records.length);
@@ -8306,6 +8410,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             syncRegisterUndoBaseline();
             setRegisterSaveStatus('saved', 'Data register dimuat — belum ada perubahan lokal');
             updateRegisterDraftSummary();
+            registerPerformanceMetrics.registerRenderCount++;
+            registerPerformanceMetrics.registerRenderTotalMs += registerPerfNow() - perfStart;
         }
 
         function registerSheetCanReconcile() {
@@ -8328,6 +8434,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function reconcileRegisterSheetRows() {
             const body = document.getElementById('registerSheetBody');
             if (!body || !registerSheetCanReconcile()) return false;
+            const perfStart = registerPerfNow();
 
             const records = getRegisterSheetPeriodRecords();
             const rowsByKey = new Map();
@@ -8393,6 +8500,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (scrollContainer) scrollContainer.scrollTop = scrollTop;
 
             if (changed) {
+                clearRegisterSelectionClasses(registerSelectionRange);
+                removeRegisterSelectionFillHandle();
                 registerSelectionRange = null;
                 registerSelectedCell = null;
                 updateRegisterRowNumbers();
@@ -8402,6 +8511,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             }
             updateRegisterDraftSummary();
             registerSheetNeedsReconcile = false;
+            registerPerformanceMetrics.registerReconcileCount++;
+            registerPerformanceMetrics.registerReconcileTotalMs += registerPerfNow() - perfStart;
             return changed;
         }
 
@@ -8417,7 +8528,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             const machine = String(registerMesinTerpilih || '').trim().toLowerCase();
             const palette = ['#FFF2B2','#DCEBFF','#DDF3DF','#FCE0E8','#E9E0FF','#FFE5CC','#D5F2F0','#F4E4C8','#E1E8F0','#F3DDF5','#E8F0C9','#FFDDE0','#D8E8E8','#F7E2D0','#E3E0D2'];
             const enabled = machine === 'nipro' || machine === 'fresenius';
-            const rows = Array.from(body.querySelectorAll('tr.register-data-row'));
+            const rows = Array.from(body.children).filter(row => row.classList.contains('register-data-row'));
             let start = Math.max(0, Math.min(rows.length, Number(startAtIndex) || 0));
             let groupIndex = -1;
             let activeColor = '';
@@ -8438,12 +8549,13 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             for (let index = start; index < rows.length; index++) {
                 const tr = rows[index];
                 const hasData = registerRowHasData(tr);
-                const number = String(tr.querySelector('[data-field="nomor"]')?.value || '').trim();
+                const number = String(getRegisterRowCell(tr, 'nomor')?.value || '').trim();
                 if (hasData && (number === '1' || groupIndex < 0)) {
                     groupIndex++;
                     activeColor = palette[groupIndex % palette.length];
                 }
-                tr.querySelectorAll('td:not(.register-action-cell):not(.register-input-by-cell), .register-cell').forEach(cell => {
+                const rowCache = getRegisterRowCellCache(tr);
+                const applyCapacityStyle = cell => {
                     if (cell.dataset.fillColor) {
                         cell.style.setProperty('background-color', cell.dataset.fillColor, 'important');
                         return;
@@ -8455,11 +8567,17 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     }
                     cell.style.setProperty('background-color', activeColor, 'important');
                     cell.dataset.autoCapacityFill = '1';
-                });
+                };
+                for (const td of tr.cells) {
+                    if (!td.classList.contains('register-action-cell') && !td.classList.contains('register-input-by-cell')) {
+                        applyCapacityStyle(td);
+                    }
+                }
+                rowCache.cells.forEach(applyCapacityStyle);
                 if (hasData && enabled && activeColor) {
                     tr.dataset.capacityGroup = String(groupIndex + 1);
                     tr.dataset.capacityColorIndex = String(groupIndex);
-                    const account = tr.querySelector('td.register-input-by-cell');
+                    const account = rowCache.inputByCell;
                     if (account && !account.dataset.fillColor) account.style.setProperty('background-color', activeColor, 'important');
                 } else {
                     delete tr.dataset.capacityGroup;
@@ -8809,6 +8927,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 }
 
                 tr.remove();
+                removeRegisterSelectionFillHandle();
                 registerSelectionRange = null;
                 registerSelectedCell = null;
                 ensureRegisterTrailingRows();
@@ -8830,12 +8949,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function updateRegisterRowNumbers(startAtIndex = 0) {
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
-            const rows = Array.from(body.querySelectorAll('tr'));
+            const rows = body.children;
             const start = Math.max(0, Math.min(rows.length, Number(startAtIndex) || 0));
             let nextNumber = 1;
 
             for (let index = 0; index < start; index++) {
-                const numberCell = rows[index].querySelector('[data-field="nomor"]');
+                const numberCell = getRegisterRowCell(rows[index], 'nomor');
                 const current = String(numberCell?.value || '').trim();
                 if (current !== '') {
                     const number = Number(current);
@@ -8845,7 +8964,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             for (let index = start; index < rows.length; index++) {
                 const tr = rows[index];
-                const numberCell = tr.querySelector('[data-field="nomor"]');
+                const numberCell = getRegisterRowCell(tr, 'nomor');
                 if (!numberCell) continue;
                 const current = String(numberCell.value || '').trim();
                 const hasPatientData = tr.dataset.registerHadData === '1' || registerRowHasData(tr);
@@ -8854,7 +8973,10 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     if (Number.isFinite(number) && number > 0) nextNumber = number + 1;
                     continue;
                 }
-                if (hasPatientData) numberCell.value = String(nextNumber++);
+                if (hasPatientData) {
+                    numberCell.value = String(nextNumber++);
+                    numberCell.__registerLastProcessedValue = String(numberCell.value ?? '');
+                }
             }
         }
 
@@ -8902,7 +9024,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (!tr) return;
             tr.dataset.shiftColor = color;
             if (label) tr.dataset.shiftLabel = label;
-            tr.querySelectorAll('td, .register-cell').forEach(el => {
+            const rowCache = getRegisterRowCellCache(tr);
+            Array.from(tr.cells).forEach(el => {
+                if (!el.dataset.fillColor) el.style.setProperty('background-color', color, 'important');
+            });
+            rowCache.cells.forEach(el => {
                 if (!el.dataset.fillColor) el.style.setProperty('background-color', color, 'important');
             });
             tr.title = label || '';
@@ -8913,24 +9039,28 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             return String(currentUser.nama || currentUser.name || currentUser.username || '').trim();
         }
 
-        function markRegisterRowShift(tr) {
+        function markRegisterRowShift(tr, options = {}) {
             if (!tr) return;
             tr.dataset.dirty = '1';
             tr.dataset.editVersion = String((Number(tr.dataset.editVersion) || 0) + 1);
-            if (!registerRowHasData(tr)) return;
+            const hasData = options.hasData === undefined ? registerRowHasData(tr) : options.hasData;
+            if (!hasData) return;
             tr.classList.remove('register-empty-row');
 
             // Catat akun aktif sebagai penginput/terakhir mengubah baris.
             const account = getRegisterInputAccount();
             if (account) {
                 tr.dataset.inputBy = account;
-                const accountCell = tr.querySelector('.register-input-by-cell');
-                const accountLabel = accountCell?.querySelector('[data-register-account]');
-                if (accountLabel) accountLabel.textContent = account;
-                if (accountCell) accountCell.title = `Terakhir diinput oleh ${account}`;
+                const rowCache = getRegisterRowCellCache(tr);
+                if (rowCache.accountLabel && rowCache.accountLabel.textContent !== account) {
+                    rowCache.accountLabel.textContent = account;
+                }
+                if (rowCache.inputByCell) rowCache.inputByCell.title = `Terakhir diinput oleh ${account}`;
             }
 
-            updateRegisterRowStatusUI(tr);
+            if (!options.skipStatusUpdate) {
+                updateRegisterRowStatusUI(tr, hasData, options.rowStatus || null);
+            }
             if (tr.dataset.shiftColor) return;
             const shift = getRegisterShiftInfo();
             tr.dataset.shiftColor = shift.color;
@@ -8951,8 +9081,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function getRegisterUndoRowSnapshot(tr) {
             if (!tr) return null;
             const record = {};
+            const rowCache = getRegisterRowCellCache(tr);
             registerSheetFields.forEach(field => {
-                record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value ?? '';
+                record[field.key] = rowCache.byField[field.key]?.value ?? '';
             });
             record.id = tr.dataset.recordId || '';
             record.firebaseKey = tr.dataset.firebaseKey || '';
@@ -8961,13 +9092,13 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             record.inputTime = tr.dataset.inputTime || '';
             record.inputBy = tr.dataset.inputBy || '';
             record.cellFillColors = {};
-            tr.querySelectorAll('.register-cell').forEach(cell => {
-                const td = cell.closest('td');
+            rowCache.cells.forEach(cell => {
+                const td = cell.parentElement;
                 const fill = cell.dataset.fillColor || td?.dataset.fillColor || '';
                 if (fill && /^#[0-9a-f]{6}$/i.test(fill)) record.cellFillColors[cell.dataset.field] = fill;
             });
-            const actionFill = tr.querySelector('td.register-action-cell')?.dataset.fillColor;
-            const inputByFill = tr.querySelector('td.register-input-by-cell')?.dataset.fillColor;
+            const actionFill = rowCache.actionCell?.dataset.fillColor;
+            const inputByFill = rowCache.inputByCell?.dataset.fillColor;
             if (actionFill && /^#[0-9a-f]{6}$/i.test(actionFill)) record.cellFillColors.__action = actionFill;
             if (inputByFill && /^#[0-9a-f]{6}$/i.test(inputByFill)) record.cellFillColors.__inputBy = inputByFill;
             record.manualFill = tr.dataset.manualFill || '';
@@ -8977,7 +9108,25 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function getRegisterUndoSnapshot() {
             const body = document.getElementById('registerSheetBody');
             if (!body) return null;
-            return Array.from(body.querySelectorAll('tr')).map(getRegisterUndoRowSnapshot);
+            return Array.from(body.children).map(getRegisterUndoRowSnapshot);
+        }
+
+        function registerUndoRowSnapshotsEqual(a, b) {
+            if (a === b) return true;
+            if (!a || !b) return false;
+            for (const field of registerSheetFields) {
+                if (String(a[field.key] ?? '') !== String(b[field.key] ?? '')) return false;
+            }
+            for (const key of ['id', 'firebaseKey', 'shiftLabel', 'shiftColor', 'inputTime', 'inputBy', 'manualFill']) {
+                if (String(a[key] ?? '') !== String(b[key] ?? '')) return false;
+            }
+            const aColors = a.cellFillColors || {};
+            const bColors = b.cellFillColors || {};
+            const aKeys = Object.keys(aColors);
+            const bKeys = Object.keys(bColors);
+            if (aKeys.length !== bKeys.length) return false;
+            for (const key of aKeys) if (aColors[key] !== bColors[key]) return false;
+            return true;
         }
 
         function pushRegisterUndoState(snapshotOverride = null, force = false) {
@@ -8993,7 +9142,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
         function pushRegisterUndoRowState(row, before, after) {
             if (registerUndoRestoring || registerUndoTransactionDepth > 0 || !row || !before || !after) return;
-            if (JSON.stringify(before) === JSON.stringify(after)) return;
+            if (registerUndoRowSnapshotsEqual(before, after)) return;
             const body = document.getElementById('registerSheetBody');
             const action = {
                 type: 'row',
@@ -9407,6 +9556,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 item.wasRestoredByRedo = direction === 'redo' && !!item.isNew;
             }
 
+            removeRegisterSelectionFillHandle();
             registerSelectionRange = null;
             registerSelectedCell = null;
             registerKeyboardEditCell = null;
@@ -9506,6 +9656,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     updateRegisterDraftSummary();
                     renderRegisterPatientSearch();
                     updateDashboardPatientCounts();
+                    removeRegisterSelectionFillHandle();
                     registerSelectionRange = null;
                     registerSelectedCell = null;
                     registerKeyboardEditCell = null;
@@ -9662,6 +9813,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             });
             if (!fragment.childNodes.length) fragment.appendChild(createRegisterSheetRow());
             body.replaceChildren(fragment);
+            removeRegisterSelectionFillHandle();
             registerUndoRestoring = false;
             registerUndoActiveRow = null;
             registerUndoLastRowSnapshot = null;
@@ -10112,7 +10264,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
             try {
                 // Build write jobs only from dirty rows and new draft/final rows.
-                const candidates = Array.from(body.querySelectorAll('tr[data-dirty="1"], tr:not([data-original-record])'));
+                const candidates = Array.from(body.children).filter(tr =>
+                    tr.dataset.dirty === '1' || !tr.dataset.originalRecord
+                );
                 candidates.forEach(tr => {
                     if (tr.dataset.deleting !== '1' && !tr.dataset.recordId &&
                         !tr.dataset.originalRecord && !registerRowHasData(tr)) {
@@ -10123,8 +10277,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
                 rows.forEach(tr => {
                     const record = {};
+                    const rowCache = getRegisterRowCellCache(tr);
                     registerSheetFields.forEach(field => {
-                        record[field.key] = tr.querySelector(`[data-field="${field.key}"]`)?.value?.trim?.() ?? '';
+                        record[field.key] = rowCache.byField[field.key]?.value?.trim?.() ?? '';
                     });
                     if (!tr.dataset.recordId) {
                         tr.dataset.recordId = 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
@@ -10152,8 +10307,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     record.inputTime = tr.dataset.inputTime || oldRecord?.inputTime || '';
                     record.inputBy = tr.dataset.inputBy || oldRecord?.inputBy || '';
                     record.cellFillColors = {};
-                    tr.querySelectorAll('.register-cell').forEach(cell => {
-                        const td = cell.closest('td');
+                    rowCache.cells.forEach(cell => {
+                        const td = cell.parentElement;
                         const fill = cell.dataset.fillColor || td?.dataset.fillColor ||
                             (cell.style.backgroundColor && cell.style.backgroundColor !== 'transparent' ? cell.style.backgroundColor : '') ||
                             (td?.style.backgroundColor && td.style.backgroundColor !== 'transparent' ? td.style.backgroundColor : '');
@@ -10161,8 +10316,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                         const normalized = normalizeRegisterColor(fill);
                         if (normalized) record.cellFillColors[cell.dataset.field] = normalized;
                     });
-                    const actionFill = normalizeRegisterColor(tr.querySelector('td.register-action-cell')?.dataset.fillColor || '');
-                    const inputByFill = normalizeRegisterColor(tr.querySelector('td.register-input-by-cell')?.dataset.fillColor || '');
+                    const actionFill = normalizeRegisterColor(rowCache.actionCell?.dataset.fillColor || '');
+                    const inputByFill = normalizeRegisterColor(rowCache.inputByCell?.dataset.fillColor || '');
                     if (actionFill) record.cellFillColors.__action = actionFill;
                     if (inputByFill) record.cellFillColors.__inputBy = inputByFill;
                     record.manualFill = tr.dataset.manualFill || oldRecord?.manualFill || '';
@@ -10624,14 +10779,15 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         function getRegisterCellAt(rowIndex, columnIndex) {
             const body = document.getElementById('registerSheetBody');
             const row = body?.children[rowIndex];
-            return row?.querySelectorAll('.register-cell')?.[columnIndex] || null;
+            return getRegisterRowCellCache(row)?.cells[columnIndex] || null;
         }
 
         function getRegisterSpecialCellAt(rowIndex, specialKey) {
             const body = document.getElementById('registerSheetBody');
             const row = body?.children[rowIndex];
-            if (!row) return null;
-            return row.querySelector(specialKey === '__action' ? 'td.register-action-cell' : 'td.register-input-by-cell');
+            const cache = getRegisterRowCellCache(row);
+            if (!cache) return null;
+            return specialKey === '__action' ? cache.actionCell : cache.inputByCell;
         }
 
         function getRegisterGridCoordinates(cell, allowActionButton = false) {
@@ -10642,75 +10798,254 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (!allowActionButton && cell.closest?.('.register-fill-handle, button, a, input, select, textarea')) return null;
                 const tr = specialTd.parentElement;
                 const specialKey = specialTd.classList.contains('register-action-cell') ? '__action' : '__inputBy';
-                return { row: Array.from(body.children).indexOf(tr), col: 0, specialKey };
+                return { row: getRegisterRowIndex(tr, body), col: 0, specialKey };
             }
             const targetCell = cell.classList?.contains('register-cell') ? cell : cell.closest?.('.register-cell');
             const td = targetCell?.closest('td');
             const tr = td?.parentElement;
             if (!targetCell || !td || !tr) return null;
-            const cells = Array.from(tr.querySelectorAll('.register-cell'));
-            const dataIndex = cells.indexOf(targetCell);
-            return dataIndex < 0 ? null : { row: Array.from(body.children).indexOf(tr), col: dataIndex };
+            const cache = getRegisterRowCellCache(tr);
+            const dataIndex = cache?.indexByCell.get(targetCell);
+            return dataIndex === undefined ? null : { row: getRegisterRowIndex(tr, body), col: dataIndex };
         }
 
-        function setRegisterSelection(start, end) {
-            const body = document.getElementById('registerSheetBody');
-            if (!body || !start || !end) return;
-            if (start.specialKey || end.specialKey) {
-                if (!start.specialKey || start.specialKey !== end.specialKey) return;
-                body.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
-                const r1 = Math.min(start.row, end.row), r2 = Math.max(start.row, end.row);
-                for (let r = r1; r <= r2; r++) {
-                    const td = getRegisterSpecialCellAt(r, start.specialKey);
-                    if (td) td.classList.add(r === r1 && r1 === r2 ? 'register-cell-selected' : 'register-cell-range');
-                }
-                registerSelectionRange = { specialKey: start.specialKey, r1, r2, c1: 0, c2: 0 };
-                registerSelectedCell = getRegisterSpecialCellAt(start.row, start.specialKey);
-                if (registerSelectedCell) registerSelectedCell.tabIndex = -1;
-                body.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
-                const cornerTd = getRegisterSpecialCellAt(r2, start.specialKey);
-                if (cornerTd) {
-                    cornerTd.style.position = 'relative';
-                    const handle = document.createElement('span');
-                    handle.className = 'register-fill-handle';
-                    handle.title = 'Tarik untuk menerapkan warna ke baris lain';
-                    handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
-                    handle.addEventListener('pointerdown', event => {
-                        event.preventDefault(); event.stopPropagation();
-                        handle.setPointerCapture?.(event.pointerId);
-                        registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:0,specialKey:start.specialKey}, pointerId: event.pointerId };
-                    });
-                    cornerTd.appendChild(handle);
+        function removeRegisterSelectionFillHandle() {
+            if (registerSelectionFillHandle?.parentElement) registerSelectionFillHandle.remove();
+            registerSelectionFillHandle = null;
+        }
+
+        function registerSelectionIsSingle(range) {
+            if (!range) return false;
+            return range.specialKey
+                ? range.r1 === range.r2
+                : range.r1 === range.r2 && range.c1 === range.c2;
+        }
+
+        function registerRangeContains(range, row, col) {
+            if (!range || row < range.r1 || row > range.r2) return false;
+            if (range.specialKey) return col === 0;
+            return col >= range.c1 && col <= range.c2;
+        }
+
+        function getRegisterSelectionElement(range, row, col) {
+            if (!range) return null;
+            return range.specialKey
+                ? getRegisterSpecialCellAt(row, range.specialKey)
+                : getRegisterCellAt(row, col);
+        }
+
+        function forEachRegisterRangeDifference(from, to, callback) {
+            if (!from) return;
+            const intersection = to && (!!from.specialKey === !!to.specialKey) &&
+                (!from.specialKey || from.specialKey === to.specialKey);
+            if (!intersection) {
+                for (let r = from.r1; r <= from.r2; r++) {
+                    for (let c = from.c1 || 0; c <= (from.c2 || 0); c++) {
+                        callback(r, c);
+                    }
                 }
                 return;
             }
-            body.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
-            const r1 = Math.min(start.row, end.row), r2 = Math.max(start.row, end.row);
-            const c1 = Math.min(start.col, end.col), c2 = Math.max(start.col, end.col);
-            for (let r = r1; r <= r2; r++) {
-                for (let c = c1; c <= c2; c++) {
-                    const cell = getRegisterCellAt(r, c);
-                    if (cell) cell.classList.add(r === r1 && c === c1 && r1 === r2 && c1 === c2 ? 'register-cell-selected' : 'register-cell-range');
+
+            const ir1 = Math.max(from.r1, to.r1);
+            const ir2 = Math.min(from.r2, to.r2);
+            const ic1 = Math.max(from.c1 || 0, to.c1 || 0);
+            const ic2 = Math.min(from.c2 || 0, to.c2 || 0);
+            if (ir1 > ir2 || ic1 > ic2) {
+                for (let r = from.r1; r <= from.r2; r++) {
+                    for (let c = from.c1 || 0; c <= (from.c2 || 0); c++) callback(r, c);
+                }
+                return;
+            }
+
+            for (let r = from.r1; r < ir1; r++) {
+                for (let c = from.c1 || 0; c <= (from.c2 || 0); c++) callback(r, c);
+            }
+            for (let r = ir2 + 1; r <= from.r2; r++) {
+                for (let c = from.c1 || 0; c <= (from.c2 || 0); c++) callback(r, c);
+            }
+            for (let r = ir1; r <= ir2; r++) {
+                for (let c = from.c1 || 0; c < ic1; c++) callback(r, c);
+                for (let c = ic2 + 1; c <= (from.c2 || 0); c++) callback(r, c);
+            }
+        }
+
+        function clearRegisterSelectionClasses(range) {
+            if (!range) return;
+            for (let r = range.r1; r <= range.r2; r++) {
+                for (let c = range.c1 || 0; c <= (range.c2 || 0); c++) {
+                    getRegisterSelectionElement(range, r, c)?.classList.remove('register-cell-selected', 'register-cell-range');
                 }
             }
-            registerSelectionRange = { r1, r2, c1, c2 };
-            registerSelectedCell = getRegisterCellAt(start.row, start.col) || null;
-            body.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
-            const corner = getRegisterCellAt(r2, c2);
-            const cornerTd = corner?.closest('td');
-            if (cornerTd) {
-                cornerTd.style.position = 'relative';
-                const handle = document.createElement('span');
-                handle.className = 'register-fill-handle';
-                handle.title = 'Tarik untuk mengisi urutan atau menyalin pola';
-                handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
-                handle.addEventListener('pointerdown', event => {
-                    event.preventDefault(); event.stopPropagation();
-                    handle.setPointerCapture?.(event.pointerId);
-                    registerFillDrag = { source: {...registerSelectionRange}, target: {row:r2,col:c2}, pointerId: event.pointerId };
-                });
-                cornerTd.appendChild(handle);
+        }
+
+        function refreshRegisterSelectionFillHandle() {
+            const range = registerSelectionRange;
+            if (!range) {
+                removeRegisterSelectionFillHandle();
+                return;
             }
+            const corner = range.specialKey
+                ? getRegisterSpecialCellAt(range.r2, range.specialKey)
+                : getRegisterCellAt(range.r2, range.c2);
+            const cornerTd = range.specialKey ? corner : corner?.parentElement;
+            if (!cornerTd) {
+                removeRegisterSelectionFillHandle();
+                return;
+            }
+            if (registerSelectionFillHandle?.isConnected && registerSelectionFillHandle.parentElement === cornerTd) return;
+            removeRegisterSelectionFillHandle();
+            cornerTd.style.position = 'relative';
+            const handle = document.createElement('span');
+            handle.className = 'register-fill-handle';
+            handle.title = range.specialKey
+                ? 'Tarik untuk menerapkan warna ke baris lain'
+                : 'Tarik untuk mengisi urutan atau menyalin pola';
+            handle.style.cssText = 'position:absolute;right:0;bottom:0;width:9px;height:9px;background:#0d9488;border:1px solid #fff;z-index:30;cursor:crosshair;touch-action:none;';
+            handle.addEventListener('pointerdown', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                handle.setPointerCapture?.(event.pointerId);
+                if (!registerSelectionRange) return;
+                const source = { ...registerSelectionRange };
+                registerFillDrag = {
+                    source,
+                    target: source.specialKey
+                        ? { row: source.r2, col: 0, specialKey: source.specialKey }
+                        : { row: source.r2, col: source.c2 },
+                    pointerId: event.pointerId
+                };
+            });
+            cornerTd.appendChild(handle);
+            registerSelectionFillHandle = handle;
+        }
+
+        function setRegisterSelection(start, end, options = {}) {
+            const body = document.getElementById('registerSheetBody');
+            if (!body || !start || !end) return;
+            const perfStart = registerPerfNow();
+            if ((start.specialKey || end.specialKey) &&
+                (!start.specialKey || start.specialKey !== end.specialKey)) return;
+            const next = start.specialKey
+                ? {
+                    specialKey: start.specialKey,
+                    r1: Math.min(start.row, end.row),
+                    r2: Math.max(start.row, end.row),
+                    c1: 0,
+                    c2: 0
+                }
+                : {
+                    r1: Math.min(start.row, end.row),
+                    r2: Math.max(start.row, end.row),
+                    c1: Math.min(start.col, end.col),
+                    c2: Math.max(start.col, end.col)
+                };
+
+            let previous = registerSelectionRange;
+            if (previous && (!registerSelectedCell || !registerSelectedCell.isConnected)) {
+                body.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => {
+                    el.classList.remove('register-cell-selected', 'register-cell-range');
+                });
+                previous = null;
+                removeRegisterSelectionFillHandle();
+            }
+
+            const sameSelectionType = previous && (!!previous.specialKey === !!next.specialKey) &&
+                (!previous.specialKey || previous.specialKey === next.specialKey);
+            const oldSingle = registerSelectionIsSingle(previous);
+            const newSingle = registerSelectionIsSingle(next);
+            const nextClass = newSingle ? 'register-cell-selected' : 'register-cell-range';
+
+            if (sameSelectionType) {
+                forEachRegisterRangeDifference(previous, next, (row, col) => {
+                    getRegisterSelectionElement(previous, row, col)?.classList.remove('register-cell-selected', 'register-cell-range');
+                });
+                forEachRegisterRangeDifference(next, previous, (row, col) => {
+                    getRegisterSelectionElement(next, row, col)?.classList.add(nextClass);
+                });
+                if (oldSingle !== newSingle) {
+                    const changedRange = oldSingle ? previous : next;
+                    const changedRow = changedRange.r1;
+                    const changedCol = changedRange.c1 || 0;
+                    const isInsideNext = registerRangeContains(next, changedRow, changedCol);
+                    const isInsidePrevious = registerRangeContains(previous, changedRow, changedCol);
+                    if (isInsideNext && isInsidePrevious) {
+                        const changedElement = getRegisterSelectionElement(changedRange, changedRow, changedCol);
+                        if (changedElement) {
+                            changedElement.classList.remove('register-cell-selected', 'register-cell-range');
+                            changedElement.classList.add(newSingle ? 'register-cell-selected' : 'register-cell-range');
+                        }
+                    }
+                }
+            } else {
+                clearRegisterSelectionClasses(previous);
+                for (let row = next.r1; row <= next.r2; row++) {
+                    for (let col = next.c1 || 0; col <= (next.c2 || 0); col++) {
+                        getRegisterSelectionElement(next, row, col)?.classList.add(nextClass);
+                    }
+                }
+            }
+
+            registerSelectionRange = next;
+            registerSelectedCell = next.specialKey
+                ? getRegisterSpecialCellAt(start.row, next.specialKey)
+                : getRegisterCellAt(start.row, start.col);
+            if (next.specialKey && registerSelectedCell) registerSelectedCell.tabIndex = -1;
+
+            if (options.deferFillHandle) removeRegisterSelectionFillHandle();
+            else refreshRegisterSelectionFillHandle();
+
+            registerPerformanceMetrics.registerSelectionCount++;
+            registerPerformanceMetrics.registerSelectionTotalMs += registerPerfNow() - perfStart;
+        }
+
+        function registerSelectionUpdateMatches(range, start, end) {
+            if (!range || (!!range.specialKey !== !!start.specialKey) ||
+                (range.specialKey && range.specialKey !== start.specialKey)) return false;
+            const startCell = start.specialKey
+                ? getRegisterSpecialCellAt(start.row, start.specialKey)
+                : getRegisterCellAt(start.row, start.col);
+            if (registerSelectedCell !== startCell) return false;
+            const r1 = Math.min(start.row, end.row), r2 = Math.max(start.row, end.row);
+            if (range.r1 !== r1 || range.r2 !== r2) return false;
+            if (start.specialKey) return range.specialKey === start.specialKey;
+            return range.c1 === Math.min(start.col, end.col) && range.c2 === Math.max(start.col, end.col);
+        }
+
+        function queueRegisterSelectionUpdate(start, end) {
+            if (registerPendingSelection &&
+                registerPendingSelection.start.row === start.row &&
+                registerPendingSelection.start.col === start.col &&
+                registerPendingSelection.start.specialKey === start.specialKey &&
+                registerPendingSelection.end.row === end.row &&
+                registerPendingSelection.end.col === end.col &&
+                registerPendingSelection.end.specialKey === end.specialKey) return;
+            if (registerSelectionUpdateMatches(registerSelectionRange, start, end)) return;
+            registerPendingSelection = { start: { ...start }, end: { ...end } };
+            if (registerSelectionFrameId !== null) return;
+            if (typeof window.requestAnimationFrame !== 'function') {
+                const pending = registerPendingSelection;
+                registerPendingSelection = null;
+                if (pending) setRegisterSelection(pending.start, pending.end, { deferFillHandle: true });
+                return;
+            }
+            registerSelectionFrameId = window.requestAnimationFrame(() => {
+                registerSelectionFrameId = null;
+                const pending = registerPendingSelection;
+                registerPendingSelection = null;
+                if (pending) setRegisterSelection(pending.start, pending.end, { deferFillHandle: true });
+            });
+        }
+
+        function flushRegisterSelectionUpdate(showFillHandle = true) {
+            if (registerSelectionFrameId !== null && typeof window.cancelAnimationFrame === 'function') {
+                window.cancelAnimationFrame(registerSelectionFrameId);
+            }
+            registerSelectionFrameId = null;
+            const pending = registerPendingSelection;
+            registerPendingSelection = null;
+            if (pending) setRegisterSelection(pending.start, pending.end, { deferFillHandle: true });
+            if (showFillHandle) refreshRegisterSelectionFillHandle();
         }
 
         function applyRegisterSeriesFill(target) {
@@ -10816,6 +11151,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             );
             const rowsWithData = selectedRows.filter(registerRowHasData);
             if (!rowsWithData.length) {
+                removeRegisterSelectionFillHandle();
                 registerSelectionRange = null;
                 registerSelectedCell = null;
                 return;
@@ -10848,6 +11184,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 });
 
                 if (deletedIds.size) removePatientRecordsFromCache(deletedIds);
+                removeRegisterSelectionFillHandle();
                 registerSelectionRange = null;
                 registerSelectedCell = null;
                 ensureRegisterTrailingRows();
@@ -11157,9 +11494,8 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     registerKeyboardEditMode = false;
                     registerKeyboardEditOriginalValue = cell.value ?? '';
                 } else {
-                    const body = document.getElementById('registerSheetBody');
-                    body?.querySelectorAll('.register-cell-selected, .register-cell-range').forEach(el => el.classList.remove('register-cell-selected', 'register-cell-range'));
-                    body?.querySelectorAll('.register-fill-handle').forEach(el => el.remove());
+                    clearRegisterSelectionClasses(registerSelectionRange);
+                    removeRegisterSelectionFillHandle();
                     registerSelectionRange = null;
                     registerSelectedCell = null;
                     registerKeyboardSelectionAnchor = null;
@@ -11303,7 +11639,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     const pos = getRegisterGridCoordinates(event.target);
                     if (pos && !registerKeyboardPreserveSelectionOnFocus) {
                         registerKeyboardSelectionAnchor = { ...pos };
-                        setRegisterSelection(pos, pos);
+                        setRegisterSelection(pos, pos, { deferFillHandle: !!registerDragStart });
                     }
                 }
             });
@@ -11337,21 +11673,23 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     registerKeyboardEditCell = clickedCell;
                     registerKeyboardEditOriginalValue = clickedCell.value ?? '';
                 }
+                flushRegisterSelectionUpdate(false);
                 registerKeyboardSelectionAnchor = { ...pos };
                 registerDragStart = pos;
                 registerIsFilling = false;
-                setRegisterSelection(pos, pos);
+                setRegisterSelection(pos, pos, { deferFillHandle: true });
             });
 
             body.addEventListener('mouseover', event => {
                 if (!registerDragStart) return;
                 const pos = getRegisterGridCoordinates(event.target, !!registerDragStart.specialKey);
-                if (pos) setRegisterSelection(registerDragStart, pos);
+                if (pos) queueRegisterSelectionUpdate(registerDragStart, pos);
             });
 
             // Simpan elemen fokus terakhir pada sheet agar shortcut tetap bekerja
             // sesudah pointer dilepas dari area seleksi.
             body.addEventListener('mouseup', () => {
+                flushRegisterSelectionUpdate(true);
                 if (registerSelectedCell && document.activeElement !== registerSelectedCell) {
                     registerSelectedCell.focus({ preventScroll: true });
                 }
@@ -11371,26 +11709,38 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                     applyRegisterSeriesFill(drag.target);
                 }
             });
-            document.addEventListener('mouseup', () => { registerDragStart = null; });
+            document.addEventListener('mouseup', () => {
+                if (registerDragStart || registerPendingSelection || registerSelectionFrameId !== null) {
+                    flushRegisterSelectionUpdate(true);
+                }
+                registerDragStart = null;
+            });
 
-            body.addEventListener('input', event => {
-                if (registerUndoRestoring || !event.target.classList.contains('register-cell')) return;
-                const row = event.target.closest('tr');
+            const handleRegisterCellEdit = event => {
+                const perfStart = registerPerfNow();
+                const cell = event.target;
+                if (registerUndoRestoring || !cell?.classList?.contains('register-cell')) return;
+                const currentValue = String(cell.value ?? '');
+                if (cell.__registerLastProcessedValue === currentValue) return;
+                cell.__registerLastProcessedValue = currentValue;
+
+                const row = cell.closest('tr');
                 if (!row || row.dataset.deleting === '1') return;
                 const beforeRow = registerUndoActiveRow === row && registerUndoLastRowSnapshot
                     ? registerUndoLastRowSnapshot : getRegisterUndoRowSnapshot(row);
-                const rowIndex = Array.prototype.indexOf.call(body.children, row);
+                const rowIndex = getRegisterRowIndex(row, body);
                 const wasData = row.dataset.registerHadData === '1';
-                if (['bbPreHD', 'ufGoal'].includes(event.target.dataset.field)) updateRegisterCalculatedFields(row);
+                if (['bbPreHD', 'ufGoal'].includes(cell.dataset.field)) updateRegisterCalculatedFields(row);
 
-                markRegisterRowShift(row);
                 const hasData = registerRowHasData(row);
+                const rowStatus = hasData ? getRegisterRowStatus(row) : { status: 'empty', missing: [] };
+                markRegisterRowShift(row, { hasData, rowStatus, skipStatusUpdate: true });
                 row.dataset.registerHadData = hasData ? '1' : '0';
-                updateRegisterRowStatusUI(row);
-                updateRegisterDraftSummary(row);
-                updateRegisterRowSearchText(row);
+                updateRegisterRowStatusUI(row, hasData, rowStatus);
+                updateRegisterDraftSummary(row, hasData, rowStatus);
+                updateRegisterRowSearchText(row, hasData);
 
-                if (wasData !== hasData || event.target.dataset.field === 'nomor') {
+                if (wasData !== hasData || cell.dataset.field === 'nomor') {
                     updateRegisterRowNumbers(Math.max(0, rowIndex));
                     if (!wasData && hasData) ensureRegisterTrailingRows(false);
                     applyRegisterCapacityFill(Math.max(0, rowIndex));
@@ -11404,37 +11754,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                 if (registerUndoTransactionDepth === 0) pushRegisterUndoRowState(row, beforeRow, afterRow);
                 registerUndoActiveRow = row;
                 registerUndoLastRowSnapshot = afterRow;
-            });
+                registerPerformanceMetrics.registerInputCount++;
+                registerPerformanceMetrics.registerInputTotalMs += registerPerfNow() - perfStart;
+            };
 
-            body.addEventListener('change', event => {
-                if (registerUndoRestoring || !event.target.classList.contains('register-cell')) return;
-                const row = event.target.closest('tr');
-                if (!row || row.dataset.deleting === '1') return;
-                const beforeRow = registerUndoActiveRow === row && registerUndoLastRowSnapshot
-                    ? registerUndoLastRowSnapshot : getRegisterUndoRowSnapshot(row);
-                markRegisterRowShift(row);
-                const wasData = row.dataset.registerHadData === '1';
-                const hasData = registerRowHasData(row);
-                row.dataset.registerHadData = hasData ? '1' : '0';
-                updateRegisterRowStatusUI(row);
-                updateRegisterDraftSummary(row);
-                updateRegisterRowSearchText(row);
-                const rowIndex = Math.max(0, Array.prototype.indexOf.call(body.children, row));
-                if (wasData !== hasData) {
-                    updateRegisterRowNumbers(rowIndex);
-                    if (!wasData && hasData) ensureRegisterTrailingRows(false);
-                    applyRegisterCapacityFill(rowIndex);
-                }
-                if ((document.getElementById('registerPatientSearch')?.value || '').trim()) {
-                    updateRegisterPatientSearchRow(row);
-                }
-                queueRegisterAutoSave();
-
-                const afterRow = getRegisterUndoRowSnapshot(row);
-                if (registerUndoTransactionDepth === 0) pushRegisterUndoRowState(row, beforeRow, afterRow);
-                registerUndoActiveRow = row;
-                registerUndoLastRowSnapshot = afterRow;
-            });
+            body.addEventListener('input', handleRegisterCellEdit);
+            body.addEventListener('change', handleRegisterCellEdit);
 
             body.addEventListener('paste', event => {
                 const text = event.clipboardData?.getData('text/plain');
@@ -11544,13 +11869,12 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 
 
 
-        function updateRegisterRowSearchText(tr) {
+        function updateRegisterRowSearchText(tr, hasData = undefined) {
             if (!tr) return '';
-            const text = registerSheetFields.map(field =>
-                String(tr.querySelector(`[data-field="${field.key}"]`)?.value || '')
-            ).join(' ').toLowerCase();
+            const cells = getRegisterRowCellCache(tr)?.cells || [];
+            const text = cells.map(cell => String(cell.value || '')).join(' ').toLowerCase();
             tr.dataset.registerSearchText = text;
-            tr.dataset.registerHadData = registerRowHasData(tr) ? '1' : '0';
+            tr.dataset.registerHadData = (hasData === undefined ? registerRowHasData(tr) : hasData) ? '1' : '0';
             return text;
         }
 
@@ -11561,7 +11885,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (!body || !input) return;
             const search = input.value.trim().toLowerCase();
             const text = tr.dataset.registerSearchText || updateRegisterRowSearchText(tr);
-            const isEmpty = tr.dataset.registerHadData !== '1' && !registerRowHasData(tr);
+            const isEmpty = tr.dataset.registerHadData !== '1';
             const matches = !search || text.includes(search);
             const shouldShow = (!search && isEmpty) || matches;
             tr.style.display = shouldShow ? '' : 'none';
@@ -11588,7 +11912,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             if (!body) return;
 
             let visible = 0;
-            Array.from(body.querySelectorAll('tr')).forEach(tr => {
+            Array.from(body.children).forEach(tr => {
                 const text = updateRegisterRowSearchText(tr);
                 const isEmpty = tr.dataset.registerHadData !== '1';
                 const matches = !search || text.includes(search);
@@ -12570,14 +12894,14 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         return group;
     }
 
-    function applyWidthToColumn(table, key, width) {
+    function applyWidthToColumn(table, key, width, rowsToUpdate = null, prepared = null) {
         const numericWidth = Number(width);
         if (!(numericWidth >= 38 && numericWidth <= 600)) return;
-        const headers = Array.from(table.querySelectorAll('thead th'));
+        const headers = prepared?.headers || Array.from(table.querySelectorAll('thead th'));
         const index = headers.findIndex(th => columnKey(th) === key);
         if (index < 0) return;
 
-        const colGroup = ensureColGroup(table);
+        const colGroup = prepared?.colGroup || ensureColGroup(table);
         const col = colGroup.children[index];
         if (col) {
             col.style.setProperty('width', numericWidth + 'px', 'important');
@@ -12585,18 +12909,23 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             col.style.setProperty('max-width', numericWidth + 'px', 'important');
         }
 
-        [headers[index], ...Array.from(table.querySelectorAll('tbody tr')).map(tr => tr.children[index]).filter(Boolean)]
-            .forEach(cell => {
-                cell.style.setProperty('width', numericWidth + 'px', 'important');
-                cell.style.setProperty('min-width', numericWidth + 'px', 'important');
-                cell.style.setProperty('max-width', numericWidth + 'px', 'important');
-                cell.style.setProperty('box-sizing', 'border-box', 'important');
-            });
+        const rows = rowsToUpdate || Array.from(table.tBodies[0]?.rows || []);
+        const cells = [headers[index], ...rows.map(tr => tr.children[index]).filter(Boolean)];
+        cells.forEach(cell => {
+            cell.style.setProperty('width', numericWidth + 'px', 'important');
+            cell.style.setProperty('min-width', numericWidth + 'px', 'important');
+            cell.style.setProperty('max-width', numericWidth + 'px', 'important');
+            cell.style.setProperty('box-sizing', 'border-box', 'important');
+        });
     }
 
-    function restoreWidths(table) {
-        ensureColGroup(table);
-        Object.entries(sharedWidths).forEach(([key, width]) => applyWidthToColumn(table, key, width));
+    function restoreWidths(table, rowsToUpdate = null) {
+        const colGroup = ensureColGroup(table);
+        const headers = Array.from(table.querySelectorAll('thead th'));
+        const prepared = { colGroup, headers };
+        Object.entries(sharedWidths).forEach(([key, width]) => {
+            applyWidthToColumn(table, key, width, rowsToUpdate, prepared);
+        });
     }
 
     function applySharedWidthsToAllTables() {
@@ -12644,11 +12973,11 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         });
     }
 
-    function attach(table) {
+    function attach(table, rowsToUpdate = null) {
         ensureColGroup(table);
         if (!isAdmin()) {
             table.querySelectorAll('.register-column-resizer').forEach(el => el.remove());
-            restoreWidths(table);
+            restoreWidths(table, rowsToUpdate);
             return;
         }
 
@@ -12695,7 +13024,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             });
             th.appendChild(grip);
         });
-        if (!window.registerColumnResizeInProgress) restoreWidths(table);
+        if (!window.registerColumnResizeInProgress) restoreWidths(table, rowsToUpdate);
     }
 
     function initFirebaseSync() {
@@ -12732,25 +13061,42 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         });
     }
 
-    function init() {
+    function init(rowsByTable = null) {
         initFirebaseSync();
-        getTables().forEach(attach);
-        if (firebaseSnapshotReady && !window.registerColumnResizeInProgress) {
-            applySharedWidthsToAllTables();
-        }
+        getTables().forEach(table => {
+            if (rowsByTable && !rowsByTable.has(table)) return;
+            const rows = rowsByTable?.get(table) || null;
+            attach(table, rows);
+        });
     }
 
-    window.refreshRegisterColumnPermissions = init;
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    window.refreshRegisterColumnPermissions = () => init();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init());
     else init();
 
     let initFramePending = false;
-    function scheduleInit() {
-        if (initFramePending) return;
+    const pendingAddedRows = new Map();
+    function collectAddedRegisterRows(node, rowsByTable) {
+        if (!node || node.nodeType !== 1) return;
+        const rows = [];
+        if (node.matches?.('tr.register-data-row')) rows.push(node);
+        node.querySelectorAll?.('tr.register-data-row').forEach(row => rows.push(row));
+        rows.forEach(row => {
+            const table = row.closest('table.register-sheet');
+            if (!table) return;
+            if (!rowsByTable.has(table)) rowsByTable.set(table, []);
+            rowsByTable.get(table).push(row);
+        });
+    }
+    function scheduleInit(records = []) {
+        records.forEach(record => record.addedNodes.forEach(node => collectAddedRegisterRows(node, pendingAddedRows)));
+        if (!pendingAddedRows.size || initFramePending) return;
         initFramePending = true;
         requestAnimationFrame(() => {
             initFramePending = false;
-            init();
+            const rows = new Map(pendingAddedRows);
+            pendingAddedRows.clear();
+            init(rows);
         });
     }
     const observer = new MutationObserver(scheduleInit);
@@ -12790,10 +13136,6 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         const value = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Number(height) || 42));
         getTables().forEach(table => {
             table.style.setProperty('--register-row-height', value + 'px');
-            table.querySelectorAll('tbody tr').forEach(row => {
-                row.style.setProperty('height', value + 'px', 'important');
-                row.style.setProperty('min-height', value + 'px', 'important');
-            });
         });
         return value;
     }
@@ -12861,32 +13203,58 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         });
         numberCell.appendChild(grip);
     }
-    function init() {
+    function init(rowsByTable = null) {
         const saved = readSettings();
         applyHeight(saved.registerRowHeight || 42);
+        if (rowsByTable) {
+            rowsByTable.forEach(rows => rows.forEach(attachRow));
+            return;
+        }
         getTables().forEach(table => {
             table.querySelectorAll('tbody tr.register-data-row').forEach(attachRow);
         });
     }
-    window.refreshRegisterRowResizing = init;
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    window.refreshRegisterRowResizing = () => init();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init());
     else init();
 
     let initFramePending = false;
-    function scheduleInit() {
+    const pendingAddedRows = new Map();
+    let pendingFullInit = false;
+    function collectAddedRegisterRows(node) {
+        if (!node || node.nodeType !== 1) return;
+        const rows = [];
+        if (node.matches?.('tr.register-data-row')) rows.push(node);
+        node.querySelectorAll?.('tr.register-data-row').forEach(row => rows.push(row));
+        rows.forEach(row => {
+            const table = row.closest('table.register-sheet');
+            if (!table) return;
+            if (!pendingAddedRows.has(table)) pendingAddedRows.set(table, []);
+            pendingAddedRows.get(table).push(row);
+        });
+    }
+    function scheduleInit(records = null, forceFull = false) {
+        if (forceFull) pendingFullInit = true;
+        if (records) records.forEach(record => record.addedNodes.forEach(collectAddedRegisterRows));
+        if (!pendingFullInit && !pendingAddedRows.size) return;
         if (initFramePending) return;
         initFramePending = true;
         requestAnimationFrame(() => {
             initFramePending = false;
-            init();
+            const full = pendingFullInit;
+            pendingFullInit = false;
+            const rows = new Map(pendingAddedRows);
+            pendingAddedRows.clear();
+            if (full) init();
+            else init(rows);
         });
     }
-    const observer = new MutationObserver(scheduleInit);
+    const observer = new MutationObserver(records => scheduleInit(records));
     const startObserver = () => {
         const form = document.getElementById('formRegisterPasien');
         if (form) observer.observe(form, { childList: true, subtree: true });
         if (document.body) {
-            const roleObserver = new MutationObserver(scheduleInit);
+            const roleObserver = new MutationObserver(() => scheduleInit(null, true));
             roleObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
         }
     };
@@ -12894,7 +13262,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
     else startObserver();
 
     window.addEventListener('storage', event => {
-        if (event.key === STORAGE_KEY) scheduleInit();
+        if (event.key === STORAGE_KEY) scheduleInit(null, true);
     });
 })();
 </script>
