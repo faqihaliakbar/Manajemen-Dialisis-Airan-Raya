@@ -5840,7 +5840,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
             doc.text("Mengetahui,", 55, startY + 20, {align: 'center'});
             doc.text("Kasie / Kasubag", 55, startY + 25, {align: 'center'});
             doc.setFont("helvetica", "bold");
-            doc.text("Ns.Forna Apriyani.S.Kep", 55, startY + 45, {align: 'center'});
+            doc.text("Murwanti., S.Kep, Ns", 55, startY + 45, {align: 'center'});
 
             doc.setFont("helvetica", "normal");
             doc.text("Dibuat Oleh,", 155, startY + 20, {align: 'center'});
@@ -12595,7 +12595,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
                             if (isAdmin) {
                                 actionBtns = `<button onclick="bukaGembokLembur('${l.tgl}')" class="text-indigo-600 bg-indigo-50 hover:bg-indigo-200 border border-indigo-100 p-1.5 rounded transition shadow-sm" title="Buka Kunci Manual (Admin)"><i class="fas fa-lock"></i></button>`;
                             } else {
-                                actionBtns = `<span class="text-indigo-600 bg-indigo-50 border border-indigo-100 p-1.5 rounded text-sm" title="Telah diverifikasi PSDM"><i class="fas fa-lock"></i></span>`;
+                                actionBtns = `<span class="text-indigo-600 bg-indigo-50 border border-indigo-100 p-1.5 rounded text-sm" title="Telah disimpan dan dicetak"><i class="fas fa-lock"></i></span>`;
                             }
                         } else if (isOwner || isAdmin) {
                             actionBtns = `<button onclick="editLembur('${l.id}')" class="text-brand-blue bg-blue-50 hover:bg-blue-100 p-1.5 rounded mr-1 transition" title="Edit"><i class="fas fa-edit"></i></button><button onclick="hapusLembur('${l.id}')" class="text-rose-500 bg-rose-50 hover:bg-rose-100 p-1.5 rounded transition" title="Hapus"><i class="fas fa-trash"></i></button>`;
