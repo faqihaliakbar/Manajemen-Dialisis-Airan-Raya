@@ -16518,6 +16518,30 @@ body.r9-register>main>header .r9-account>button{padding:7px}
 #registerPasien .r9-cards .register-machine-icon{display:block;position:relative;overflow:hidden}
 #registerPasien .r9-cards .register-machine-icon img{position:absolute;inset:0;max-height:100%;height:100%;object-fit:contain}
 
+/* 2.12.1 — Dashboard tablet: pertahankan menu saat konten digulir. */
+@media screen and (min-width: 600px) and (pointer: coarse) {
+    body:has(#dashboard.active) {
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+    }
+    main:has(#dashboard.active) > .overflow-y-auto {
+        --dock-inset: max(18px, env(safe-area-inset-bottom, 0px));
+        padding-bottom: var(--dock-inset) !important;
+        scroll-padding-bottom: calc(var(--dock-inset) + 120px);
+    }
+    #dashboard.active > .lg-dock {
+        position: sticky;
+        bottom: 0;
+        z-index: 4;
+        flex: none;
+        background-color: #e5f8ff;
+    }
+    @media (max-width: 950px) {
+        main:has(#dashboard.active) > .overflow-y-auto {
+            scroll-padding-bottom: calc(var(--dock-inset) + 205px);
+        }
+    }
+}
 </style>
 
 </body>
