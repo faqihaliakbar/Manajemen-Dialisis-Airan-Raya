@@ -1517,7 +1517,9 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
         #top-stats #dashPasienNiproHariIni,
         #top-stats #dashPasienFreseniusHariIni,
         #top-stats #dashPasienNiproBulan,
-        #top-stats #dashPasienFreseniusBulan,
+        #top-stats #dashPasienFreseniusBulan {
+            font-weight:800 !important;
+        }
         #top-stats #dashPasienRawatInapBulan {
             font-size:13px !important;
             font-weight:800 !important;
@@ -15979,8 +15981,8 @@ body.r9-register>main>header button.r9-home{padding:9px 18px;min-width:116px;fle
 .r9-register #btnBackToMenu{background:#ffffff14;color:white;border:0;width:26px;height:26px;font-size:11px}
 .r9-register .r9-account{margin-left:auto;gap:16px}
 .r9-register .r9-account>div:first-child{background:none;border:0;padding:0}
-.r9-register .r9-account>div:first-child :is(i,span){color:#d2deee;font-size:12px}
-.r9-register .r9-user{font-size:13px;font-weight:650;border-left:1px solid #ffffff40;padding-left:16px}
+.r9-register .r9-account>div:first-child :is(i,span){color:#d2deee;font-size:13px}
+.r9-register .r9-user{font-size:14px;font-weight:650;border-left:1px solid #ffffff40;padding-left:16px}
 #r9Initials{display:grid;place-items:center;border-radius:50%;width:32px;height:32px;color:#123452;background:#dbeafa;font-weight:750}
 .r9-register .r9-account>button{border:1px solid #ffffff42;color:#fff;background:#ffffff0b;border-radius:7px;padding:7px 10px}
 .r9-register .r9-account>button:hover{background:#9f233b}
@@ -16251,16 +16253,17 @@ body:not(.r9-register)>main>header{background:var(--ar-night);color:white;box-sh
 body:not(.r9-register) #pageTitle{font-size:20px;letter-spacing:-.02em;color:white}
 body:not(.r9-register) #pageTitle+p{color:#b3ced3;font-size:11px}
 body:not(.r9-register) .r9-account>div:first-child{border:0;background:none}
-body:not(.r9-register) .r9-account>div:first-child :is(span,i){color:#d5ecee;font-size:13px}
+body:not(.r9-register) .r9-account>div:first-child :is(span,i){color:#d5ecee;font-size:14px}
 body:not(.r9-register) .r9-account>button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:7px}
 body:not(.r9-register) .r9-account>button:hover{background:#973047}
 body:not(.r9-register) #btnBackToMenu{background:#ffffff11;color:white;border:1px solid #ffffff40;border-radius:7px}
 @media(min-width:768px){
-body:not(.r9-register)>aside.gradient-sidebar{position:absolute;left:var(--ar-gutter);top:0;height:72px!important;min-height:0!important;width:184px!important;padding:0!important;gap:0!important;overflow:hidden!important}
-body>aside.gradient-sidebar>div:first-child{padding:0!important;gap:12px!important}
-body>aside.gradient-sidebar>div:first-child .w-16{border:0;box-shadow:none;border-radius:8px}
-body>aside.gradient-sidebar>div:first-child h1{font-size:16px!important;line-height:1.25;letter-spacing:0}
-body>aside.gradient-sidebar h1 span{font-size:12px;color:var(--ar-mint)}
+body:not(.r9-register)>aside.gradient-sidebar{position:absolute;left:var(--ar-gutter);top:0;height:72px!important;min-height:0!important;width:196px!important;padding:0!important;gap:0!important;overflow:hidden!important}
+body>aside.gradient-sidebar>div:first-child{padding:0!important;gap:11px!important;width:100%!important}
+body>aside.gradient-sidebar>div:first-child .ar-mark{width:44px;height:44px;font-size:24px}
+body>aside.gradient-sidebar>div:first-child .w-16{width:46px!important;height:46px!important;border:0;box-shadow:none;border-radius:8px}
+body>aside.gradient-sidebar>div:first-child h1{font-size:17px!important;line-height:1.25;letter-spacing:0}
+body>aside.gradient-sidebar h1 span{font-size:13px;color:var(--ar-mint)}
 body:not(.r9-register)>main>header{padding-left:calc(var(--ar-gutter) + 204px)!important}
 body:not(.r9-register) .r9-nav-title{border-left:1px solid #ffffff40;padding-left:22px}
 }
@@ -16285,7 +16288,7 @@ body>aside.gradient-sidebar>div:first-child>.blur-xl{display:none}
 
 body:not(.r9-register) .r9-account{width:100%;justify-content:space-between}
 body:not(.r9-register) .r9-account>div:first-child{padding:0}
-body:not(.r9-register) .r9-account>div:first-child :is(span,i){font-size:10px;margin-left:4px}
+body:not(.r9-register) .r9-account>div:first-child :is(span,i){font-size:11px;margin-left:4px}
 body:not(.r9-register) .r9-account>button{padding:6px 9px}
 body:not(.r9-register) .r9-nav-title{gap:8px}
 }
@@ -16309,10 +16312,12 @@ body>aside.gradient-sidebar>div:first-child h1,.r9-register .r9-brand{color:var(
 body>aside.gradient-sidebar h1 span,.ar-mark i{color:#045bd7}
 body>main>header .r9-account{margin-left:auto;gap:10px}
 body>main>header .r9-account>div:first-child :is(span,i),body:not(.r9-register)>main>header #pageTitle,body.r9-register main>header #pageTitle,body>main>header #r9Role,body>main>header #pageTitle+p{color:var(--navy)!important}
-body main>header #r9Initials{color:white;background:linear-gradient(#2896ff,#0044dc);border:var(--rim);border-radius:50%;display:grid;place-items:center;width:38px;height:38px;font-size:14px;font-weight:700}
+body main>header #r9Initials{color:white;background:linear-gradient(#2896ff,#0044dc);border:var(--rim);border-radius:50%;display:grid;place-items:center;width:41px;height:41px;font-size:15px;font-weight:700}
 body>main>header :is(.r9-account>button,.mobile-nav-trigger,.r9-home,#btnBackToMenu),.lg-clock summary,#dashboard-tables summary,#registerPasien .r9-heading .register-guide-open-btn,.lg-period h3,.lg-metric i,#lgRange,.lg-staff,.r9-period button,.r9-options .register-step-back{
 background:var(--mist)!important;color:var(--navy)!important;border:var(--rim)!important;box-shadow:var(--lift);border-radius:40px!important;cursor:pointer}
 body>main>header :is(.r9-home,.r9-account>button),#registerPasien .r9-heading .register-guide-open-btn{padding:9px 15px;font-weight:650}
+body>main>header .r9-account>button{font-size:13px}
+@media(min-width:640px){body>main>header .r9-account>button{font-size:15px}}
 body main>header .r9-account>button:hover{color:#a5143d!important;background:#ffeef3!important}
 .r9-register .r9-nav-title{border-color:#147cff}.r9-register .r9-user{border-color:#81b8c7}
 body>main>header summary,body #top-banner summary{list-style:none;cursor:pointer}
@@ -16473,7 +16478,7 @@ body.r9-register>main>header .r9-account>div:first-child{background:none}
 body:not(.r9-register)>main>header{min-height:62px;padding:8px 10px 8px 62px!important}
 main:has(#dashboard.active)>header .lg-clock{margin-left:-52px;flex-basis:calc(100% + 52px)}
 main:has(#dashboard.active)>header .r9-account{gap:6px}
-body>main>header #r9Initials{width:31px;height:31px;font-size:11px}
+body>main>header #r9Initials{width:33px;height:33px;font-size:12px}
 .lg-clock summary{font-size:12px;gap:8px;padding:5px 10px}
 .lg-clock summary i{display:none}
 .lg-clock summary span:not(:first-of-type){font-size:9px;min-width:21px}
