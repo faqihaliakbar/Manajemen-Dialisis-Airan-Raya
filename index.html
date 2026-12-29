@@ -139,9 +139,69 @@
             transition: opacity 0.3s ease;
         }
 
-        .news-fade {
-            animation: fadeIn 0.5s;
-        }
+/* v1.3.15 · Pojok Edukasi */
+#top-banner {--ed-ink:#10395a;--ed-teal:#006f6d;color:var(--ed-ink);flex:none}
+#top-banner.hidden {display:none!important}
+#top-banner:not(.hidden) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:22px;padding:13px 22px;background:linear-gradient(108deg,#edfffc,#fff 48%,#f1faff);border:1px solid #c6e4e8;border-radius:22px;box-shadow:0 4px 14px #143d6310}
+#top-banner * {box-sizing:border-box}
+#top-banner button {cursor:pointer;font:inherit;border:none;background:none;color:inherit;padding:0}
+#top-banner :focus-visible {outline:3px solid #1374ba;outline-offset:2px}
+#top-banner .ed-brand,#top-banner .ed-buttons,#top-banner .ed-meta,#edLibrary header {display:flex;align-items:center;gap:10px}
+#top-banner .ed-book {display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:linear-gradient(140deg,#07978c,#075972);color:white;font-size:19px}
+#top-banner .ed-brand b {display:block;font-size:16px}
+#top-banner [data-ed=today] {font-size:13px;color:var(--ed-teal);font-weight:600}
+#top-banner .ed-focus {border-left:1px solid #c9dfe6;padding-left:21px;min-width:0;overflow-wrap:anywhere}
+#top-banner .ed-meta {font-size:12px;font-weight:700;flex-wrap:wrap;gap:6px 12px;color:#4d667c}
+#top-banner .ed-tag {color:var(--tone);background:var(--tint);padding:3px 9px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+#top-banner #edTitle {font-size:17px;font-weight:750;text-align:left;line-height:1.35;margin:3px 0}
+#top-banner #edTitle:after {content:'';display:inline-block;width:7px;height:7px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);margin-left:8px;color:var(--ed-teal);font-size:14px}
+#top-banner #edTitle:hover,#top-banner [data-ed=today]:hover {text-decoration:underline}
+#edSummary {margin:0;font-size:14px;line-height:1.45;color:#405c73}
+#top-banner .ed-buttons {gap:5px}
+#top-banner .ed-buttons button,#edLibrary [data-ed=close] {display:grid;place-items:center;width:36px;height:36px;border:1px solid #c7e0e6;border-radius:50%;font-size:23px;line-height:1;background:white}
+#top-banner .ed-buttons button:is([data-ed=pause],[data-ed=shuffle]) {font-size:14px}
+#top-banner .ed-buttons button:hover,#edLibrary summary:hover {background:#e5f7f6}
+#top-banner .ed-actions {display:grid;gap:7px}
+#top-banner [data-ed=all] {background:var(--ed-teal);color:white;padding:9px 12px;border-radius:11px;font-size:13px;font-weight:700}
+#edLibrary {position:fixed;inset:0;margin:auto;width:min(760px,95vw);max-width:96vw;max-height:90dvh;height:min(740px,90dvh);padding:0;border:0;border-radius:22px;color:var(--ed-ink);background:white;box-shadow:0 24px 80px #061b3850;overflow:hidden}
+#edLibrary[open] {display:flex;flex-direction:column}
+#edLibrary::backdrop {background:#09243d80}
+#edLibrary header {justify-content:space-between;padding:18px 22px;background:linear-gradient(100deg,#e2faf4,#f2f8ff)}
+#edLibrary small {font-size:10px;font-weight:700;letter-spacing:1px;color:var(--ed-teal)}
+#edLibrary h2 {margin:0;font-size:23px;font-weight:750}
+#edLibrary .ed-tools {display:grid;grid-template-columns:1fr 1fr auto;gap:9px;padding:15px 20px 0}
+#edLibrary :is(input,select) {min-width:0;width:100%;height:40px;border:1px solid #bfd6df;border-radius:10px;padding:6px 10px;background:#fff;font-size:14px;color:var(--ed-ink)}
+#edLibrary [data-ed=reset],#edLibrary a {font-size:13px;color:var(--ed-teal);font-weight:700}
+#edLibrary a {text-decoration:underline}
+#edStatus {padding:9px 21px;font-size:13px;color:#52697c}
+#edList {flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 20px 12px;min-height:0}
+#edList details {position:static;margin:0 0 9px;border:1px solid #d6e5eb;border-radius:14px;background:white}
+#edList details[open] {border-color:#60b5ac}
+#edList summary {display:grid;grid-template-columns:1fr auto;justify-items:start;gap:5px;padding:12px 15px;border-radius:14px;cursor:pointer;white-space:normal;line-height:1.4;font-size:16px}
+#edList summary:after {content:'+';grid-area:1/2/3/3;align-self:center;font-size:22px;color:var(--ed-teal)}
+#edList details[open] summary:after {content:'−'}
+#edList .ed-copy {padding:0 16px 15px;color:#334f64;line-height:1.6;font-size:15px}
+#edList p {margin:0 0 8px}
+#edLibrary footer {background:#eff6fa;font-size:12px;line-height:1.45;padding:11px 20px;color:#385468}
+@media(max-width:950px){
+ #top-banner:not(.hidden){grid-template-columns:1fr auto;gap:9px;padding:14px}
+ #top-banner .ed-focus {grid-column:1/-1;grid-row:2;padding:0;border:0}
+ #top-banner .ed-actions {display:contents}
+ #top-banner .ed-buttons {grid-row:3;grid-column:1/-1;justify-content:center}
+ #top-banner .ed-buttons button {width:40px;height:40px}
+ #top-banner .ed-book {display:none}
+ #top-banner [data-ed=all]{padding:9px;font-size:12px}
+}
+@media(max-width:560px){
+ #edLibrary .ed-tools {grid-template-columns:minmax(0,1fr) auto;padding:10px 13px 0}
+ #edLibrary #edQuery {grid-column:1/-1}
+ #edLibrary header,#edLibrary footer {padding:10px 14px}
+ #edList {padding:4px 12px 10px}
+ #edLibrary :is(input,select) {font-size:16px}
+}
+@media(max-height:500px){#edLibrary[open]{display:block;overflow:auto}#edList{overflow:visible}}
+#top-banner [data-ed=pause]::before {content:'';width:10px;height:13px;border-left:3px solid currentColor;border-right:3px solid currentColor;box-sizing:border-box}
+#top-banner [data-ed=pause][data-stopped=true]::before {width:0;height:0;margin-left:2px;border:7px solid transparent;border-left:11px solid currentColor;border-right:none}
 
         @keyframes fadeIn {
             from {
@@ -6432,17 +6492,37 @@
                         </section>
                     </div>
                 </div>
-                <div id="top-banner">
-                    <i aria-hidden="true" class="fas fa-book-open"></i><strong>Pojok Edukasi</strong>
-                    <ul id="dashNewsList" class="news-fade"></ul>
-                    <details>
-                        <summary>Baca selengkapnya <i aria-hidden="true" class="fas fa-arrow-right"></i></summary>
-                        <div class="lg-float">
-                            <h3>Pojok Edukasi &amp; Standar Dialisis</h3>
-                            <ul id="lgEducation"></ul>
+                <aside id="top-banner" aria-label="Pojok Edukasi">
+                    <div class="ed-brand"><span class="ed-book"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg></span>
+                        <div><b>Pojok Edukasi</b><button type="button" data-ed="today">Materi hari ini</button></div>
+                    </div>
+                    <div class="ed-focus">
+                        <div class="ed-meta"><span id="edTopic"></span><span id="edCount"></span></div>
+                        <button type="button" data-ed="read" id="edTitle" aria-haspopup="dialog"></button>
+                        <p id="edSummary"></p>
+                    </div>
+                    <div class="ed-actions">
+                        <div class="ed-buttons">
+                            <button type="button" data-ed="prev" title="Sebelumnya" aria-label="Sebelumnya">‹</button>
+                            <button type="button" data-ed="pause"></button>
+                            <button type="button" data-ed="next" title="Berikutnya" aria-label="Berikutnya">›</button>
+                            <button type="button" data-ed="shuffle" title="Acak urutan" aria-label="Acak urutan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6H6C11 6 13 18 18 18H21M18 15L21 18L18 21M3 18H6Q8 18 10 15M14 9Q16 6 18 6H21M18 3L21 6L18 9"/></svg></button>
                         </div>
-                    </details>
-                </div>
+                        <button type="button" data-ed="all" aria-haspopup="dialog">Semua materi</button>
+                    </div>
+                    <dialog id="edLibrary" aria-labelledby="edHeading">
+                        <header><div><small>RS AIRAN RAYA &nbsp; / &nbsp; HEMODIALISIS</small><h2 id="edHeading">Pojok Edukasi</h2></div>
+                            <button type="button" data-ed="close" aria-label="Tutup">×</button></header>
+                        <div class="ed-tools">
+                            <input type="search" id="edQuery" placeholder="Cari materi, misalnya Kt/V" aria-label="Cari materi" maxlength="100">
+                            <select id="edFilter" aria-label="Kategori"><option value="">Semua kategori</option></select>
+                            <button type="button" data-ed="reset">Reset</button>
+                        </div>
+                        <div id="edStatus" role="status"></div>
+                        <div id="edList"></div>
+                        <footer>Untuk pembelajaran. Materi belum disahkan oleh tim medis RS Airan Raya. Ikuti SOP unit dan instruksi klinis pasien. Dalam keadaan darurat, segera panggil bantuan.</footer>
+                    </dialog>
+                </aside>
                 <nav class="lg-dock" aria-label="Modul layanan">
                     <button
                         type="button"
@@ -11369,31 +11449,531 @@
             doc.save(`Surat_Perintah_Lembur_${namaBulan}.pdf`);
         }
 
-        const newsContent = [
-            "<strong>Adekuesi Dialisis:</strong> Target Kt/V ideal ≥ 1.2 untuk jadwal HD 3x seminggu (4-5 jam).",
-            "<strong>Adekuesi Dialisis 2x Seminggu:</strong> Target Kt/V ≥ 1.8 untuk jadwal HD 2x seminggu.",
-            "<strong>Laju Aliran Darah (Qb):</strong> Standar Qb umumnya 150-300 ml/menit menyesuaikan akses vaskular."
-        ];
-        document.getElementById('lgEducation').innerHTML = newsContent.map(item => '<li>' + item + '</li>').join(
-        '');
-        let currentNewsIndex = 0;
-
-        function updateDashboardNews() {
-            const ul = document.getElementById('dashNewsList');
-            if (!ul) return;
-            ul.classList.remove('news-fade');
-            void ul.offsetWidth;
-            ul.classList.add('news-fade');
-            let html = '';
-            for (let i = 0; i < 2; i++) {
-                let idx = (currentNewsIndex + i) % newsContent.length;
-                html += `<li>${newsContent[idx]}</li>`;
+        // v1.3.15 · Satu katalog lokal untuk kartu dan panel baca.
+        (() => {
+            const catalog = [
+  [
+    0,
+    13,
+    "Membaca Kt/V",
+    "Kt/V menggambarkan pembersihan ureum relatif terhadap volume distribusinya.",
+    "K adalah klirens ureum, t adalah waktu dialisis, dan V adalah volume distribusi ureum. Periksa jenis Kt/V yang dilaporkan sebelum membandingkan hasil antarperiode."
+  ],
+  [
+    0,
+    13,
+    "HD dua kali seminggu",
+    "Fungsi ginjal yang masih tersisa ikut menentukan kecukupan terapi mingguan.",
+    "Pada jadwal yang lebih jarang, tim menilai kontribusi ginjal dan dialisis secara berkala. Target per sesi dari jadwal tiga kali seminggu tidak dapat langsung dipindahkan ke jadwal ini."
+  ],
+  [
+    0,
+    13,
+    "HD tiga kali seminggu",
+    "Waktu terapi aktual membantu menjelaskan hasil evaluasi dosis dialisis.",
+    "Catat bila sesi dimulai terlambat, terhenti, atau selesai lebih awal. Saat meninjau hasil, bedakan waktu yang diresepkan dari waktu dialisis yang benar-benar berlangsung."
+  ],
+  [
+    0,
+    13,
+    "Rasio penurunan ureum (URR)",
+    "URR menyatakan persentase penurunan ureum darah selama satu sesi.",
+    "Perhitungan membandingkan selisih ureum sebelum dan sesudah dialisis dengan nilai awal. Kesalahan waktu atau teknik pengambilan sampel dapat mengubah hasil."
+  ],
+  [
+    0,
+    0,
+    "Cara kerja dialiser",
+    "Darah dan cairan dialisis mengalir di sisi berbeda dari membran penyaring.",
+    "Zat terlarut berukuran kecil dapat melintasi membran. Darah yang telah melalui dialiser kembali ke tubuh melalui jalur pengembalian."
+  ],
+  [
+    0,
+    13,
+    "Menilai hasil secara menyeluruh",
+    "Satu angka kecukupan belum menggambarkan seluruh pengalaman pasien.",
+    "Saat serah terima, sertakan keluhan selama terapi, kendali cairan dan sesi yang terlewat. Informasi ini membantu tim menafsirkan perubahan hasil dari waktu ke waktu."
+  ],
+  [
+    1,
+    0,
+    "Fistula arteriovena (AVF)",
+    "Fistula menghubungkan arteri dan vena secara langsung melalui pembedahan.",
+    "Aliran yang meningkat membantu vena berkembang. Tim akses menilai kesiapan fistula sebelum digunakan karena waktu pematangan setiap pasien berbeda."
+  ],
+  [
+    1,
+    0,
+    "Graft arteriovena (AVG)",
+    "Graft memakai saluran buatan untuk menghubungkan arteri dan vena.",
+    "Kenali jenis akses yang dicatat saat pasien datang. Graft dapat mengalami penyumbatan atau infeksi sehingga perubahan kondisinya perlu dilaporkan."
+  ],
+  [
+    1,
+    2,
+    "Kateter dialisis (CDL)",
+    "Kateter vena sentral membutuhkan perhatian khusus terhadap risiko infeksi aliran darah.",
+    "Sambungan kateter merupakan titik yang rentan terhadap kontaminasi. Perawatan hanya dilakukan oleh petugas kompeten sesuai protokol akses kateter unit."
+  ],
+  [
+    1,
+    5,
+    "Getaran pada fistula",
+    "Getaran halus atau thrill menandakan adanya aliran pada akses.",
+    "Kenali pola getaran yang biasanya dirasakan pasien. Bila getaran hilang atau berubah jelas, segera laporkan kepada tim akses untuk penilaian."
+  ],
+  [
+    1,
+    0,
+    "Melindungi lengan akses",
+    "Posisi fistula perlu diketahui sebelum pemeriksaan rutin.",
+    "Ingatkan petugas tentang sisi akses. Hindari tekanan pada akses, termasuk penggunaan manset tekanan darah pada lengan tersebut, sesuai arahan tim perawatan."
+  ],
+  [
+    1,
+    2,
+    "Keluhan di lokasi akses",
+    "Kemerahan, nyeri baru, atau cairan di sekitar akses perlu segera dilaporkan.",
+    "Tanyakan kapan perubahan mulai dirasakan dan apakah disertai demam atau menggigil. Catat temuan yang terlihat dan sampaikan kepada tim tanpa menunggu sesi berikutnya."
+  ],
+  [
+    2,
+    8,
+    "Hipotensi saat dialisis",
+    "Pusing dan mual dapat menyertai penurunan tekanan darah selama HD.",
+    "Keluhan bisa muncul pada fase yang berbeda. Laporkan segera dan dokumentasikan waktu timbul, perubahan tekanan darah, serta kaitannya dengan proses pengeluaran cairan."
+  ],
+  [
+    2,
+    8,
+    "Kram otot",
+    "Kram selama sesi dapat berkaitan dengan perubahan cairan atau tekanan darah.",
+    "Catat lokasi, lama keluhan, dan apakah kram berulang mendekati akhir terapi. Pola ini membantu tim meninjau toleransi pasien terhadap sesi berikutnya."
+  ],
+  [
+    2,
+    8,
+    "Mual dan muntah",
+    "Keluhan ini dapat memiliki beberapa penyebab selama dialisis.",
+    "Perhatikan waktu mulai dan keluhan penyerta seperti pusing atau nyeri. Sampaikan perubahan kepada perawat penanggung jawab agar penyebabnya dinilai."
+  ],
+  [
+    2,
+    8,
+    "Sakit kepala saat HD",
+    "Perubahan pola sakit kepala selama terapi perlu diperhatikan.",
+    "Tanyakan apakah nyeri serupa pernah muncul pada sesi sebelumnya. Nyeri mendadak yang berat atau disertai perubahan kesadaran memerlukan respons segera."
+  ],
+  [
+    2,
+    8,
+    "Nyeri dada atau punggung",
+    "Nyeri baru saat dialisis memerlukan penilaian segera.",
+    "Aktifkan bantuan sesuai prosedur unit. Sampaikan kapan nyeri muncul, lokasi, serta gejala penyerta tanpa menunda pertolongan untuk melengkapi catatan."
+  ],
+  [
+    2,
+    8,
+    "Gatal yang mengganggu",
+    "Gatal berulang dapat memengaruhi kenyamanan pasien selama dan di luar sesi.",
+    "Bedakan riwayat gatal lama dari keluhan mendadak yang disertai sesak atau bengkak. Gejala mendadak tersebut perlu segera ditangani sebagai keadaan darurat."
+  ],
+  [
+    3,
+    4,
+    "Laju aliran darah (Qb)",
+    "Qb menunjukkan volume darah yang dipompa melalui sirkuit per menit.",
+    "Laju yang dapat dicapai dipengaruhi oleh akses dan kondisi sirkuit. Bandingkan angka aktual dengan resep pasien dan laporkan selisih yang menetap."
+  ],
+  [
+    3,
+    4,
+    "Laju aliran dialisat (Qd)",
+    "Qd menunjukkan aliran cairan dialisis pada sisi dialisat.",
+    "Qd dan Qb dapat memakai satuan yang sama tetapi mengukur aliran yang berbeda. Pastikan nama parameter terbaca saat menyalin data mesin."
+  ],
+  [
+    3,
+    4,
+    "Tekanan arteri pada sirkuit",
+    "Pada jalur sebelum pompa darah, tekanan biasanya bernilai negatif.",
+    "Pembacaan ini menggambarkan sisi pengambilan darah dalam sirkuit. Bedakan dari tekanan darah pasien yang diukur menggunakan manset."
+  ],
+  [
+    3,
+    4,
+    "Tekanan vena pada sirkuit",
+    "Tekanan vena membantu memantau hambatan pada jalur pengembalian darah.",
+    "Bandingkan tren pada kondisi aliran yang sebanding. Perubahan tiba-tiba membutuhkan pemeriksaan pasien, akses, dan sirkuit sesuai SOP oleh petugas terlatih."
+  ],
+  [
+    3,
+    4,
+    "Tekanan transmembran (TMP)",
+    "TMP berkaitan dengan perbedaan tekanan di kedua sisi membran dialiser.",
+    "Cara mesin menghitung TMP dapat berbeda antarperangkat. Gunakan petunjuk model mesin yang sedang dipakai ketika meninjau tren atau pesan alarm."
+  ],
+  [
+    3,
+    4,
+    "Konduktivitas dialisat",
+    "Konduktivitas mencerminkan kemampuan cairan dialisis menghantarkan listrik.",
+    "Nilainya dipengaruhi ion terlarut dan suhu. Alarm konduktivitas memerlukan evaluasi sesuai petunjuk mesin dan prosedur unit sebelum terapi diteruskan."
+  ],
+  [
+    4,
+    9,
+    "Kenaikan berat antarsesi (IDWG)",
+    "IDWG membandingkan berat sebelum HD dengan berat setelah HD sebelumnya.",
+    "Pastikan kedua catatan berasal dari pasien dan urutan sesi yang benar. Sertakan lama jeda antarsesi agar kenaikan berat dapat ditafsirkan dalam konteksnya."
+  ],
+  [
+    4,
+    9,
+    "Berat kering dan berat target",
+    "Perkiraan berat setelah kelebihan cairan dikeluarkan dapat berubah.",
+    "Perubahan nutrisi atau kondisi kesehatan dapat memengaruhi berat tubuh. Tim meninjau target bersama gejala, tekanan darah, dan hasil pemeriksaan pasien."
+  ],
+  [
+    4,
+    9,
+    "Volume ultrafiltrasi (UF)",
+    "Volume UF menyatakan jumlah cairan yang dikeluarkan selama terapi.",
+    "Bedakan target awal dan capaian akhir pada mesin. Cairan yang masuk selama sesi juga perlu diperhitungkan saat menilai perubahan berat badan."
+  ],
+  [
+    4,
+    9,
+    "Laju ultrafiltrasi (UFR)",
+    "Laju UF menunjukkan seberapa cepat cairan dikeluarkan.",
+    "Untuk volume yang sama, sesi lebih singkat memerlukan laju lebih tinggi. Periksa satuan karena angka per jam berbeda dari angka per kilogram per jam."
+  ],
+  [
+    4,
+    1,
+    "Menghitung asupan cairan",
+    "Makanan yang mencair pada suhu ruang ikut menyumbang cairan.",
+    "Sup, es, dan gelatin sering terlupakan dalam catatan harian. Tinjau contoh dari menu pasien bersama ahli gizi sesuai batas cairan individual."
+  ],
+  [
+    4,
+    0,
+    "Tanda kelebihan cairan",
+    "Bengkak dan sesak dapat menyertai penumpukan cairan.",
+    "Tanyakan perubahan sejak sesi sebelumnya dan laporkan kepada tim. Sesak baru atau memburuk memerlukan penilaian segera tanpa menunggu jadwal HD rutin."
+  ],
+  [
+    5,
+    6,
+    "Hemoglobin (Hb)",
+    "Hemoglobin membawa oksigen di dalam sel darah merah.",
+    "Hasil Hb membantu evaluasi anemia. Catat tanggal pemeriksaan dan keluhan seperti cepat lelah agar tim dapat meninjau tren bersama kondisi pasien."
+  ],
+  [
+    5,
+    6,
+    "Feritin dan saturasi transferin",
+    "Feritin dan TSAT memberi informasi berbeda mengenai zat besi.",
+    "Feritin membantu menilai cadangan besi, sedangkan TSAT menggambarkan besi yang tersedia untuk pembentukan sel darah merah. Tim menafsirkan keduanya bersama hasil lain."
+  ],
+  [
+    5,
+    13,
+    "Ureum sebelum dan sesudah HD",
+    "Waktu pengambilan sampel menentukan arti hasil ureum.",
+    "Pastikan label sebelum dan sesudah HD benar serta berasal dari sesi yang sama saat digunakan untuk menghitung kecukupan dialisis. Laporkan bila waktu pengambilan meragukan."
+  ],
+  [
+    5,
+    1,
+    "Kalium serum",
+    "Perubahan kadar kalium dapat memengaruhi irama jantung.",
+    "Nilai laboratorium perlu dibaca bersama waktu dialisis terakhir dan riwayat pasien. Ikuti alur pelaporan nilai kritis rumah sakit jika laboratorium memberi peringatan."
+  ],
+  [
+    5,
+    12,
+    "Kalsium dan fosfat",
+    "Gangguan ginjal dapat mengubah keseimbangan mineral yang berperan dalam kesehatan tulang.",
+    "Perhatikan tanggal, satuan, dan rentang rujukan laboratorium. Tim dapat meninjau kalsium dan fosfat bersamaan dengan hasil pemeriksaan hormon paratiroid."
+  ],
+  [
+    5,
+    12,
+    "Hormon paratiroid (PTH)",
+    "PTH membantu tubuh mengatur keseimbangan mineral.",
+    "Pada penyakit ginjal kronis, perubahan PTH dapat berkaitan dengan gangguan mineral dan tulang. Sajikan hasil berurutan untuk membantu tim menilai perkembangannya."
+  ],
+  [
+    6,
+    2,
+    "Kebersihan tangan",
+    "Kebersihan tangan tetap diperlukan saat menggunakan sarung tangan.",
+    "Perhatikan perpindahan antara pasien, alat, dan permukaan sekitar. Gunakan kesempatan observasi untuk memberi umpan balik sesuai panduan kebersihan tangan unit."
+  ],
+  [
+    6,
+    2,
+    "Perawatan sambungan kateter",
+    "Sambungan kateter dapat menjadi jalan masuk mikroorganisme.",
+    "Unit perlu memakai prosedur disinfeksi sambungan yang konsisten. Petugas mengikuti protokol yang disetujui dan petunjuk produk pada setiap akses kateter."
+  ],
+  [
+    6,
+    10,
+    "Disinfeksi stasiun dialisis",
+    "Persiapan tempat bagi pasien berikutnya mencakup mesin dan permukaan sekitar.",
+    "Gunakan daftar periksa unit untuk memastikan permukaan yang sering tersentuh tidak terlewat. Patuhi waktu kontak disinfektan sesuai label produk."
+  ],
+  [
+    6,
+    10,
+    "Pemisahan alat bersih dan bekas",
+    "Alat dari area pasien perlu ditangani sesuai status kebersihannya.",
+    "Periksa meja dan kursi sebelum menata perlengkapan bersih. Pastikan penanganan barang bekas dan pembersihan stasiun selesai sesuai alur unit."
+  ],
+  [
+    6,
+    2,
+    "Pemantauan infeksi aliran darah",
+    "Pencatatan teratur membantu unit mengenali perubahan pola infeksi.",
+    "Gunakan definisi kejadian yang sama dari waktu ke waktu. Bahas hasil pengamatan dan umpan balik bersama tim pencegahan dan pengendalian infeksi."
+  ],
+  [
+    6,
+    2,
+    "Edukasi perawatan akses",
+    "Pasien ikut berperan dalam mengenali tanda infeksi lebih awal.",
+    "Minta pasien menjelaskan kembali tanda yang perlu dilaporkan dan siapa yang harus dihubungi. Gunakan bahasa yang mudah dipahami pasien dan keluarga."
+  ],
+  [
+    7,
+    11,
+    "Dua penanda identitas",
+    "Cocokkan dua identitas sesuai kebijakan rumah sakit sebelum pelayanan.",
+    "Nama lengkap dan nomor rekam medis merupakan contoh pasangan penanda. Nomor tempat tidur atau posisi mesin tidak dapat menggantikan identitas pasien."
+  ],
+  [
+    7,
+    11,
+    "Pasien dengan nama serupa",
+    "Dua nama yang mirip memerlukan pencocokan identitas secara cermat.",
+    "Bila memungkinkan, minta pasien menyebutkan identitasnya. Jika terdapat ketidaksesuaian dengan catatan, lakukan verifikasi sesuai alur unit sebelum melanjutkan."
+  ],
+  [
+    7,
+    7,
+    "Serah terima antarpetugas",
+    "Informasi yang belum ditindaklanjuti perlu jelas ketika tanggung jawab berpindah.",
+    "Sampaikan perubahan kondisi, hal yang masih menunggu konfirmasi, dan petugas yang akan menindaklanjuti. Beri penerima kesempatan bertanya."
+  ],
+  [
+    7,
+    7,
+    "Risiko jatuh setelah terapi",
+    "Perubahan kemampuan berdiri atau berjalan perlu disampaikan kepada tim.",
+    "Tanyakan keluhan sebelum pasien berpindah tempat. Ikuti penilaian risiko jatuh dan ketentuan pendampingan yang berlaku di rumah sakit."
+  ],
+  [
+    7,
+    7,
+    "Keamanan obat",
+    "Perbedaan informasi obat dapat terjadi saat pasien berpindah layanan.",
+    "Jika pasien menyebut perubahan obat yang belum tercatat, sampaikan kepada petugas berwenang untuk rekonsiliasi. Hindari menyimpulkan dosis dari catatan lama."
+  ],
+  [
+    7,
+    7,
+    "Pelaporan kejadian nyaris cedera",
+    "Kejadian yang berhasil dicegah tetap dapat menjadi bahan pembelajaran.",
+    "Misalnya, kesalahan identitas yang terdeteksi sebelum tindakan. Gunakan jalur pelaporan resmi dan uraikan urutan fakta serta langkah pencegahan yang berhasil."
+  ],
+  [
+    8,
+    1,
+    "Protein selama hemodialisis",
+    "Kebutuhan protein dapat berubah setelah pasien mulai menjalani HD.",
+    "Ahli gizi dapat membantu memilih sumber dan porsi protein berdasarkan kondisi gizi pasien. Tanyakan makanan yang biasa dikonsumsi agar anjuran mudah diterapkan."
+  ],
+  [
+    8,
+    1,
+    "Natrium dan rasa haus",
+    "Makanan tinggi natrium dapat meningkatkan rasa haus.",
+    "Saat membahas kebiasaan makan, sertakan bumbu instan, saus, dan camilan asin. Periksa kandungan natrium per sajian bersama pasien."
+  ],
+  [
+    8,
+    1,
+    "Kalium dalam makanan",
+    "Porsi dan jenis makanan ikut memengaruhi asupan kalium.",
+    "Pilihan buah dan sayuran perlu disesuaikan dengan hasil laboratorium dan arahan ahli gizi. Pengganti garam tertentu juga mengandung kalium."
+  ],
+  [
+    8,
+    1,
+    "Fosfor tambahan pada pangan",
+    "Beberapa makanan olahan mengandung bahan tambahan berbasis fosfat.",
+    "Ajak pasien mengenali kata fosfat pada daftar bahan. Diskusikan alternatif yang tetap memenuhi kebutuhan protein bersama ahli gizi."
+  ],
+  [
+    8,
+    1,
+    "Energi dan nafsu makan",
+    "Berkurangnya nafsu makan dapat menyulitkan pasien memenuhi kebutuhan energi.",
+    "Tanyakan apakah ada perubahan porsi, frekuensi makan, atau berat badan. Sampaikan pola tersebut kepada tim gizi untuk evaluasi individual."
+  ],
+  [
+    8,
+    1,
+    "Vitamin dan suplemen",
+    "Produk suplemen dapat mengandung mineral yang perlu dibatasi.",
+    "Minta pasien membawa daftar produk, termasuk jamu dan vitamin. Konsultasikan dengan tim perawatan sebelum memulai atau mengubah suplemen."
+  ],
+  [
+    9,
+    3,
+    "Dugaan emboli udara",
+    "Sesak mendadak atau perubahan kesadaran saat HD merupakan tanda bahaya.",
+    "Emboli udara merupakan salah satu kemungkinan yang perlu dinilai segera. Aktifkan respons darurat unit dan sampaikan perubahan pasien serta alarm yang muncul."
+  ],
+  [
+    9,
+    3,
+    "Hemolisis akut",
+    "Kerusakan sel darah merah selama dialisis dapat menimbulkan keluhan berat.",
+    "Nyeri punggung, sesak, atau mual mendadak dapat menyertai hemolisis. Panggil tim darurat dan laporkan bila pasien lain mengalami keluhan serupa."
+  ],
+  [
+    9,
+    3,
+    "Reaksi terhadap dialiser",
+    "Sesak, mengi, atau bengkak segera setelah terapi dimulai memerlukan respons darurat.",
+    "Sampaikan waktu timbul gejala dan paparan baru kepada tim. Penyebab dapat melibatkan bahan sirkuit atau obat yang diberikan selama terapi."
+  ],
+  [
+    9,
+    3,
+    "Jarum vena terlepas",
+    "Perdarahan dari akses dapat terjadi meski alarm tekanan belum berbunyi.",
+    "Pastikan akses terlihat selama pemantauan. Bila terlihat perdarahan atau jarum bergeser, segera panggil bantuan dan ikuti protokol perdarahan akses."
+  ],
+  [
+    9,
+    3,
+    "Sindrom disekuilibrium dialisis",
+    "Gejala neurologis baru selama atau setelah dialisis perlu dinilai segera.",
+    "Risiko dapat meningkat pada awal terapi dengan kadar ureum sangat tinggi. Kebingungan atau kejang memerlukan respons darurat dan penilaian penyebab lain."
+  ],
+  [
+    9,
+    3,
+    "Perdarahan pada akses vaskular",
+    "Perdarahan akses yang deras atau sulit berhenti merupakan keadaan darurat.",
+    "Aktifkan pertolongan sesuai protokol unit. Saat serah terima, sampaikan lokasi perdarahan, waktu diketahui, dan perubahan kondisi pasien yang teramati."
+  ]
+];
+            const links = ["https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/hemodialysis","https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/hemodialysis/eating-nutrition","https://www.cdc.gov/dialysis-safety/hcp/clinical-safety/","https://pmc.ncbi.nlm.nih.gov/articles/PMC5293333/","https://pmc.ncbi.nlm.nih.gov/articles/PMC7598395/","https://www.kidney.org/kidney-topics/hemodialysis","https://www.niddk.nih.gov/health-information/kidney-disease/anemia","https://www.who.int/news-room/fact-sheets/detail/patient-safety/","https://pmc.ncbi.nlm.nih.gov/articles/PMC7598407/","https://pmc.ncbi.nlm.nih.gov/articles/PMC5693775/","https://www.cdc.gov/dialysis-safety/media/pdfs/Env-checklist-508.pdf","https://cdn.who.int/media/docs/default-source/patient-safety/patient-safety-solutions/ps-solution2-patient-identification.pdf","https://www.niddk.nih.gov/health-information/professionals/clinical-tools-patient-management/kidney-disease/identify-manage-patients/manage-ckd/treat-complications-comorbidities","https://pmc.ncbi.nlm.nih.gov/articles/PMC6798406/"];
+            const sources = ['NIDDK · Hemodialysis','NIDDK · Eating & Nutrition for Hemodialysis','CDC · Preventing Bloodstream Infections in Dialysis','CJASN · Diagnosis, Treatment, and Prevention of Hemodialysis Emergencies','Indian Journal of Nephrology · Selection and Use of Machine, Dialyzer and Dialysis Fluid','National Kidney Foundation · Hemodialysis','NIDDK · Anemia in Chronic Kidney Disease','WHO · Patient safety','Indian Journal of Nephrology · Complications and Their Management','Volume Balance and Intradialytic Ultrafiltration Rate in the Hemodialysis Patient','CDC · Dialysis Station Routine Disinfection','WHO · Patient Identification','NIDDK · Treat Complications & Comorbidities','Renal Association · Clinical Practice Guideline on Haemodialysis'];
+            const groups = ['Adekuasi Hemodialisis','Akses Vaskular','Komplikasi Hemodialisis','Parameter Mesin HD','Manajemen Cairan','Pemeriksaan Laboratorium','Pencegahan Infeksi','Keselamatan Pasien','Nutrisi Pasien HD','Kegawatdaruratan HD'];
+            const icons = ['chart-line','heartbeat','stethoscope','sliders-h','tint','vial','shield-alt','user-check','apple-alt','first-aid'];
+            const colors = ['006c68','18569a','854e09','5d4493','006680','843d73','276440','224d82','45630c','a82a3f'];
+            const get = id => document.getElementById(id);
+            const root = get('top-banner'), dash = get('dashboard'), auth = get('auth-overlay');
+            const dialog = get('edLibrary'), list = get('edList'), query = get('edQuery'), filter = get('edFilter');
+            const pause = root.querySelector('[data-ed=pause]');
+            groups.forEach((name,i)=>filter.add(new Option(name,i)));
+            const day = () => {
+                const d = new Date();
+                return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000)%catalog.length;
+            };
+            const order = catalog.map((_,i)=>i);
+            const motion = matchMedia('(prefers-reduced-motion: reduce)');
+            let pos = day(), stopped = motion.matches, timer;
+            const tag = n => '<span class="ed-tag" style="--tone:#'+colors[n]+';--tint:#'+colors[n]+'12"><i aria-hidden="true" class="fas fa-'+icons[n]+'"></i>'+groups[n]+'</span>';
+            const allowed = () => dash.classList.contains('active') && !root.classList.contains('hidden') &&
+                (!auth || auth.classList.contains('hidden') || auth.style.display==='none');
+            function sync() {
+                clearTimeout(timer);
+                if (!allowed()) {
+                    if (dialog.open) dialog.close();
+                    return;
+                }
+                if (!stopped && !dialog.open && !document.hidden)
+                    timer = setTimeout(()=>{pos=(pos+1)%order.length;render();},15000);
             }
-            ul.innerHTML = html;
-            currentNewsIndex = (currentNewsIndex + 1) % newsContent.length;
-        }
-        setInterval(updateDashboardNews, 5000);
-        updateDashboardNews();
+            function render() {
+                const [n,,title,summary] = catalog[order[pos]];
+                get('edTopic').innerHTML = tag(n);
+                get('edTitle').textContent = title;
+                get('edSummary').textContent = summary;
+                get('edCount').textContent = (pos+1)+' / '+order.length+(order[pos]===day()?' · Hari ini':'');
+                pause.dataset.stopped = String(stopped);
+                pause.title = stopped?'Lanjutkan rotasi':'Jeda rotasi';
+                pause.setAttribute('aria-label',pause.title);
+                if (!motion.matches && allowed()) root.querySelector('.ed-focus').animate?.([{opacity:.5},{opacity:1}],{duration:260});
+                sync();
+            }
+            const clean = value => value.toLowerCase().replace(/[^a-z0-9]/g,'');
+            function showList(selected=-1) {
+                const term=clean(query.value);
+                list.replaceChildren();
+                catalog.forEach(([n,ref,title,summary,body],i)=>{
+                    if ((filter.value!=='' && +filter.value!==n) || !clean([groups[n],title,summary,body].join(' ')).includes(term)) return;
+                    const item=document.createElement('details');
+                    item.open=i===selected;
+                    item.innerHTML='<summary>'+tag(n)+'<b></b></summary><div class="ed-copy"><p></p><p></p><a target="_blank" rel="noopener noreferrer"></a></div>';
+                    item.querySelector('b').textContent=title;
+                    const paragraphs=item.querySelectorAll('p');
+                    paragraphs[0].textContent=summary;
+                    paragraphs[1].textContent=body;
+                    const link=item.querySelector('a');
+                    link.href=links[ref];
+                    link.textContent='Rujukan · '+sources[ref]+'';
+                    list.append(item);
+                });
+                get('edStatus').textContent=list.childElementCount?list.childElementCount+' dari '+catalog.length+' materi':'Materi tidak ditemukan. Coba kata lain atau reset filter.';
+                list.scrollTop=0;
+                const active=list.querySelector('details[open] summary');
+                if(active){active.focus({preventScroll:true});active.scrollIntoView({block:'start'});}
+            }
+            root.addEventListener('click',event=>{
+                const action=event.target.closest('[data-ed]')?.dataset.ed;
+                if (!action || !allowed()) return;
+                switch(action) {
+                    case 'close':dialog.close();return;
+                    case 'reset':query.value=filter.value='';showList();query.focus();return;
+                    case 'all':
+                    case 'read':
+                        query.value=filter.value='';
+                        dialog.showModal();sync();
+                        showList(action==='read'?order[pos]:-1);
+                        if(action==='all') query.focus();
+                        return;
+                    case 'pause':stopped=!stopped;break;
+                    case 'today':pos=order.indexOf(day());break;
+                    case 'next':pos=(pos+1)%order.length;break;
+                    case 'prev':pos=(pos+order.length-1)%order.length;break;
+                    case 'shuffle': {
+                        const previous=order[pos];
+                        for(let i=order.length-1;i>0;i--){
+                            const j=Math.floor(Math.random()*(i+1));
+                            [order[i],order[j]]=[order[j],order[i]];
+                        }
+                        if(order[0]===previous) [order[0],order[1]]=[order[1],order[0]];
+                        pos=0;break;
+                    }
+                }
+                render();
+            });
+            query.addEventListener('input',()=>showList());
+            filter.addEventListener('change',()=>showList());
+            dialog.addEventListener('close',sync);
+            document.addEventListener('visibilitychange',sync);
+            const watcher = new MutationObserver(sync);
+            for(const el of [root,dash,auth]) if(el) watcher.observe(el,{attributes:true,attributeFilter:['class','style']});
+            render();
+        })();
 
         document.getElementById('psnLahir').addEventListener('change', function() {
             if (this.value) {
@@ -24851,7 +25431,7 @@
                 border-color: #81b8c7;
             }
 
-            body>main>header summary,body #top-banner summary {
+            body>main>header summary,body #edList summary {
                 list-style: none;
                 cursor: pointer;
             }
@@ -25142,7 +25722,7 @@
                 display: none;
             }
 
-            .lg-trend,#top-banner,.lg-dock,#registerPasien .r9-options,#registerPasien .r9-period,#registerPasien #formRegisterPasien {
+            .lg-trend,.lg-dock,#registerPasien .r9-options,#registerPasien .r9-period,#registerPasien #formRegisterPasien {
                 border: var(--rim);
                 background: var(--ice);
                 box-shadow: var(--lift);
@@ -25159,7 +25739,7 @@
                 justify-content: space-between;
             }
 
-            .lg-trend h3,#top-banner h3 {
+            .lg-trend h3 {
                 font-size: clamp(19px,1.5vw,28px);
                 font-weight: 750;
                 letter-spacing: -.03em;
@@ -25221,53 +25801,6 @@
             #lgPlot p {
                 color: #49607a;
                 font-size: 14px;
-            }
-
-            #top-banner:not(.hidden) {
-                display: flex;
-                align-items: center;
-                position: relative;
-                gap: 15px;
-                padding: 11px 25px;
-                z-index: 3;
-            }
-
-            #top-banner>i {
-                font-size: 19px;
-            }
-
-            #top-banner strong,#top-banner summary {
-                white-space: nowrap;
-                font-weight: 700;
-            }
-
-            #dashNewsList {
-                flex: 1;
-                min-width: 0;
-                color: #264264;
-                padding-left: 18px;
-                border-left: 1px solid #7796ac;
-            }
-
-            #dashNewsList li {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            #dashNewsList li+li {
-                display: none;
-            }
-
-            #top-banner .lg-float {
-                top: auto;
-                bottom: 110%;
-                right: 0;
-            }
-
-            #lgEducation li {
-                padding: 12px 0;
-                border-bottom: 1px solid #dbe6ec;
             }
 
             .lg-dock {
@@ -25847,25 +26380,6 @@
                     font-size: 18px;
                 }
 
-                #top-banner:not(.hidden) {
-                    padding: 12px;
-                    flex-wrap: wrap;
-                    gap: 7px;
-                }
-
-                #top-banner details {
-                    margin-left: auto;
-                    font-size: 11px;
-                }
-
-                #dashNewsList {
-                    order: 3;
-                    flex-basis: 100%;
-                    border: 0;
-                    padding: 0;
-                    font-size: 12px;
-                }
-
                 .lg-dock .dash-menu-card:not(.hidden) {
                     font-size: 11px;
                 }
@@ -25970,6 +26484,112 @@
             object-fit: contain;
         }
 
+        /* v1.3.16 · Dashboard desktop. Biarkan konten yang lebih tinggi tetap bisa digulir. */
+        @media screen and (min-width:951px) and (pointer:fine) {
+            body:has(#dashboard.active) {
+                height:100dvh!important;
+                min-height:100dvh!important;
+            }
+            body>main:has(#dashboard.active)>.overflow-y-auto {
+                min-height:0;
+                padding-block:4px clamp(7px,1.3vh,20px)!important;
+                overflow-y:auto;
+            }
+            #dashboard.active {
+                --fit-space:clamp(6px,calc(3vh - 11px),24px);
+                gap:var(--fit-space);
+            }
+            #dashboard .lg-hero {
+                flex:1 0 auto;
+                grid-template-columns:minmax(0,47fr) minmax(0,53fr);
+            }
+            #dashboard .lg-kidney {
+                height:clamp(104px,calc(52vh - 198px),510px);
+            }
+            #dashboard .lg-trend {
+                padding:clamp(6px,calc(2vh - 7px),14px) clamp(13px,1.4vw,22px);
+            }
+            #dashboard #lgPlot svg {
+                height:clamp(124px,17vh,230px);
+                max-height:none;
+            }
+            #dashboard #lgPlot text {font-size:clamp(15px,calc(26px - 1vh),20px)}
+            #dashboard .lg-copy h2 {font-size:clamp(27px,min(3.5vw,5vh),60px)}
+            #dashboard #lgDate {font-size:clamp(14px,min(1.26vw,2.1vh),21px)}
+            #dashboard .lg-period {margin-top:var(--fit-space)}
+            #dashboard .lg-period h3 {
+                font-size:clamp(14px,min(1.3vw,2vh),21px);
+                padding-block:clamp(1px,calc(1vh - 5px),4px);
+                margin-bottom:clamp(3px,calc(1.7vh - 7px),10px);
+            }
+            #dashboard .lg-metric {
+                font-size:clamp(13px,min(1.1vw,2vh),19px);
+                line-height:1.32;
+                overflow-wrap:anywhere;
+            }
+            #dashboard .lg-metric i {padding:clamp(4px,calc(1vh - 2px),7px)}
+            #dashboard #top-stats .lg-metric strong {
+                font-size:clamp(27px,min(3.2vw,4.6vh),56px)!important;
+                margin-block:clamp(1px,calc(.8vh - 4px),3px);
+            }
+            #dashboard .lg-staff {margin-top:var(--fit-space)}
+            #dashboard #top-banner:not(.hidden) {padding-block:clamp(6px,calc(2vh - 6px),13px)}
+            #dashboard .lg-dock {flex:none;padding-block:clamp(5px,calc(2vh - 7px),10px)}
+            #dashboard .lg-dock .dash-menu-card:not(.hidden) {
+                min-width:0;
+                gap:clamp(3px,.6vh,6px);
+                font-size:clamp(12px,min(.98vw,1.8vh),17px);
+            }
+            #dashboard .lg-dock button span {
+                width:clamp(42px,min(4.4vw,7vh),76px);
+                height:clamp(34px,min(3.7vw,5.7vh),62px);
+                font-size:clamp(18px,min(1.8vw,2.8vh),30px);
+            }
+            @media (max-height:705px) {
+                body:not(.r9-register)>main:has(#dashboard.active)>header {
+                    padding-block:4px!important;
+                    min-height:62px;
+                }
+                body:not(.r9-register):has(#dashboard.active)>aside.gradient-sidebar {height:62px!important}
+                #dashboard .lg-copy h2:after {height:8px}
+                #dashboard .lg-staff {padding-block:2px}
+                #dashboard .lg-visual {gap:4px}
+                #dashboard #lgRange {height:30px;padding-block:2px}
+                #dashboard .lg-trend h3 {font-size:18px}
+                #dashboard .lg-metric h4 {gap:4px}
+            }
+            /* Beri lebih banyak ruang untuk ringkasan pada layar sempit. */
+            @media (max-width:1410px) {
+                #dashboard #top-banner:not(.hidden) {gap:12px;padding-inline:14px}
+                #dashboard .ed-focus {padding-left:13px}
+                #dashboard #edSummary {font-size:13px;line-height:1.34}
+            }
+            @media (max-height:635px) {
+                #dashboard .lg-kidney {height:clamp(80px,calc(55vh - 225px),125px)}
+                #dashboard #top-banner:not(.hidden) {padding-block:5px}
+                #dashboard #edTitle {font-size:16px;margin-block:1px}
+                #dashboard .lg-period h3 {line-height:1.25}
+                #dashboard .lg-metric {line-height:1.25}
+                #dashboard .lg-trend {padding-block:4px}
+                #dashboard .lg-dock {padding-block:5px}
+                #dashboard .lg-copy h2 {font-size:clamp(25px,2.1vw,29px)}
+            }
+            @media (max-height:635px) and (min-width:1050px) {
+                #dashboard .lg-metric {
+                    display:grid;
+                    grid-template-columns:auto 1fr;
+                    align-items:center;
+                    column-gap:clamp(5px,.65vw,12px);
+                }
+                #dashboard .lg-metric+.lg-metric {padding-left:.8vw}
+                #dashboard .lg-metric h4 {grid-column:1/-1;margin-bottom:3px}
+                #dashboard #top-stats .lg-metric strong {
+                    grid-row:2/4;
+                    font-size:clamp(22px,2.1vw,27px)!important;
+                }
+            }
+        }
+
         /* 2.12.1 — Dashboard tablet: pertahankan menu saat konten digulir. */
         @media screen and (min-width: 600px) and (pointer: coarse) {
             body:has(#dashboard.active) {
@@ -25996,6 +26616,355 @@
                     scroll-padding-bottom: calc(var(--dock-inset) + 205px);
                 }
             }
+        }
+        /* v1.3.20 · Dashboard tablet. Batas bawah mengikuti akhir tata letak HP. */
+        @media screen and (pointer:coarse) and (min-width:600px) and (min-height:501px) {
+            body>main:has(#dashboard.active) {min-height:0;min-width:0}
+            body>main:has(#dashboard.active)>.overflow-y-auto {
+                min-height:0;
+                --dock-inset:max(10px,env(safe-area-inset-bottom,0px));
+                padding:5px max(2.6vw,env(safe-area-inset-right)) var(--dock-inset) max(2.6vw,env(safe-area-inset-left))!important;
+                scroll-padding-block:10px var(--dock-inset);
+                overflow-y:auto;
+            }
+            body:not(.r9-register)>main:has(#dashboard.active)>header {
+                flex-shrink:0;gap:6px;padding-block:6px!important;
+            }
+            main:has(#dashboard.active)>header :is(#dashboard-tables summary,.r9-account>button) {
+                min-width:44px;min-height:44px;
+            }
+            #dashboard.active {
+                --tab-gap:clamp(8px,1.25dvh,18px);
+                gap:var(--tab-gap);
+            }
+            #dashboard .lg-hero {flex:1 0 auto;gap:var(--tab-gap);align-items:center}
+            #dashboard .lg-copy h2 {font-size:clamp(26px,min(4vw,4.5dvh),46px)}
+            #dashboard #lgDate {font-size:clamp(14px,1.7vw,18px)}
+            #dashboard .lg-period {margin-top:var(--tab-gap)}
+            #dashboard .lg-period h3,#dashboard .lg-staff {
+                padding:3px 14px;line-height:1.3;font-size:clamp(14px,1.4vw,17px);
+            }
+            #dashboard .lg-period h3 {margin-bottom:6px}
+            #dashboard .lg-staff {margin-top:var(--tab-gap)}
+            #dashboard .lg-metric {
+                min-width:0;overflow-wrap:anywhere;
+                font-size:clamp(13px,1.5vw,16px);line-height:1.32;
+            }
+            #dashboard .lg-metric+.lg-metric {padding-left:clamp(6px,1.2vw,16px)}
+            #dashboard .lg-metric h4 {font-size:inherit;gap:5px}
+            #dashboard .lg-metric i {padding:5px}
+            #dashboard #top-stats .lg-metric strong {
+                font-size:clamp(25px,min(3.6vw,4.4dvh),42px)!important;
+                margin:2px 0;line-height:1.12!important;
+            }
+            #dashboard .lg-trend {width:100%;min-width:0;padding:8px clamp(10px,1.5vw,22px)}
+            #dashboard .lg-trend h3 {font-size:clamp(17px,2vw,22px)}
+            #dashboard #lgRange {height:44px;font-size:16px;padding:4px 9px}
+            #dashboard #lgPlot .rekap-chart-legend {gap:12px;flex-wrap:wrap}
+            #dashboard #lgPlot svg {min-height:0;max-height:none;height:auto}
+            #dashboard #lgPlot text {font-size:18px}
+            #dashboard #top-banner:not(.hidden) {
+                align-items:center;gap:8px 14px;padding:10px 14px;
+                grid-template-columns:minmax(0,1fr) auto;
+            }
+            #dashboard #top-banner .ed-focus {min-width:0;grid-area:auto}
+            #dashboard #top-banner .ed-buttons {gap:6px}
+            #dashboard #top-banner .ed-buttons button {width:44px;height:44px}
+            #dashboard #top-banner [data-ed=all] {min-height:44px;font-size:14px}
+            #dashboard #top-banner :is([data-ed=today],#edTitle) {padding-inline:0!important}
+            #dashboard .lg-dock .dash-menu-card:not(.hidden) {
+                min-width:0;min-height:62px;gap:5px;padding-inline:0!important;
+                font-size:clamp(12px,1.24vw,16px);overflow-wrap:anywhere;text-align:center;
+            }
+            #dashboard.active>.lg-dock {
+                position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+                gap:10px 6px;padding:10px;border-radius:25px;
+            }
+            #dashboard .lg-dock button span {
+                width:clamp(52px,5.2vw,72px);height:clamp(44px,4.1vw,58px);
+                font-size:clamp(21px,2vw,28px);
+            }
+            #dashboard .lg-dock button:hover span {transform:none}
+            #dashboard.active>.lg-dock:not(:has(>button:not(.hidden) ~ button:not(.hidden) ~ button:not(.hidden))) {
+                grid-template-columns:repeat(2,minmax(0,1fr));
+            }
+            @media (min-width:768px) and (max-width:950px) {
+                body:not(.r9-register)>main:has(#dashboard.active)>header {
+                    flex-wrap:nowrap;padding-left:210px!important;padding-right:12px!important;
+                }
+                body:not(.r9-register):has(#dashboard.active)>aside.gradient-sidebar {left:10px}
+                main:has(#dashboard.active)>header .lg-clock {order:0;flex:1 1 auto;margin:0}
+                main:has(#dashboard.active)>header .lg-clock summary {padding:6px 10px;gap:8px;font-size:12px}
+                main:has(#dashboard.active)>header .lg-clock summary i {display:none}
+                main:has(#dashboard.active)>header .lg-clock summary span:not(:first-of-type) {min-width:20px;font-size:10px}
+                main:has(#dashboard.active)>header .lg-clock summary b {font-size:14px}
+                main:has(#dashboard.active)>header .r9-account {gap:5px}
+            }
+            @media (max-width:950px) {
+                #dashboard #top-banner .ed-brand {grid-column:1;grid-row:1}
+                #dashboard #top-banner .ed-brand>div {display:flex;align-items:center;gap:12px}
+                #dashboard #top-banner .ed-focus {grid-column:1;grid-row:2;padding:0;border:none}
+                #dashboard #top-banner [data-ed=all] {grid-column:2;grid-row:1}
+                #dashboard #top-banner .ed-buttons {grid-column:2;grid-row:2}
+            }
+            @media (min-width:951px) {
+                #dashboard #top-banner:not(.hidden) {grid-template-columns:auto minmax(0,1fr) auto}
+            }
+            @media (orientation:portrait) {
+                #dashboard .lg-hero {grid-template-columns:minmax(0,1fr);align-content:space-evenly}
+                #dashboard .lg-visual {display:grid;grid-template-columns:29% minmax(0,1fr);align-items:center}
+                #dashboard .lg-kidney {width:100%;height:auto;max-height:24dvh}
+                #dashboard .lg-metric {font-size:clamp(14px,1.8vw,18px)}
+                #dashboard #top-stats .lg-metric strong {font-size:clamp(26px,4.3vw,42px)!important}
+                #dashboard .lg-dock .dash-menu-card:not(.hidden) {font-size:14px}
+                #dashboard:has(#top-stats.hidden) .lg-kidney {grid-column:1/-1}
+            }
+            @media (orientation:portrait) and (max-height:1120px), (orientation:landscape) and (min-width:950px) and (max-height:670px) {
+                #dashboard .lg-metric {display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+                #dashboard .lg-metric h4 {grid-column:1/-1;margin-bottom:4px}
+                #dashboard #top-stats .lg-metric strong {grid-row:2/4}
+            }
+            @media (orientation:portrait) and (max-height:1080px) {
+                #dashboard.active {--tab-gap:8px}
+                #dashboard .lg-trend {padding-block:5px}
+                #dashboard.active>.lg-dock {padding-block:7px;row-gap:6px}
+                #dashboard #top-banner:not(.hidden) {padding-block:7px;row-gap:4px}
+            }
+            @media (orientation:landscape) {
+                #dashboard .lg-hero {grid-template-columns:minmax(0,48fr) minmax(0,52fr);gap:2vw}
+                #dashboard .lg-visual {display:flex;gap:4px}
+                #dashboard .lg-kidney {height:clamp(82px,calc(51dvh - 201px),410px)}
+                @media (min-width:768px) {
+                    #dashboard.active>.lg-dock {grid-template-columns:repeat(8,minmax(0,1fr))}
+                }
+                @media (max-width:767px) {
+                    #dashboard .lg-hero {grid-template-columns:minmax(0,52fr) minmax(0,48fr)}
+                    #dashboard .lg-kidney {height:108px}
+                    #dashboard .lg-trend {padding-inline:7px}
+                    #dashboard #lgPlot svg {height:auto}
+                    #dashboard #lgPlot .rekap-chart-legend {font-size:12px;gap:8px}
+                }
+                #dashboard #lgPlot svg {height:clamp(106px,17dvh,215px)}
+                @media (max-width:1050px) {
+                    #dashboard .lg-metric h4 i {display:none}
+                    #dashboard .lg-metric {font-size:clamp(12px,1.6vw,13px)}
+                }
+                @media (max-height:720px) {
+                    #dashboard .lg-metric h4 i {display:none}
+                    #dashboard .lg-period h3 {margin-bottom:3px}
+                    #dashboard .lg-trend {padding-block:4px}
+                    #dashboard #top-banner:not(.hidden) {padding-block:6px}
+                    #dashboard.active>.lg-dock {padding-block:7px}
+                }
+            }
+        }
+
+        /* v1.3.19 · Dashboard HP. Tampilan desktop dan tablet tetap memakai aturan sebelumnya. */
+        @media screen and (pointer:coarse) and (max-width:599px),
+               screen and (pointer:coarse) and (orientation:landscape) and (max-width:950px) and (max-height:500px) {
+            body:has(#dashboard.active) {
+                height:100dvh!important;
+                min-height:100dvh!important;
+            }
+            body>main:has(#dashboard.active) {min-width:0;min-height:0}
+            body>main:has(#dashboard.active)>.overflow-y-auto {
+                min-height:0;
+                padding:6px max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
+                overflow-y:auto!important;
+                scroll-padding-block:8px max(14px,env(safe-area-inset-bottom));
+            }
+            body:not(.r9-register)>main:has(#dashboard.active)>header {
+                flex-shrink:0;
+                gap:4px 6px;
+                padding-block:6px!important;
+            }
+            main:has(#dashboard.active)>header .lg-float {
+                max-height:calc(100dvh - 122px);
+                overflow:auto;
+                overscroll-behavior:contain;
+            }
+            main:has(#dashboard.active)>header :is(#dashboard-tables summary,.r9-account>button) {
+                min-width:40px;min-height:40px;
+            }
+            #dashboard.active {
+                --phone-gap:clamp(8px,1.3dvh,14px);
+                gap:var(--phone-gap);
+                justify-content:flex-start;
+            }
+            #dashboard .lg-hero {
+                flex:none;position:relative;gap:var(--phone-gap);
+                grid-template-columns:minmax(0,1fr);
+            }
+            #dashboard .lg-copy {justify-content:flex-start}
+            #dashboard .lg-copy h2 {
+                font-size:clamp(21px,5.7vw,27px);
+                line-height:1.16;
+                text-wrap:balance;
+                overflow-wrap:anywhere;
+            }
+            #dashboard .lg-copy h2:after {height:8px;border-width:2px}
+            #dashboard #lgDate {font-size:clamp(12px,3.3vw,14px);margin-top:5px}
+            #dashboard .lg-period {margin-top:var(--phone-gap)}
+            #dashboard .lg-period h3,#dashboard .lg-staff {
+                padding:3px 12px;font-size:13px;line-height:1.35;
+            }
+            #dashboard .lg-period h3 {margin-bottom:6px}
+            #dashboard .lg-staff {margin-top:var(--phone-gap)}
+            #dashboard .lg-metric {
+                font-size:clamp(12px,3.15vw,14px);line-height:1.36;
+                min-width:0;overflow-wrap:anywhere;
+            }
+            #dashboard .lg-metric+.lg-metric {padding-left:clamp(5px,1.8vw,10px)}
+            #dashboard .lg-metric h4 {font-size:inherit;display:block}
+            #dashboard .lg-metric h4 i {display:none}
+            #dashboard #top-stats .lg-metric strong {
+                font-size:clamp(24px,6.8vw,30px)!important;
+                line-height:1.12!important;margin:2px 0;
+            }
+            #dashboard .lg-visual {display:flex;align-items:center;gap:6px}
+            #dashboard .lg-trend {width:100%;min-width:0;padding:8px 12px;border-radius:18px}
+            #dashboard .lg-trend h3 {font-size:17px}
+            #dashboard #lgRange {height:38px;font-size:16px;padding:3px 8px}
+            #dashboard #lgPlot .rekap-chart-legend {font-size:12px;gap:12px;flex-wrap:wrap}
+            #dashboard #lgPlot svg {height:auto;max-height:none;min-height:0}
+            #dashboard #lgPlot text {font-size:20px}
+            #dashboard #top-banner:not(.hidden) {
+                min-width:0;grid-template-columns:minmax(0,1fr) auto;
+                gap:6px;padding:10px 12px;border-radius:18px;
+            }
+            #dashboard .ed-brand b {font-size:15px}
+            #dashboard #edTitle {font-size:16px;margin:3px 0}
+            #dashboard #edSummary {font-size:14px;line-height:1.35}
+            #dashboard .ed-meta {gap:4px 8px}
+            #dashboard #top-banner [data-ed=all] {min-height:40px}
+            #dashboard #top-banner .ed-buttons {gap:10px}
+            #dashboard #top-banner .ed-buttons button {height:44px;width:44px}
+            #dashboard.active>.lg-dock {
+                position:static;flex:none;display:grid;
+                grid-template-columns:repeat(4,minmax(0,1fr));
+                gap:10px 4px;padding:12px 6px;border-radius:20px;
+            }
+            #dashboard .lg-dock .dash-menu-card:not(.hidden) {
+                min-width:0;min-height:60px;gap:5px;padding-inline:0!important;
+                font-size:clamp(11px,3vw,13px);
+                line-height:1.24;text-align:center;overflow-wrap:anywhere;
+            }
+            #dashboard .lg-dock button span {width:46px;height:40px;font-size:20px}
+            #dashboard .lg-dock button:hover span {transform:none}
+            #dashboard #top-banner :is(#edTitle,[data-ed=today]) {padding-inline:0!important}
+            #dashboard.active>.lg-dock:not(:has(>button:not(.hidden) ~ button:not(.hidden) ~ button:not(.hidden))) {grid-template-columns:repeat(2,minmax(0,1fr))}
+            @media (max-width:599px) {
+                #dashboard .lg-hero {--kidney:clamp(78px,24vw,106px)}
+                #dashboard .lg-copy :is(h2,#lgDate) {padding-right:calc(var(--kidney) + 6px)}
+                #dashboard .lg-kidney {
+                    position:absolute;right:0;top:0;width:var(--kidney);
+                    height:clamp(56px,15vw,68px);pointer-events:none;
+                }
+                #dashboard #top-stats {margin-top:3px}
+                #dashboard:has(#top-stats.hidden) .lg-copy {min-height:70px}
+            }
+            @media (orientation:landscape) and (min-width:540px) {
+                #dashboard .lg-hero {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px}
+                #dashboard .lg-copy :is(h2,#lgDate) {padding-right:0}
+                #dashboard .lg-copy h2 {font-size:21px}
+                #dashboard .lg-kidney {position:static;width:100%;height:clamp(72px,24dvh,112px)}
+                #dashboard .lg-metric {font-size:12px}
+                #dashboard .lg-metric+.lg-metric {padding-left:5px}
+                #dashboard #top-stats .lg-metric strong {font-size:24px!important}
+                #dashboard #top-banner:not(.hidden) {grid-template-columns:1fr auto}
+                #dashboard #top-banner .ed-focus {grid-row:2;grid-column:1}
+                #dashboard #top-banner .ed-buttons {grid-column:2;grid-row:2;gap:4px}
+                #dashboard .lg-trend {padding:6px 9px}
+                #dashboard #lgPlot text {font-size:20px}
+            }
+            @media (orientation:landscape) and (min-width:768px) {
+                body:not(.r9-register)>main:has(#dashboard.active)>header {flex-wrap:nowrap;padding-left:214px!important;padding-right:10px!important}
+                body:not(.r9-register):has(#dashboard.active)>aside.gradient-sidebar {left:10px;height:62px!important}
+                main:has(#dashboard.active)>header .lg-clock {order:0;flex:1 1 auto;margin:0}
+                main:has(#dashboard.active)>header .lg-clock summary {padding:4px 8px;font-size:12px;gap:8px}
+                main:has(#dashboard.active)>header .lg-clock summary i {display:none}
+                main:has(#dashboard.active)>header .lg-clock summary span:not(:first-of-type) {min-width:20px;font-size:10px}
+                main:has(#dashboard.active)>header .lg-clock summary b {font-size:14px}
+                #dashboard.active>.lg-dock {grid-template-columns:repeat(8,minmax(0,1fr))}
+                #dashboard .lg-dock .dash-menu-card:not(.hidden) {font-size:12px}
+            }
+        }
+
+
+        /* v1.3.21 · Register adaptif khusus empat langkah pemilihan di layar sentuh.
+           Pertahankan urutan, tombol asli, dan tata letak lembar register. */
+        @media screen and (pointer:coarse) {
+            #registerPasien.active .register-workspace:not(.r9-sheet-open) {padding-top:0}
+            #registerPasien.active .register-workspace:not(.r9-sheet-open) .r9-heading {margin-bottom:10px}
+            #registerPasien.active .register-workspace:not(.r9-sheet-open) .r9-heading .register-guide-open-btn {min-height:44px}
+            #registerPasien.active #registerSelectionStep:not(.hidden) {
+                --reg-months:6;
+                --reg-space:clamp(12px,2vw,26px);
+                gap:var(--reg-space);
+                min-width:0;
+            }
+            #registerPasien.active .r9-rail li {min-width:0;overflow-wrap:anywhere}
+            #registerPasien.active .r9-options {padding:var(--reg-space);min-width:0}
+            #registerPasien.active .r9-options .register-section-heading {
+                display:grid;grid-template-columns:1fr;gap:5px;margin:0 0 var(--reg-space);
+            }
+            #registerPasien.active .r9-options h4 {font-size:clamp(19px,2.6vw,30px);line-height:1.2;margin:0 0 4px}
+            #registerPasien.active .r9-options .register-section-heading p {font-size:clamp(13px,1.6vw,16px);margin:0}
+            #registerPasien.active .r9-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--reg-space)}
+            #registerPasien.active .r9-cards button {
+                min-width:0;min-height:clamp(110px,19dvh,180px);padding:var(--reg-space);gap:clamp(8px,1.4vw,18px);
+            }
+            #registerPasien.active .r9-cards button>i {position:static;margin-left:auto;flex:none}
+            #registerPasien.active .r9-cards strong {font-size:clamp(18px,2vw,27px)}
+            #registerPasien.active .r9-cards .register-machine-icon {width:34%;height:clamp(110px,21dvh,200px);flex:none}
+            #registerPasien.active .r9-cards .register-care-icon {flex:none}
+            #registerPasien.active #registerYearButtons {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+            #registerPasien.active #registerMonthButtons {grid-template-columns:repeat(var(--reg-months),minmax(0,1fr))!important}
+            #registerPasien.active :is(#registerYearButtons,#registerMonthButtons) {gap:clamp(6px,1.2vw,15px)}
+            #registerPasien.active .r9-options :is(.register-month-btn,.register-year-btn) {
+                min-width:0;min-height:clamp(58px,9dvh,98px);padding:4px 2px!important;gap:1px;line-height:1.25;
+            }
+            #registerPasien.active .r9-options .register-month-btn {font-size:clamp(12px,1.85vw,16px)}
+            #registerPasien.active .r9-options .register-year-btn {font-size:clamp(15px,2vw,20px)}
+            #registerPasien.active .r9-options .register-period-legend {flex-wrap:wrap;gap:5px 12px;margin-top:10px}
+            #registerPasien.active .r9-options .register-step-back {min-height:44px;margin-top:12px}
+        }
+        @media screen and (pointer:coarse) and (max-width:950px) {
+            #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:4}
+            #registerPasien.active .r9-rail li {flex-direction:column;text-align:center;gap:4px;padding:5px 1px}
+            #registerPasien.active .r9-cards .register-care-icon {width:44px;height:44px;font-size:22px}
+            #registerPasien.active .r9-cards small {font-size:12px;white-space:normal}
+        }
+        @media screen and (pointer:coarse) and (max-width:599px),
+               screen and (pointer:coarse) and (max-height:600px) {
+            body.r9-register:has(#registerPasien.active #registerSelectionStep:not(.hidden))>main>.overflow-y-auto {
+                padding:8px max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important;
+            }
+            #registerPasien.active .register-workspace:not(.r9-sheet-open) .r9-heading {margin-bottom:4px}
+            #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-space:clamp(9px,2.7vw,14px);gap:6px}
+            #registerPasien.active .r9-rail {padding:0}
+            #registerPasien.active .r9-rail li {gap:3px;font-size:11px}
+            #registerPasien.active .r9-rail li strong {font-size:11px}
+            #registerPasien.active .r9-options .register-section-heading {gap:3px}
+            #registerPasien.active .r9-options .register-step-back {margin-top:8px}
+            #registerPasien.active .r9-cards button {min-height:86px;gap:8px}
+            #registerPasien.active .r9-cards .register-machine-icon {width:27%;height:clamp(70px,12dvh,106px)}
+            #registerPasien.active .r9-cards strong {font-size:17px}
+        }
+        @media screen and (pointer:coarse) and (max-width:549px) {
+            #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:3}
+            #registerPasien.active .r9-cards {grid-template-columns:minmax(0,1fr)}
+            #registerPasien.active .r9-options .register-month-btn {font-size:clamp(12px,3.5vw,15px)}
+        }
+        @media screen and (pointer:coarse) and (min-width:550px) and (max-height:500px) {
+            #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-space:9px}
+            #registerPasien.active .r9-options .register-section-heading {grid-template-columns:auto 1fr;align-items:center;gap:12px}
+            #registerPasien.active .r9-options .register-section-heading h4 {margin:0}
+            #registerPasien.active .r9-rail li {flex-direction:row;gap:6px}
+            #registerPasien.active .r9-options :is(.register-month-btn,.register-year-btn) {min-height:50px;flex-flow:row wrap;gap:4px}
+        }
+        @media screen and (pointer:coarse) and (min-width:760px) and (max-height:500px) {
+            #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:6}
         }
     </style>
 
