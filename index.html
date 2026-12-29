@@ -12612,6 +12612,7 @@
                 page,
                 filters,
                 metric: a.metric,
+                splitIdentity: true,
                 position: index,
                 kind: item.kind,
                 key: record._firebaseKey,
@@ -12642,7 +12643,7 @@
                 } catch {}
             }
             if (!auditAdmin() || !trail || trail.user !== currentUser.username || !Array.isArray(trail.keys) ||
-                !trail.filters || !Number.isInteger(trail.metric) || trail.metric < 0 || trail.metric > 11 ||
+                !trail.filters || !Number.isInteger(trail.metric) || trail.metric < 0 || trail.metric > (trail.splitIdentity ? 13 : 11) ||
                 !Number.isInteger(trail.position) || trail.position < 0 || !['registerPasien', 'rekapRiwayat',
                     'rekapAudit'
                 ].includes(page))
@@ -12699,7 +12700,8 @@
             const t = auditTrail;
             if (!t || t.page !== 'rekapAudit' || !canAuditPatientData() || currentUser.username !== t.user)
             return auditRender();
-            a.metric = t.metric;
+            // Dua kartu baru disisipkan setelah kartu nama. Pertahankan tautan tab lama.
+            a.metric = !t.splitIdentity && t.metric > 6 ? t.metric + 2 : t.metric;
             for (const id of ['auQuery', 'auLevel', 'auMachine', 'auPeriod']) {
                 const field = hbEl(id),
                     v = String(t.filters[id] || '');
@@ -12708,6 +12710,13 @@
                 field.value = v;
             }
             const keyed = (item, key) => item.items.some(r => r._firebaseKey === key);
+            if (t.kind === 'names' && !t.splitIdentity) {
+                const combined = a.issues.find(i => i.kind === 'identityBoth' && keyed(i, t.key));
+                if (combined) {
+                    t.kind = combined.kind;
+                    if (a.metric === 6) a.metric = a.metrics.findIndex(m => m[2].includes(combined) && m[2] !== a.issues);
+                }
+            }
             const original = new Set(t.keys);
             const related = item => item.kind === t.kind && item.items.some(r => original.has(r._firebaseKey));
             const match = a.issues.find(i => i.kind === t.kind && keyed(i, t.key)) || a.issues.find(related);
@@ -12792,11 +12801,15 @@
                 year + '-' + String(month).padStart(2, '0') : String(r.tanggal || r.tgl || '').slice(0, 7);
         }
 
+        function auditIdentityText(value) {
+            return String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+
         function patientIntegrityReport(snapshot) {
             const indexed = new Map(),
                 history = new Map(),
                 ids = new Map(),
-                names = new Map(),
+                recordsByRM = new Map(),
                 source = new Map();
             const issues = [],
                 sessions = [],
@@ -12844,7 +12857,7 @@
                 const rm = rekapNormalizeRM(record.rm);
                 if (!rm) add('format', 1, 'Format RM perlu diperiksa', [record],
                     'Nomor RM kosong setelah pemisah diabaikan.', 'Bandingkan dengan nomor RM resmi.');
-                else append(names, rm, record);
+                else append(recordsByRM, rm, record);
             }
             for (const [period, list] of patientsByRegisterPeriod)
                 for (const r of list)
@@ -12872,19 +12885,38 @@
                         'Periksa pemilik tiap baris dan rujukan jadwal. Jangan hapus kunjungan berdasarkan kesamaan ID.'
                         );
                 }
-            for (const [rm, list] of names) {
-                const variants = new Map();
-                for (const r of list) append(variants, String(r.nama).normalize('NFKC').trim().toLowerCase()
-                    .replace(/\s+/g, ' '), r);
-                if (variants.size > 1) {
-                    const item = add('names', 2, 'Variasi nama · RM ' + rm, list, variants.size +
-                        ' variasi nama pada ' + list.length +
-                        ' sesi final dengan RM yang sama setelah spasi, titik dan tanda hubung diabaikan.',
-                        'Cocokkan identitas dengan rekam medis resmi. Nama paling sering muncul belum tentu benar. Jika pemiliknya berbeda, jangan gabungkan riwayat.'
-                        );
-                    item.variants = [...variants.values()].map(v => [String(v[0].nama), v.length, v.map(r => String(
-                        r.tanggal || r.tgl)).sort().pop()]).sort((a, b) => b[1] - a[1]);
+            // v1.3.14 · Satu temuan identitas per RM, tanpa menulis ke Firebase.
+            for (const [rm, list] of recordsByRM) {
+                if (list.length < 2) continue;
+                const variants = [];
+                for (const [field, label] of [['nama', 'nama'], ['alamat', 'alamat']]) {
+                    const grouped = new Map();
+                    for (const r of list) {
+                        const key = auditIdentityText(r[field]);
+                        const date = String(r.tanggal || r.tgl);
+                        if (!grouped.has(key)) grouped.set(key, {
+                            value: key ? String(r[field]).trim() : '', count: 0, date
+                        });
+                        const entry = grouped.get(key);
+                        entry.count++;
+                        if (date > entry.date) entry.date = date;
+                    }
+                    if (grouped.size > 1) variants.push({
+                        field, label, rows: [...grouped.values()].sort((a, b) => b.count - a.count ||
+                            b.date.localeCompare(a.date))
+                    });
                 }
+                if (!variants.length) continue;
+                const subject = variants.map(v => v.label).join(' dan ');
+                const summary = variants.map(v => v.rows.length + ' variasi ' + v.label).join(' dan ');
+                const kind = variants.length === 2 ? 'identityBoth' :
+                    variants[0].field === 'alamat' ? 'addresses' : 'names';
+                const item = add(kind, 2, 'Perbedaan ' + subject + ' · RM ' + rm, list,
+                    summary + ' dalam ' + list.length + ' sesi final dengan RM yang sama.',
+                    'Cocokkan tiap kunjungan dengan rekam medis resmi. Alamat dapat berubah. ' +
+                    'Nilai terbanyak atau terbaru belum tentu benar. Jangan gabungkan pasien berbeda.');
+                item.variants = variants;
+                item.addressDiff = variants.some(v => v.field === 'alamat');
             }
             for (const [key, r] of source) {
                 const reg = indexed.get(key) || [],
@@ -12959,7 +12991,9 @@
             ];
             for (const [code, label] of [
                     ['dup', 'ID ganda'],
-                    ['names', 'RM dengan beberapa nama'],
+                    ['names', 'RM sama · Nama berbeda'],
+                    ['addresses', 'RM sama · Alamat berbeda'],
+                    ['identityBoth', 'RM sama · Nama dan alamat berbeda'],
                     ['absent', 'Tidak terbaca'],
                     ['mismatch', 'Sesi tidak sesuai'],
                     ['extra', 'Key lokal tambahan'],
@@ -13004,7 +13038,7 @@
             return auditReport.metrics[auditReport.metric][2].filter(i => (!l || String(i.level) === l) && i.items
                 .some(r =>
                     (!p || auditPeriod(r) === p) && (!m || r.mesin === m) && (!q || historySearchText([i.title,
-                            r.nama, r.id, r.rm, r._firebaseKey
+                            r.nama, i.addressDiff ? r.alamat : null, r.id, r.rm, r._firebaseKey
                         ].join(' ')).includes(q) ||
                         (/\d/.test(q) && rekapNormalizeRM(q) && rekapNormalizeRM(r.rm).includes(
                             rekapNormalizeRM(q))))));
@@ -13018,21 +13052,28 @@
                 ['id', 'ID internal'],
                 ['rm', 'No. RM'],
                 ['nama', 'Nama'],
+                ...(i.addressDiff ? [['alamat', 'Alamat']] : []),
                 ['tanggal', 'Tanggal HD'],
                 ['mesin', 'Mesin'],
                 ['nomor', 'No. baris']
             ];
             const val = (r, k) => String((k === 'tanggal' ? r.tanggal || r.tgl : r[k]) ?? '');
-            const same = fields.map(([k]) => i.items.every(r => val(r, k) === val(base, k)));
+            const compare = (r, k) => i.variants && (k === 'nama' || k === 'alamat') ?
+                auditIdentityText(r[k]) : k === 'rm' && i.variants ? rekapNormalizeRM(r.rm) : val(r, k);
+            const same = fields.map(([k]) => i.items.every(r => compare(r, k) === compare(base, k)));
             const labels = equal => fields.filter(([k], n) => same[n] === equal && i.items.some(r => val(r, k)))
                 .map(f => f[1]).join(', ') || '—';
             const checks = i.checks ?
                 '<div class="auScroll"><table><thead><tr><th>Pemeriksaan</th><th>Hasil</th></tr></thead><tbody>' + i
                 .checks.map(([name, result]) => '<tr><td>' + esc(name) + '</td><td>' + esc(result) + '</td></tr>')
                 .join('') + '</tbody></table></div>' : '';
-            const variants = i.variants ?
-                `<div class="auScroll"><table><thead><tr><th>Variasi nama</th><th>Jumlah HD</th><th>Terakhir</th></tr></thead><tbody>${i.variants.map(([name,n,date],v)=>`<tr><td>${v?auditDiff(name,i.variants[0][0]):esc(name)}</td><td>${n}</td><td>${esc(date)}</td></tr>`).join('')}</tbody></table></div>` :
-                '';
+            const variants = (i.variants || []).map(({ label, rows }) =>
+                `<div class="auScroll"><table><thead><tr><th>Variasi ${label}</th><th>Jumlah HD</th><th>Terakhir</th></tr></thead>
+                <tbody>${rows.map(({value,count,date},index) => {
+                    const display = !value ? '<em>Belum diisi</em>' :
+                        index && rows[0].value ? auditDiff(value, rows[0].value) : esc(value);
+                    return `<tr><td class="auIdentity">${display}</td><td>${count}</td><td>${esc(date)}</td></tr>`;
+                }).join('')}</tbody></table></div>`).join('');
             return `<article class="auItem au${i.level}"><div class="auFlex"><span class="auBadge">${auditLevels[i.level]}</span><h4>${esc(i.title)}</h4>
                 <button type="button" data-copy="${index}"><i class="fas fa-copy"></i> Salin detail</button></div>
                 <p>${esc(i.analysis)}</p>${checks}${variants}
@@ -13043,7 +13084,10 @@
                     const canReg=(reg||isRegisterDraftRecord(r))&&Number.isInteger(Number(r.tahun))&&Number.isInteger(Number(r.bulan))&&Number(r.tahun)>=2023&&Number(r.tahun)<=2030&&Number(r.bulan)>=1&&Number(r.bulan)<=12&&['Rawat Inap','Rawat Jalan'].includes(r.jenisPerawatan||'Rawat Jalan')&&patientsByFirebaseKey.has(key);
                     return `<tr>${fields.map(([k],n)=>{
                         const v=val(r,k),ref=val(base,k);
-                        return '<td'+(group&&same[n]&&v?' class="auSame"':'')+'>'+(v===ref?esc(v||'—'):auditDiff(v,ref))+'</td>';
+                        const equal = compare(r,k) === compare(base,k);
+                        const display = k === 'alamat' && !v.trim() ? '<em>Belum diisi</em>' :
+                            equal ? esc(v || '—') : auditDiff(v,ref);
+                        return '<td'+(k === 'alamat' ? ' class="auIdentity"' : group&&same[n]&&v?' class="auSame"':'')+'>'+display+'</td>';
                     }).join('')}<td>${isRegisterDraftRecord(r)?'Draft':['Nipro','Fresenius'].includes(r.mesin)&&isRegisterRecordFinal(r)?'Final':'Nonregister'}</td><td>${esc(key??'—')}</td>
                     <td><div class="auLinks">${canReg?`<button type="button" data-source="${index},${j},r">Register</button>`:'Register tidak tersedia'}
                     ${h===1?`<button type="button" data-source="${index},${j},h">Riwayat</button>`:h?'Riwayat ambigu':'Tanpa riwayat'}</div></td></tr>`;
@@ -13079,8 +13123,9 @@
             const result = auditFiltered(),
                 lib = window.XLSX,
                 a = auditReport;
+            const withAddress = result.some(i => i.addressDiff);
             if (!result.length || !confirm(
-                    'Ekspor seluruh kelompok hasil filter beserta identitas pasien? Simpan hanya di lokasi resmi rumah sakit.'
+                    'Ekspor seluruh kelompok hasil filter beserta identitas pasien' + (withAddress ? ' dan alamat yang berbeda' : '') + '? Simpan hanya di lokasi resmi rumah sakit.'
                     )) return;
             try {
                 if (!canAuditPatientData() || auditReport !== a) return;
@@ -13105,15 +13150,15 @@
                     ['Kelompok atau sesi terpilih', result.length]
                 ], [35, 40]);
                 const rows = [
-                    ['No.', 'Tingkat', 'Temuan', 'Key Firebase', 'ID internal', 'No. RM', 'Nama', 'Tanggal HD',
+                    ['No.', 'Tingkat', 'Temuan', 'Key Firebase', 'ID internal', 'No. RM', 'Nama', ...(withAddress ? ['Alamat'] : []), 'Tanggal HD',
                         'Mesin', 'No. baris', 'Jenis perawatan', 'Analisis', 'Tindak lanjut'
                     ]
                 ];
                 result.forEach((i, n) => i.items.forEach(r => rows.push([n + 1, ...[auditLevels[i.level], i.title, r
-                    ._firebaseKey, r.id, r.rm, r.nama, r.tanggal || r.tgl, r.mesin, r.nomor, r
+                    ._firebaseKey, r.id, r.rm, r.nama, ...(withAddress ? [i.addressDiff ? r.alamat : null] : []), r.tanggal || r.tgl, r.mesin, r.nomor, r
                     .jenisPerawatan, i.analysis, i.action
                 ].map(x => String(x ?? ''))])));
-                sheet('Rincian hasil filter', rows, [7, 22, 30, 28, 22, 16, 30, 16, 16, 12, 20, 64, 68]);
+                sheet('Rincian hasil filter', rows, [7, 22, 30, 28, 22, 16, 30, ...(withAddress ? [42] : []), 16, 16, 12, 20, 64, 68]);
                 lib.writeFile(book, 'Audit_Integritas_' + a.stamp.getTime() + '.xlsx');
                 hbEl('auNote').textContent = 'Permintaan unduhan dikirim ke browser.';
             } catch {
@@ -13174,9 +13219,10 @@
             }
             if (d.copy !== undefined) {
                 const i = a.visible[d.copy];
-                if (!confirm('Salin rincian berisi identitas pasien ke papan klip perangkat ini?')) return;
+                if (!confirm('Salin rincian berisi identitas pasien' + (i.addressDiff ? ' dan alamat' : '') + ' ke papan klip perangkat ini?')) return;
                 try {
                     await navigator.clipboard.writeText([i.title, i.analysis, ...i.items.map(r => [r.nama,
+                        ...(i.addressDiff ? ['Alamat ' + (String(r.alamat ?? '').trim() || 'belum diisi')] : []),
                         'RM ' + (r.rm || '—'), 'ID ' + (r.id ?? '—'), r.mesin, r.tanggal || r
                         .tgl, 'Baris ' + (r.nomor || '—'), 'Key ' + r._firebaseKey
                     ].join(' · ')), i.action].join('\n'));
@@ -13211,9 +13257,9 @@
             hbEl('auditMessage').textContent = a.stamp.toLocaleString('id-ID') + ' · Semua periode dan mesin · ' + a
                 .drafts + ' draft dikecualikan dari sesi final';
             panel.innerHTML = `<div class="ph-audit-grid">${a.metrics.map(([k,v,items],n)=>`<button type="button" class="au${n<3?4:!items.length?(n===3&&!a.total?4:3):n===3?1:items[0].level}" data-metric="${n}"><span>${k}</span><strong>${v}</strong></button>`).join('')}</div>
-            <p class="auInfo"><b>${a.issues.length?a.issues.length+' temuan perlu ditinjau.':a.total?'Seluruh sesi final cocok.':'Belum ada sesi final.'}</b> Kesesuaian mengukur sesi final Nipro dan Fresenius. ID ganda dihitung per kelompok di seluruh data pasien. Satu sesi bisa masuk beberapa temuan.</p>
+            <p class="auInfo"><b>${a.issues.length?a.issues.length+' temuan perlu ditinjau.':a.total?'Seluruh sesi final cocok.':'Belum ada sesi final.'}</b> Setiap RM hanya dihitung sekali pada tiga kartu identitas. Perbandingan mencakup sesi final Nipro dan Fresenius. ID ganda diperiksa terpisah di seluruh data pasien.</p>
             <div class="auTools">
-            <label>Cari pasien atau key<input id="auQuery" placeholder="Nama, RM, ID atau key" type="search" autocomplete="off"></label>
+            <label>Cari pasien atau key<input id="auQuery" placeholder="Nama, alamat, RM, ID atau key" type="search" autocomplete="off"></label>
             <label>Tingkat<select id="auLevel"><option value="">Semua tingkat</option>${auditLevels.map((l,i)=>`<option value="${i}">${l}</option>`).join('')}</select></label>
             <label>Periode<select id="auPeriod"><option value="">Semua bulan</option>${periods.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label>
             <label>Mesin<select id="auMachine"><option value="">Semua mesin</option><option>Nipro</option><option>Fresenius</option></select></label>
@@ -26328,6 +26374,13 @@
             top: 0;
             background: #eff6f6;
             color: #375568;
+        }
+
+        #rekapAudit td.auIdentity {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            min-width: 165px;
+            max-width: 380px;
         }
 
         #rekapAudit .auSame {
