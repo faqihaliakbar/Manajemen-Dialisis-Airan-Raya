@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v1.3.30 | Adaptive Login Screen | CSS login responsif dengan gulir tanpa scrollbar. -->
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -8372,18 +8373,16 @@
             document.getElementById('armadaModal').classList.add('hidden');
         }
 
-        const PASSWORD_POLICY_START = new Date(2026, 9, 26, 0, 0, 0); // 26 Oktober 2026, waktu lokal
+        const PASSWORD_POLICY_START = new Date('2026-10-26T00:00:00+07:00');
         let mandatoryPasswordSaving = false;
 
         function passwordExpiryDate(lastChanged) {
-            const d = new Date(lastChanged);
+            const d = new Date(new Date(lastChanged).getTime()+7*3600000);
             if (Number.isNaN(d.getTime())) return null;
-            const originalDay = d.getDate();
-            const target = new Date(d.getFullYear(), d.getMonth() + 3, 1, d.getHours(), d.getMinutes(), d
-                .getSeconds());
-            const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-            target.setDate(Math.min(originalDay, maxDay));
-            return target;
+            const targetMonth = d.getUTCMonth()+3;
+            const lastDay = new Date(Date.UTC(d.getUTCFullYear(),targetMonth+1,0)).getUTCDate();
+            d.setUTCMonth(targetMonth,Math.min(lastDay,d.getUTCDate()));
+            return new Date(d.getTime()-7*3600000);
         }
 
         function requiresPasswordChange(user) {
@@ -8438,7 +8437,7 @@
             if (!firebaseKey) throw new Error(
                 'Kunci data akun tidak ditemukan. Muat ulang halaman lalu coba kembali.');
             const reference = database.ref('rs_airan_raya/users').child(firebaseKey);
-            const result = await reference.transaction(stored => {
+            const result = await confirmedWrite(reference.transaction(stored => {
                 if (!stored || stored.username !== username) return;
                 if (stored.password !== currentPassword || stored.password === password) return;
                 return {
@@ -8446,12 +8445,15 @@
                     password,
                     passwordChangedAt: stamp
                 };
-            }, undefined, false);
+            }, undefined, false));
             if (!result.committed) throw new Error(
                 'Perubahan gagal karena data akun berubah atau koneksi tidak tersedia. Muat ulang lalu coba kembali.'
                 );
-            db.users[index].password = password;
-            db.users[index].passwordChangedAt = stamp;
+            const account = db.users.find(u=>u.username===username && u._firebaseKey===firebaseKey);
+            if (account && account.password===currentPassword) {
+                account.password=password;
+                account.passwordChangedAt=stamp;
+            }
             mandatoryPasswordCheck();
         }
         async function saveGantiPassword(e) {
@@ -8550,6 +8552,9 @@
             messagingSenderId: "670726847041",
             appId: "1:670726847041:web:483e90cf1340fe7781a4c0"
         };
+
+        // Status harus siap jika callback .info/connected langsung dijalankan.
+        let writesPending = 0, statusTimer, writeFailed = false;
 
         // Jangan mulai listener sebelum dependensi login siap.
         const database = (() => {
@@ -10023,10 +10028,16 @@
             dbSyncedBaseline[name] = next;
         }
 
-        const today = new Date().toISOString().split('T')[0];
+        // Kalender untuk kontrol tanggal lokal. Timestamp absolut tetap disimpan sebagai ISO.
+        const dateWIB = () => reportClockWIB.format(new Date());
+        function calendarWIB(timestamp = Date.now()) {
+            const instant = new Date(timestamp + 7 * 3600000);
+            return new Date(instant.getUTCFullYear(),instant.getUTCMonth(),instant.getUTCDate(),12);
+        }
+        let today = dateWIB();
 
         function getCycleDates() {
-            let now = new Date();
+            let now = calendarWIB();
             let y = now.getFullYear();
             let m = now.getMonth();
             let d = now.getDate();
@@ -10053,10 +10064,16 @@
 
         function updateHeaderDateTime() {
             const now = new Date();
+            const nextDay = reportClockWIB.format(now);
+            if (nextDay !== today) {
+                today = nextDay;
+                cycle = getCycleDates();
+                if (currentUser && document.querySelector('#jadwal.active,#dashboard.active')) refreshUI(true);
+            }
             checkReportRollover(now);
             const dateEl = document.getElementById('currentDate');
             const timeEl = document.getElementById('currentTime');
-            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', {
+            if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', {timeZone:'Asia/Jakarta',
                 weekday: 'long',
                 year: 'numeric',
                 month: 'long',
@@ -10069,7 +10086,7 @@
                     .dataset.ready) updateDashboardPatientCounts();
                 displayDate.dataset.ready = '1';
             }
-            if (timeEl) timeEl.innerText = now.toLocaleTimeString('id-ID', {
+            if (timeEl) timeEl.innerText = now.toLocaleTimeString('id-ID', {timeZone:'Asia/Jakarta',
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit',
@@ -10658,13 +10675,13 @@
                 ...record
             };
             delete payload._firebaseKey;
-            const saved = await writeRegisterRowJob(database.ref('rs_airan_raya/patients'), {
+            const saved = await confirmedWrite(writeRegisterRowJob(database.ref('rs_airan_raya/patients'), {
                 key: firebaseKey,
                 isNew: !baseline,
                 record: payload,
                 baselineRecord: baseline,
                 patch: baseline ? getChangedRecordFields(baseline, payload) : {}
-            });
+            }));
             const localRecord = setFirebaseKey({
                 ...saved
             }, firebaseKey);
@@ -10704,19 +10721,58 @@
                 'Koneksi Firebase belum tersedia.');
 
             const firebaseKey = String(record._firebaseKey || record.id);
-            await removeFirebaseRecordSafely(
+            await confirmedWrite(removeFirebaseRecordSafely(
                 database.ref('rs_airan_raya/patients').child(firebaseKey),
                 record
-            );
+            ));
             if (patientsByFirebaseKey.get(firebaseKey) === record) removePatientRecordCache(record.id,
                 firebaseKey);
             updateDashboardPatientCounts();
             refreshUI();
         }
 
+        async function confirmedWrite(request) {
+            if (!writesPending++) writeFailed = false;
+            setServerSaveStatus('saving','Menunggu konfirmasi Firebase…');
+            try {
+                const value = await request;
+                if (value === false || value?.committed === false) throw Error('Penyimpanan tidak dikonfirmasi. Periksa data terbaru.');
+                return value;
+            } catch (error) {
+                writeFailed = true;
+                throw error;
+            } finally {
+                if (!--writesPending) setServerSaveStatus(writeFailed ? 'error':'saved',
+                    writeFailed ? 'Ada perubahan yang gagal disimpan' : 'Tersimpan');
+            }
+        }
+        const sameField = (a,b) => stableFirebaseValue(a ?? null) === stableFirebaseValue(b ?? null);
+        async function guardedFields(ref, expected, fields, defaults = {}) {
+            const result = await ref.transaction(value => {
+                const next = {...(value || defaults)};
+                for (const [key,want] of Object.entries(fields)) {
+                    if (!sameField(next[key],expected[key]) && !sameField(next[key],want)) return;
+                    if (want === null) delete next[key]; else next[key]=want;
+                }
+                return next;
+            },undefined,false);
+            if (!result.committed) throw Error('Pengaturan berubah di perangkat lain. Periksa kembali.');
+            return result;
+        }
+
         function setServerSaveStatus(state, message) {
-            const status = document.getElementById('server-status');
-            if (!status) return;
+            let status = document.getElementById('server-status');
+            if (!status) {
+                status = document.createElement('div');
+                status.id = 'server-status';
+                status.setAttribute('role','status');
+                status.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2147483646;background:#102c3c;padding:8px 14px;border-radius:12px;font-size:12px;max-width:90vw;pointer-events:none';
+                document.body.appendChild(status);
+            }
+            clearTimeout(statusTimer);
+            if (message === 'Online' && writesPending) {state='saving';message='Menunggu konfirmasi Firebase…';}
+            status.style.display='flex';
+            if (state !== 'saving' && message !== 'Offline') statusTimer=setTimeout(()=>status.style.display='none',state==='saved'?2200:7000);
             const styles = {
                 saving: 'text-yellow-400 flex items-center gap-1.5 font-medium',
                 saved: 'text-brand-neon flex items-center gap-1.5 font-medium',
@@ -10728,7 +10784,7 @@
                 error: '<i class="fas fa-exclamation-triangle"></i>'
             };
             status.className = styles[state] || styles.error;
-            status.innerHTML = `${icons[state] || icons.error} ${message || ''}`;
+            status.innerHTML = icons[state] || icons.error; status.append(' ' + (message || ''));
         }
 
         function stableFirebaseValue(value) {
@@ -10745,6 +10801,25 @@
             const ref = database.ref(`rs_airan_raya/${name}`);
             const previous = dbSaveQueues[name] || Promise.resolve();
             const next = previous.catch(() => {}).then(async () => {
+                const baselineAtStart = dbSyncedBaseline[name];
+                if (name === 'lockedPeriods' && changes.deletions.length && (changes.additions.length || changes.deletions.length>1)) {
+                    // Pemecahan periode harus berhasil seluruhnya atau batal seluruhnya.
+                    const result = await ref.transaction(value => {
+                        const records = {...value};
+                        for (const item of changes.deletions) {
+                            if (!sameField(records[item.key],item.record)) return;
+                            delete records[item.key];
+                        }
+                        for (const item of changes.additions) {
+                            if (records[item.key]!=null) return;
+                            records[item.key]=item.record;
+                        }
+                        return records;
+                    },undefined,false);
+                    if (!result.committed) throw Error('Periode telah berubah. Pemecahan dibatalkan.');
+                    if (baselineAtStart===dbSyncedBaseline[name]) applyCollectionChangesToBaseline(name,changes);
+                    return true;
+                }
                 const jobs = [];
 
                 changes.deletions.forEach(item => {
@@ -10755,9 +10830,7 @@
                                 expected)) return;
                         return null;
                     }, undefined, false).then(result => {
-                        if (!result.committed && result.snapshot?.val() != null &&
-                            stableFirebaseValue(result.snapshot.val()) !==
-                            stableFirebaseValue(expected)) {
+                        if (!result.committed) {
                             throw new Error(
                                 `Data ${name} (${item.identity}) berubah di perangkat lain. Penghapusan dibatalkan untuk mencegah kehilangan data.`
                                 );
@@ -10770,14 +10843,14 @@
                     // dihapus, dan hanya mengubah field yang memang berubah.
                     jobs.push(ref.child(item.key).transaction(current => {
                         if (!current || typeof current !== 'object') return;
+                        if (getCollectionIdentity(name,current) !== String(item.identity)) return;
+                        if (['schedules','lockedPeriods'].includes(name) && !sameField(current,item.before)) return;
+                        if (Object.entries(item.fields).some(([k,want]) =>
+                            !sameField(current[k],item.before[k]) && !sameField(current[k],want))) return;
                         // v1.3.7 · Jam, tanggal dan durasi satu catatan harus tetap konsisten.
                         if (name === 'lemburs' && (stableFirebaseValue(current) !== stableFirebaseValue(item.before) ||
                             isDateLocked(current.tgl) || isDateLocked(item.fields.tgl || current.tgl))) return;
-                        // v1.3.5 · Tolak perubahan kolom pegawai yang sudah diedit pengguna lain.
-                        if (name === 'nurses' && (String(current.id) !== item.identity ||
-                            Object.entries(item.fields).some(([field, value]) =>
-                                stableFirebaseValue(current[field] ?? null) !== stableFirebaseValue(item.before[field] ?? null) &&
-                                stableFirebaseValue(current[field] ?? null) !== stableFirebaseValue(value ?? null)))) return;
+
                         if (name === 'users' && item.guardHbAccess) {
                             if (!hbCanManageAccess()) return;
                             const has = Object.prototype.hasOwnProperty.call(item
@@ -10793,14 +10866,7 @@
                                     .role) || (has && !samePermission && !
                                     desiredPermission) || (roleChanged && !
                                     has && !samePermission))) return;
-                            // Perubahan akun yang sama tidak menimpa field yang telah dikoreksi Admin lain.
-                            if (Object.entries(item.fields).some(([field,
-                                    desired]) => field !== 'hbInputAllowed' &&
-                                    stableFirebaseValue(current[field] ?? null) !==
-                                    stableFirebaseValue(item.before[field] ??
-                                    null) &&
-                                    stableFirebaseValue(current[field] ?? null) !==
-                                    stableFirebaseValue(desired ?? null))) return;
+
                         }
                         const merged = {
                             ...current
@@ -10811,8 +10877,7 @@
                         });
                         return merged;
                     }, undefined, false).then(result => {
-                        if (!result.committed && (result.snapshot?.val() == null ||
-                                name === 'nurses' || name === 'lemburs' || item.guardHbAccess)) {
+                        if (!result.committed) {
                             throw new Error(
                                 `Data ${name} (${item.identity}) berubah, izin tidak tersedia, atau akun dihapus. Muat ulang dan coba kembali.`
                                 );
@@ -10831,21 +10896,25 @@
                                 stableFirebaseValue(item.record)) return current;
                             return;
                         }, undefined, false).then(result => {
-                            if (!result.committed && (item.guardHbAccess || result
-                                    .snapshot?.val()?.username === item.identity)) {
+                            if (!result.committed) {
                                 throw new Error(
                                     `Username ${item.identity} sudah ditambahkan dari perangkat lain.`
                                     );
                             }
                         }));
                     } else {
-                        jobs.push(ref.child(item.key).set(item.record));
+                        jobs.push(ref.child(item.key).transaction(value => value == null ? item.record : undefined,
+                            undefined,false).then(result => {
+                            if (!result.committed) throw Error('Key sudah terpakai. Penambahan dibatalkan.');
+                        }));
                     }
                 });
 
                 if (!jobs.length) return false;
-                await Promise.all(jobs);
-                applyCollectionChangesToBaseline(name, changes);
+                const results = await Promise.allSettled(jobs);
+                const failed = results.find(r=>r.status==='rejected');
+                if (failed) throw failed.reason;
+                if (baselineAtStart === dbSyncedBaseline[name]) applyCollectionChangesToBaseline(name, changes);
                 return true;
             });
             dbSaveQueues[name] = next.catch(() => {});
@@ -10853,11 +10922,13 @@
         }
 
         function queueObjectPersistence(name, patch) {
+            const expected = dbSyncedBaseline[name] || {};
             const previous = dbSaveQueues[name] || Promise.resolve();
             const next = previous.catch(() => {}).then(async () => {
                 if (!Object.keys(patch).length) return false;
-                await database.ref(`rs_airan_raya/${name}`).update(patch);
-                applyObjectPatchToBaseline(name, patch);
+                await guardedFields(database.ref('rs_airan_raya/'+name), expected, patch,
+                    name==='bedStatus'?getDefaultBedStatus():{enabled:true});
+                if (dbSyncedBaseline[name] === expected) applyObjectPatchToBaseline(name, patch);
                 return true;
             });
             dbSaveQueues[name] = next.catch(() => {});
@@ -10866,6 +10937,8 @@
 
         function saveData(nodeToUpdate = null, explicitChanges = null) {
             if (nodeToUpdate && !syncReady(nodeToUpdate)) {
+                if (!explicitChanges && dbSyncedBaseline[nodeToUpdate]) db[nodeToUpdate] =
+                    DB_COLLECTION_ID_FIELDS[nodeToUpdate] ? cloneSyncedRecords(dbSyncedBaseline[nodeToUpdate]) : {...dbSyncedBaseline[nodeToUpdate]};
                 setServerSaveStatus('error', 'Data belum siap');
                 alert('Data belum tersedia dari Firebase. Silakan coba lagi.');
                 return Promise.resolve(false);
@@ -10876,8 +10949,7 @@
                 return Promise.reject(error);
             }
 
-            refreshUI(true);
-            setServerSaveStatus('saving', 'Menyimpan...');
+
 
             let request;
             if (!nodeToUpdate) {
@@ -10890,36 +10962,48 @@
                     return result;
                 });
             } else if (DB_COLLECTION_ID_FIELDS[nodeToUpdate]) {
+                if (!explicitChanges) {
+                    for (const list of [dbSyncedBaseline[nodeToUpdate] || [],db[nodeToUpdate] || []]) {
+                        const keys = list.map(r=>getCollectionIdentity(nodeToUpdate,r));
+                        if (keys.some(k=>!k) || new Set(keys).size!==keys.length) {
+                            db[nodeToUpdate]=cloneSyncedRecords(dbSyncedBaseline[nodeToUpdate] || []);
+                            setServerSaveStatus('error','Identitas kosong atau ganda. Simpan dibatalkan.');
+                            refreshUI(true);
+                            return Promise.resolve(false);
+                        }
+                    }
+                }
                 const changes = explicitChanges || captureCollectionChanges(nodeToUpdate);
+                if (!explicitChanges) db[nodeToUpdate] = cloneSyncedRecords(dbSyncedBaseline[nodeToUpdate] || []);
+                if (!changes.deletions.length && !changes.additions.length && !changes.updates.length) {
+                    if (!writesPending && nodeToUpdate!=='users') setServerSaveStatus('saved','Tidak ada perubahan');
+                    return Promise.resolve(false);
+                }
                 request = queueCollectionPersistence(nodeToUpdate, changes);
             } else if (nodeToUpdate === 'bedStatus') {
                 const patch = captureObjectChanges('bedStatus');
+                db.bedStatus = {...dbSyncedBaseline.bedStatus};
                 request = queueObjectPersistence('bedStatus', patch);
             } else {
-                // Untuk node konfigurasi kecil, update hanya properti yang diberikan.
-                const value = db[nodeToUpdate];
-                const ref = database.ref(`rs_airan_raya/${nodeToUpdate}`);
-                request = value && typeof value === 'object' ?
-                    ref.update(value) :
-                    ref.set(value);
+                request = Promise.reject(Error('Modul penyimpanan tidak dikenal.'));
             }
 
-            return Promise.resolve(request).then(() => {
+            return confirmedWrite(request).then(() => {
                 if (nodeToUpdate === 'patients' || nodeToUpdate === 'bedStatus' || !nodeToUpdate) {
                     updateDashboardPatientCounts();
                 }
-                setServerSaveStatus('saved', 'Tersimpan');
+                refreshUI(true);
                 return true;
             }).catch(error => {
                 console.error(`Gagal menyimpan ${nodeToUpdate || 'data awal'}:`, error);
-                setServerSaveStatus('error', 'Gagal menyimpan');
-                alert('Gagal sinkronisasi! Periksa koneksi internet, lalu coba kembali. Detail: ' + (error
+                refreshUI(true);
+                alert('Penyimpanan belum selesai. Periksa data terbaru dan koneksi. ' + (error
                     ?.message || error));
                 return false;
             });
         }
 
-        function kunciGembokLembur(tgl) {
+        async function kunciGembokLembur(tgl) {
             if (!currentUser || currentUser.role !== 'Admin') return;
             if (confirm(`Kunci kembali inputan lembur untuk tanggal ${formatDateIndo(tgl)}?`)) {
                 db.lockedPeriods.push({
@@ -10927,14 +11011,14 @@
                     start: tgl,
                     end: tgl
                 });
-                saveData('lockedPeriods');
+                if (!await saveData('lockedPeriods')) return;
                 alert(`Tanggal ${formatDateIndo(tgl)} berhasil dikunci kembali!`);
                 renderListVerifikasi();
                 refreshUI();
             }
         }
 
-        function bukaGembokLembur(tgl) {
+        async function bukaGembokLembur(tgl) {
             if (!currentUser || currentUser.role !== 'Admin') {
                 return alert('Hanya Admin yang dapat membuka kunci lembur!');
             }
@@ -10949,11 +11033,11 @@
                         let targetDate = new Date(tgl);
 
                         let prevDate = new Date(targetDate);
-                        prevDate.setDate(targetDate.getDate() - 1);
+                        prevDate.setUTCDate(targetDate.getUTCDate() - 1);
                         let prevStr = prevDate.toISOString().split('T')[0];
 
                         let nextDate = new Date(targetDate);
-                        nextDate.setDate(targetDate.getDate() + 1);
+                        nextDate.setUTCDate(targetDate.getUTCDate() + 1);
                         let nextStr = nextDate.toISOString().split('T')[0];
 
                         if (p.start <= prevStr) {
@@ -10978,7 +11062,7 @@
 
                 if (modified) {
                     db.lockedPeriods = newLockedPeriods;
-                    saveData('lockedPeriods');
+                    if (!await saveData('lockedPeriods')) return;
                     alert(`Gembok lembur khusus tanggal ${formatDateIndo(tgl)} berhasil dibuka!`);
                     renderListVerifikasi();
                     refreshUI();
@@ -11129,7 +11213,7 @@
             doc.text("Laporan Master Data Pasien", 14, 21);
             doc.setFontSize(8);
             doc.setTextColor(100, 100, 100);
-            doc.text("Dicetak pada: " + new Date().toLocaleString('id-ID'), 14, 26);
+            doc.text("Dicetak pada: " + new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) + ' WIB', 14, 26);
             const tableColumn = ["No RM", "Nama Lengkap", "Tgl Lahir", "Umur", "JK", "Diagnosis", "BB Kering",
                 "Jadwal", "Status"
             ];
@@ -11186,7 +11270,7 @@
             let monthNames = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS',
                 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
             ];
-            let defaultMonth = monthNames[new Date(tglMulai).getMonth()];
+            let defaultMonth = monthNames[new Date(tglMulai).getUTCMonth()];
             let namaBulan = prompt("Masukkan nama BULAN untuk judul laporan PDF:", defaultMonth);
             if (namaBulan === null) return;
             namaBulan = namaBulan.toUpperCase();
@@ -11207,7 +11291,7 @@
             } = window.jspdf;
             const doc = new jsPDF('p', 'mm', 'a4');
 
-            let now = new Date();
+            let now = calendarWIB();
             let monthNamesIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus',
                 'September', 'Oktober', 'November', 'Desember'
             ];
@@ -11884,7 +11968,7 @@
             const pause = root.querySelector('[data-ed=pause]');
             groups.forEach((name,i)=>filter.add(new Option(name,i)));
             const day = () => {
-                const d = new Date();
+                const d = calendarWIB();
                 return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000)%catalog.length;
             };
             const order = catalog.map((_,i)=>i);
@@ -11975,22 +12059,14 @@
             render();
         })();
 
-        document.getElementById('psnLahir').addEventListener('change', function() {
-            if (this.value) {
-                let birthDate = new Date(this.value);
-                let ageDifMs = Date.now() - birthDate.getTime();
-                let ageDate = new Date(ageDifMs);
-                document.getElementById('psnUmur').value = Math.abs(ageDate.getUTCFullYear() - 1970);
-            }
-        });
-        document.getElementById('editPsnLahir').addEventListener('change', function() {
-            if (this.value) {
-                let birthDate = new Date(this.value);
-                let ageDifMs = Date.now() - birthDate.getTime();
-                let ageDate = new Date(ageDifMs);
-                document.getElementById('editPsnUmur').value = Math.abs(ageDate.getUTCFullYear() - 1970);
-            }
-        });
+        for (const prefix of ['psn','editPsn']) {
+            document.getElementById(prefix+'Lahir').addEventListener('change',function(){
+                if (!this.value) return;
+                const now=dateWIB();
+                const years=Number(now.slice(0,4))-Number(this.value.slice(0,4))-(now.slice(5)<this.value.slice(5)?1:0);
+                document.getElementById(prefix+'Umur').value=Math.max(0,years);
+            });
+        }
 
         function renderSystemSettings() {
             const settings = db.systemSettings || {};
@@ -12105,7 +12181,8 @@
                 updatedBy: currentUser.username
             };
             const settingsPatch = captureObjectChanges('systemSettings');
-            queueObjectPersistence('systemSettings', settingsPatch)
+            db.systemSettings = {...dbSyncedBaseline.systemSettings};
+            confirmedWrite(queueObjectPersistence('systemSettings', settingsPatch))
                 .then(() => {
                     renderSystemSettings();
                     alert(nextEnabled ? 'Web berhasil diaktifkan.' : 'Web berhasil dinonaktifkan.');
@@ -12284,14 +12361,15 @@
             if (syncCoreReady()) mandatoryPasswordCheck();
         }
 
-        function handleLogout() {
-            if (overtimeSaving && !confirm('Perubahan lembur belum dikonfirmasi Firebase. Tetap keluar?')) return;
-            if (staffSaving && !confirm('Perubahan pegawai belum dikonfirmasi Firebase. Keluar sekarang berisiko kehilangan perubahan. Tetap keluar?')) return;
-            if (rekapPending.size && !confirm(
-                    'Status pasien masih menunggu konfirmasi Firebase. Keluar sekarang dapat membuat perubahan tidak tersimpan. Tetap keluar?'
-                    )) return;
+        async function handleLogout() {
+            if (sheetSession && !await finishSheet()) return false;
+            if (writesPending || overtimeSaving || staffSaving || rekapPending.size || hbState.busy || hasRegisterPendingChanges()) {
+                alert('Tunggu konfirmasi penyimpanan sebelum keluar.');
+                return false;
+            }
             if ((hbState.busy || hbState.draft || hbState.preview.length || hbState.editor ||
                 hbEl('hbMissingDialog').open) && !hbLeavePage()) return;
+            clearSheetHistory();
             closeRegisterPicker();
             rpState.recent = [];
             // Logout hanya mengakhiri sesi dan menghapus preferensi navigasi.
@@ -12465,8 +12543,8 @@
                 const timestamp = rawValue < 100000000000 ? rawValue * 1000 : rawValue;
                 const parsedTimestamp = new Date(timestamp);
                 if (!Number.isNaN(parsedTimestamp.getTime())) {
-                    return new Date(parsedTimestamp.getFullYear(), parsedTimestamp.getMonth(), parsedTimestamp
-                        .getDate());
+                    const d = new Date(timestamp + 7*3600000);
+                    return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
                 }
             }
 
@@ -12522,7 +12600,7 @@
             }).format(date);
         }
 
-        function rekapGetSixMonthCutoff(referenceDate = new Date()) {
+        function rekapGetSixMonthCutoff(referenceDate = calendarWIB()) {
             const year = referenceDate.getFullYear();
             const month = referenceDate.getMonth() - 6;
             const day = referenceDate.getDate();
@@ -12566,7 +12644,7 @@
                 return {
                     status: saved.status,
                     source: 'manual',
-                    note: `Status ditetapkan manual oleh ${saved.updatedByName || saved.updatedBy || 'Admin/Ka Tim'}${saved.updatedAt ? ' pada ' + rekapFormatDate(new Date(saved.updatedAt)) : ''}. Status otomatis enam bulan tidak menimpa pilihan manual ini.`,
+                    note: `Status ditetapkan manual oleh ${saved.updatedByName || saved.updatedBy || 'Admin/Ka Tim'}${saved.updatedAt ? ' pada ' + rekapFormatDate(calendarWIB(Date.parse(saved.updatedAt))) : ''}. Status otomatis enam bulan tidak menimpa pilihan manual ini.`,
                     updatedAt: saved.updatedAt || '',
                     updatedBy: saved.updatedBy || ''
                 };
@@ -12609,7 +12687,7 @@
         }
 
         function getRekapHDPatientGroups(drafts = null) {
-            const today = new Date();
+            const today = calendarWIB();
             today.setHours(0, 0, 0, 0);
             const cutoff = rekapGetSixMonthCutoff(today);
             const groups = new Map();
@@ -13718,7 +13796,7 @@
                         lib.utils.book_append_sheet(book, ws, name);
                     };
                 sheet('Ringkasan', [
-                    ['Audit Integritas Data', a.stamp.toLocaleString('id-ID')],
+                    ['Audit Integritas Data', a.stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) + ' WIB'],
                     ['Cakupan', 'Seluruh periode dan mesin'], ...a.metrics.map(([k, v]) => [k, v]), [
                         'Draft di luar sesi final', a.drafts
                     ],
@@ -13834,7 +13912,7 @@
             const esc = rekapEscapeHTML;
             const periods = [...new Set([...a.rows.values(), ...a.issues.filter(i => i.kind === 'extra').map(i => i
                 .items[0])].map(auditPeriod).filter(x => /^\d{4}-\d{2}$/.test(x)))].sort().reverse();
-            hbEl('auditMessage').textContent = a.stamp.toLocaleString('id-ID') + ' · Semua periode dan mesin · ' + a
+            hbEl('auditMessage').textContent = a.stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) + ' WIB' + ' · Semua periode dan mesin · ' + a
                 .drafts + ' draft dikecualikan dari sesi final';
             panel.innerHTML = `<div class="ph-audit-grid">${a.metrics.map(([k,v,items],n)=>`<button type="button" class="au${n<3?4:!items.length?(n===3&&!a.total?4:3):n===3?1:items[0].level}" data-metric="${n}"><span>${k}</span><strong>${v}</strong></button>`).join('')}</div>
             <p class="auInfo"><b>${a.issues.length?a.issues.length+' temuan perlu ditinjau.':a.total?'Seluruh sesi final cocok.':'Belum ada sesi final.'}</b> Setiap RM hanya dihitung sekali pada tiga kartu identitas. Perbandingan mencakup sesi final Nipro dan Fresenius. ID ganda diperiksa terpisah di seluruh data pasien.</p>
@@ -14353,7 +14431,7 @@
                 });
             };
             const showCharts = () => {
-                const now = new Date();
+                const now = calendarWIB();
                 const from = new Date(now.getFullYear(), now.getMonth() - Number(period.value), 1);
                 from.setDate(Math.min(now.getDate(), new Date(from.getFullYear(), from.getMonth() + 1, 0)
                     .getDate()));
@@ -14419,7 +14497,7 @@
             }
             const title = 'RS Airan Raya | Riwayat HD | Rahasia';
             const identity = group.displayName + '  /  RM ' + (group.rm || '—');
-            const filename = 'Riwayat_HD_' + new Date().toISOString().slice(0, 10);
+            const filename = 'Riwayat_HD_' + dateWIB();
             try {
                 if (format === 'xlsx') {
                     const xl = window.XLSX;
@@ -14680,20 +14758,8 @@
         return false;
             const leavingRegister = activePageBeforeSwitch?.id === 'registerPasien' && pageId !==
                 'registerPasien';
-            const registerSheetReady = !!(
-                document.getElementById('registerSheetBody') &&
-                registerMesinTerpilih && registerTahunTerpilih && registerBulanTerpilih
-            );
-            if (leavingRegister && registerSheetReady) {
-                const saved = await saveRegisterNow();
-                if (!saved) {
-                    if (typeof window.showToast === 'function') {
-                        window.showToast(
-                            'Perpindahan halaman dibatalkan karena perubahan register belum tersimpan.');
-                    }
-                    return false;
-                }
-            }
+            if (sheetSession && pageId === 'registerPasien' && !leavingRegister) return true;
+            if (leavingRegister && sheetSession && !await finishSheet()) return false;
             if (currentUser) {
                 const allowedPages = APP_ROLE_CONFIG[currentUser.role]?.pages || ['dashboard'];
                 if (pageId === 'rekapAudit' && !auditAdmin()) pageId = 'rekapHD';
@@ -14719,6 +14785,11 @@
             }
             if (options.auditOrigin && (!canAuditPatientData() || !auditReport || !hbState.connected))
             return false;
+            if (leavingRegister && sheetSession) {
+                if (sheetBlocked() || hasRegisterPendingChanges() || leavingSheet) return false;
+                clearSheetHistory();
+            }
+            if (pageId !== 'pasien') stopMasterRender();
             if (!options.fromHistory) {
                 try {
                     sessionStorage.setItem('rs_last_active_page', pageId);
@@ -14973,7 +15044,7 @@
             dialog.querySelector('.ot-msg').textContent = '';
             otEl('otResult').textContent = '';
             otEl(prefix + 'Id').value = row?.id ?? '';
-            otEl(prefix + 'Tgl').value = row?.tgl ?? today;
+            otEl(prefix + 'Tgl').value = row?.tgl ?? dateWIB();
             const employee = row?.perawatId ?? (currentUser.role === 'Admin' ? '' : own.id);
             $('#' + prefix + 'Perawat').val(employee).trigger('change');
             if (row) {
@@ -15246,12 +15317,12 @@
             }
         }
 
-        function aktifkanAkun(username) {
+        async function aktifkanAkun(username) {
             let u = db.users.find(x => x.username === username);
             if (u && confirm(`Aktifkan akun "${username}"?`)) {
                 u.status = 'active';
                 u.attempts = 0;
-                saveData('users');
+                if (!await saveData('users')) return;
                 alert(`Akun diaktifkan!`);
             }
         }
@@ -15468,6 +15539,7 @@
         }
 
         function pilihMesinRegister(mesin) {
+            if (sheetSession || leavingSheet) return;
             if (!['Nipro', 'Fresenius'].includes(mesin)) {
                 alert('Jenis mesin tidak valid. Pilih Nipro atau Fresenius.');
                 return;
@@ -15501,6 +15573,7 @@
         ];
 
         function pilihTahunRegister(tahun) {
+            if (sheetSession || leavingSheet) return;
             if (!registerMesinTerpilih) {
                 alert('Pilih jenis mesin terlebih dahulu.');
                 setRegisterStep('machine');
@@ -15522,6 +15595,7 @@
         }
 
         function pilihJenisPerawatanRegister(jenis) {
+            if (sheetSession || leavingSheet) return;
             if (!['Rawat Jalan', 'Rawat Inap'].includes(jenis)) {
                 alert('Jenis perawatan tidak valid.');
                 return;
@@ -15615,6 +15689,7 @@
             startFresh = false,
             sourceRow = null
         } = {}) {
+            if (sheetSession || leavingSheet) return;
             let state = sourceRow ? {
                 flowVersion: 2,
                 step: 'form',
@@ -15720,7 +15795,7 @@
         }
 
         function updateRegisterCurrentPeriodHighlights() {
-            const now = new Date();
+            const now = calendarWIB();
             const currentYear = now.getFullYear();
             const currentMonth = now.getMonth() + 1;
 
@@ -15808,6 +15883,7 @@
         }
 
         function pilihBulanRegister(bulan) {
+            if (sheetSession || leavingSheet) return;
             if (!registerMesinTerpilih || !registerTahunTerpilih) {
                 alert('Pilih mesin dan tahun terlebih dahulu.');
                 setRegisterStep(registerMesinTerpilih ? 'year' : 'machine');
@@ -15828,7 +15904,7 @@
             setRegisterStep('care');
         }
 
-        function kembaliRegisterSatuLangkah() {
+        async function kembaliRegisterSatuLangkah() {
             if (auditTrail?.page === 'registerPasien' && auditAdmin() && registerPageIsActive()) {
                 returnToPatientAudit();
                 return;
@@ -15839,6 +15915,8 @@
             };
 
             if (visible('registerFormStep')) {
+                if (!await finishSheet() || !registerPageIsActive()) return false;
+                clearSheetHistory();
                 setRegisterStep('care');
                 return;
             }
@@ -16033,9 +16111,12 @@
             return memory >= 8 && cores >= 8 ? 2 : 1;
         }
 
+        // v1.3.23 · Gunakan satu ambang untuk pemasangan dan pelepasan kontrol.
+        const REGISTER_VIEWPORT_MIN_ROWS = 40;
+
         function createRegisterViewportRow(record, index, count, warmRows = 36) {
-            if (count < 80 || index < warmRows || typeof IntersectionObserver !== 'function' ||
-                typeof ResizeObserver !== 'function' || !record.id || !String(record.nomor ?? '').trim() ||
+            if (count < REGISTER_VIEWPORT_MIN_ROWS || index < warmRows || typeof IntersectionObserver !== 'function' ||
+                typeof ResizeObserver !== 'function' || !record.id ||
                 /[\r\n]/.test(String(record.nomor)) || !isValidRegisterDateValue(record.tanggal) ||
                 String(record.tanggal).length !== 10 || !String(record.nama || '').trim() ||
                 !String(record.rm || '').trim()) return createRegisterSheetRow(record);
@@ -16050,7 +16131,7 @@
             row.dataset.registerHadData = '1';
             row.dataset.registerStatus = 'final';
             row.__deferEligible = true;
-            row.__pendingNumber = String(record.nomor);
+            row.__pendingNumber = String(record.nomor ?? '');
             row.__spacer = registerSpacer();
             row.appendChild(row.__spacer);
             return row;
@@ -16074,9 +16155,15 @@
                     (field.options.includes(raw) ? raw : '') :
                     raw.replace(/[\r\n]/g, '').replace(/\0/g, '\uFFFD');
             }
+            // Nomor yang dihitung oleh updateRegisterRowNumbers hanya untuk lembar lokal.
+            // Jangan mengubah originalRecord yang dipakai untuk pembandingan konflik.
+            if (row.__autoNumber !== undefined) values.nomor = row.__autoNumber;
             values.bbPostHD = registerPostValue(values.bbPreHD, values.ufGoal);
             return values;
         }
+
+        // v1.3.24 · Kunci tetap, nilai dan warna tetap dibaca dari baris masing-masing.
+        const registerSnapshotKeys = [...registerSheetFields.map(f => f.key), '__action', '__inputBy'];
 
         function registerDeferredSnapshot(row) {
             const source = JSON.parse(row.dataset.originalRecord);
@@ -16088,7 +16175,7 @@
             const colors = source.cellFillColors;
             record.cellFillColors = {};
             if (colors && typeof colors === 'object') {
-                for (const key of [...registerSheetFields.map(f => f.key), '__action', '__inputBy']) {
+                for (const key of registerSnapshotKeys) {
                     const color = normalizeRegisterColor(colors[key]);
                     if (color && /^#[0-9a-f]{6}$/i.test(color)) record.cellFillColors[key] = color;
                 }
@@ -16116,6 +16203,10 @@
             const original = row.dataset.originalRecord;
             const source = createRegisterSheetRow(JSON.parse(original), original, !!row.__pendingColor);
             const cache = getRegisterRowCellCache(source);
+            if (row.__autoNumber !== undefined) {
+                const cell = cache.byField.nomor;
+                cell.value = cell.__registerLastProcessedValue = row.__autoNumber;
+            }
             if (row.__pendingColor) paintRegisterCapacity(source, true, row.__pendingColor);
             cache.parked = document.createDocumentFragment();
             cache.parked.append(...source.children);
@@ -16276,7 +16367,7 @@
                             (profile === 0 && done >= (busy ? 2 : 5)))) break;
                     outside.delete(tr);
                     if (tr.parentElement !== body || tr.__spacer || !tr.__outside || tr === sample) continue;
-                    if (body.children.length >= 80) parkRegisterRow(tr);
+                    if (body.children.length >= REGISTER_VIEWPORT_MIN_ROWS) parkRegisterRow(tr);
                     done++;
                 }
                 if (pending.size || outside.size) schedule();
@@ -16290,12 +16381,12 @@
                     const tr = entry.target;
                     if (tr.parentElement !== body) continue;
                     tr.__outside = !entry.isIntersecting;
-                    if (entry.isIntersecting || printing || body.children.length < 80) {
+                    if (entry.isIntersecting || printing || body.children.length < REGISTER_VIEWPORT_MIN_ROWS) {
                         outside.delete(tr);
                         if (!tr.__spacer) continue;
                         const bounds = entry.rootBounds,
                             rect = entry.boundingClientRect;
-                        if (!printing && body.children.length >= 80 && bounds && rect &&
+                        if (!printing && body.children.length >= REGISTER_VIEWPORT_MIN_ROWS && bounds && rect &&
                             (rect.bottom < bounds.top + margin - edge || rect.top > bounds.bottom - margin +
                                 edge)) {
                             pending.set(tr, {
@@ -16334,7 +16425,9 @@
                     if (entry.target !== sample) continue;
                     const height = entry.borderBoxSize?.[0]?.blockSize || sample.getBoundingClientRect()
                         .height;
-                    if (height > 0) body.style.setProperty('--register-measured-height', height + 'px');
+                    if (height > 0 && body.style.getPropertyValue('--register-measured-height') !== height + 'px') {
+                            body.style.setProperty('--register-measured-height', height + 'px');
+                        }
                 }
             });
             const viewport = body.__viewport = {
@@ -16381,7 +16474,7 @@
                         if (tr.parentElement === body) observe(tr);
                 }
                 if (sample !== body.firstElementChild) measure();
-                if (body.children.length < 80)
+                if (body.children.length < REGISTER_VIEWPORT_MIN_ROWS)
                     for (const tr of body.children) mountRegisterRow(tr);
             });
             changes.observe(body, {
@@ -16460,6 +16553,9 @@
                 removed: 0
             },
             patientSyncFlushCount: 0,
+            // v1.3.26 · Metrik lokal tanpa identitas pasien atau akses jaringan.
+            registerSearchCount: 0,
+            registerSearchTotalMs: 0,
             registerRenderCount: 0,
             registerRenderTotalMs: 0,
             registerReconcileCount: 0,
@@ -16491,6 +16587,9 @@
                 registerRenderCount: m.registerRenderCount,
                 registerRenderAverageMs: m.registerRenderCount ? Number((m.registerRenderTotalMs / m
                     .registerRenderCount).toFixed(2)) : 0,
+                registerSearchCount: m.registerSearchCount,
+                registerSearchAverageMs: m.registerSearchCount ?
+                    Number((m.registerSearchTotalMs / m.registerSearchCount).toFixed(2)) : 0,
                 registerLive: registerLive.stats(),
                 registerReconcileCount: m.registerReconcileCount,
                 registerReconcileAverageMs: m.registerReconcileCount ? Number((m.registerReconcileTotalMs / m
@@ -16530,8 +16629,10 @@
         let registerTableSettingsApplyingRemote = false;
         let registerTableSettingsListenerReady = false;
 
+        let sharedAppearance;
         function saveSharedRegisterTableSettings(settings) {
             if (!document.body.classList.contains('register-admin') || registerTableSettingsApplyingRemote) return;
+            if (!sharedAppearance) return setServerSaveStatus('error','Setelan belum siap');
             const mergedSettings = {
                 ...readRegisterTableSettings(),
                 ...settings
@@ -16540,9 +16641,16 @@
                 localStorage.setItem(REGISTER_TABLE_SETTINGS_KEY, JSON.stringify(mergedSettings));
             } catch (_) {}
             if (typeof database !== 'undefined' && database) {
-                database.ref(REGISTER_TABLE_SETTINGS_FIREBASE_PATH).update(settings).catch(error =>
-                    console.error('Gagal menyimpan setelan tampilan register:', error)
-                );
+                const expected = sharedAppearance;
+                const patch = Object.fromEntries(Object.entries(settings).filter(([k,v])=>
+                    String(expected[k] ?? REGISTER_TABLE_SETTINGS_DEFAULTS[k])!==String(v)));
+                if (!Object.keys(patch).length) return;
+                confirmedWrite(guardedFields(database.ref(REGISTER_TABLE_SETTINGS_FIREBASE_PATH),expected,patch))
+                    .catch(error => {
+                        try { localStorage.setItem(REGISTER_TABLE_SETTINGS_KEY,JSON.stringify(sharedAppearance)); } catch (_) {}
+                        applyRegisterTableSettings(false);
+                        console.error(error);
+                    });
             }
         }
         window.saveSharedRegisterTableSettings = saveSharedRegisterTableSettings;
@@ -16552,6 +16660,7 @@
             registerTableSettingsListenerReady = true;
             database.ref(REGISTER_TABLE_SETTINGS_FIREBASE_PATH).on('value', snapshot => {
                 const remote = snapshot.val();
+                sharedAppearance = remote || {};
                 if (!remote || typeof remote !== 'object') return;
                 registerTableSettingsApplyingRemote = true;
                 try {
@@ -17068,6 +17177,7 @@
             const perfStart = registerPerfNow();
             const body = document.getElementById('registerSheetBody');
             if (!body) return;
+            clearSheetHistory(sheetIdentity());
             const records = getRegisterSheetPeriodRecords();
             clearRegisterSelectionClasses(registerSelectionRange);
             removeRegisterSelectionFillHandle();
@@ -17197,6 +17307,7 @@
                 changed = true;
             }
             if (changed) {
+                if (!historyBusy && !registerAutoSaveInProgress) clearSheetHistory(sheetSession);
                 // Simpan seleksi hanya jika semua baris masih identik pada posisi semula.
                 if (range && !selected.every((tr, i) => body.children[range.r1 + i] === tr)) {
                     selected.forEach(tr => tr.querySelectorAll('.register-cell-selected,.register-cell-range')
@@ -17547,7 +17658,7 @@
                     template[key] = '';
                 });
 
-                const now = new Date();
+                const now = calendarWIB();
                 template.tanggal =
                     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                 template.nomor = '';
@@ -17777,7 +17888,9 @@
                 };
             }
 
-            await removeFirebaseRecordSafely(recordRef, expectedRecord);
+            if (sheetSession!==sheetIdentity() || registerPatientPeriodKey(expectedRecord)!==currentSheetPeriod() ||
+                String(expectedRecord.id ?? firebaseKey)!==recordId) throw Error('Identitas baris berubah. Penghapusan dibatalkan.');
+            if (!await removeFirebaseRecordSafely(recordRef, expectedRecord)) throw Error('Penghapusan belum dikonfirmasi.');
             if (cachedRecord && patientsByFirebaseKey.get(firebaseKey) === cachedRecord) {
                 removePatientRecordCache(recordId, firebaseKey);
             }
@@ -17848,20 +17961,22 @@
 
             for (let index = start; index < rows.length; index++) {
                 const tr = rows[index];
-                const numberCell = tr.__pendingNumber !== undefined ? {
-                    value: tr.__pendingNumber
-                } : getRegisterRowCell(tr, 'nomor');
-                if (!numberCell) continue;
-                const current = String(numberCell.value || '').trim();
-                const hasPatientData = tr.dataset.registerHadData === '1' || registerRowHasData(tr);
+                const deferred = tr.__pendingNumber !== undefined;
+                const numberCell = deferred ? null : getRegisterRowCell(tr, 'nomor');
+                if (!deferred && !numberCell) continue;
+                const current = String(tr.__pendingNumber ?? numberCell.value).trim();
                 if (current !== '') {
                     const number = Number(current);
                     if (Number.isFinite(number) && number > 0) nextNumber = number + 1;
                     continue;
                 }
-                if (hasPatientData) {
-                    numberCell.value = String(nextNumber++);
-                    numberCell.__registerLastProcessedValue = String(numberCell.value ?? '');
+                if (tr.dataset.registerHadData !== '1' && !registerRowHasData(tr)) continue;
+                const assigned = String(nextNumber++);
+                if (deferred) {
+                    tr.__autoNumber = tr.__pendingNumber = assigned;
+                    delete tr.__deferredSearch;
+                } else {
+                    numberCell.value = numberCell.__registerLastProcessedValue = assigned;
                 }
             }
         }
@@ -17901,12 +18016,7 @@
             const active = () => registerPageIsActive() && registerMesinTerpilih &&
                 registerTahunTerpilih && registerBulanTerpilih &&
                 !document.getElementById('registerFormStep')?.classList.contains('hidden');
-            const currentPeriod = () => registerPatientPeriodKey({
-                mesin: registerMesinTerpilih,
-                tahun: registerTahunTerpilih,
-                bulan: registerBulanTerpilih,
-                jenisPerawatan: registerJenisPerawatanTerpilih
-            });
+            const currentPeriod = currentSheetPeriod;
 
             function reset(records) {
                 clearTimeout(timer);
@@ -18000,6 +18110,7 @@
                     ]) {
                     if (row.dataset[prop] !== undefined) next.dataset[prop] = row.dataset[prop];
                 }
+                if (!historyBusy) clearSheetHistory(sheetSession);
                 body.replaceChild(next, row);
                 if (registerUndoActiveRow === row) syncRegisterUndoBaseline();
                 updateRegisterDraftSummary(next);
@@ -18021,7 +18132,7 @@
                     return;
                 }
                 if (window.registerColumnResizeInProgress || registerUndoBatchInProgress ||
-                    registerUndoRestoring ||
+                    historyBusy || registerUndoRestoring ||
                     registerUndoTransactionDepth || registerDragStart || registerFillDrag ||
                     registerPendingSelection ||
                     registerSelectionFrameId !== null || body.__registerPasting) {
@@ -18074,12 +18185,12 @@
         }
 
         function getRegisterShiftInfo() {
-            const now = new Date();
-            const afterNoon = now.getHours() >= 12;
+            const now = new Date(Date.now()+7*3600000);
+            const afterNoon = now.getUTCHours() >= 12;
             return {
                 label: afterNoon ? 'Shift setelah 12.00' : 'Shift sebelum 12.00',
                 color: afterNoon ? '#e2f0d9' : '#ddebf7',
-                time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+                time: `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}`
             };
         }
 
@@ -18140,6 +18251,70 @@
             applyRegisterShiftColor(tr, shift.color, shift.label);
         }
 
+
+        let sheetSession = '', historyBusy = false, leavingSheet = false;
+        function currentSheetPeriod() {
+            return registerPatientPeriodKey({mesin:registerMesinTerpilih,tahun:registerTahunTerpilih,
+                bulan:registerBulanTerpilih,jenisPerawatan:registerJenisPerawatanTerpilih});
+        }
+        function sheetIdentity() { return JSON.stringify([currentUser?.username,currentSheetPeriod()]); }
+        function clearSheetHistory(next = '') {
+            registerUndoStack.length = registerRedoStack.length = 0;
+            syncRegisterUndoBaseline();
+            registerUndoTransactionBefore = null;
+            sheetSession = next;
+        }
+        function sheetBlocked() {
+            return historyBusy || registerUndoTransactionDepth || registerUndoBatchInProgress ||
+                registerUndoRestoring || !!document.querySelector('#registerSheetBody tr:is([data-deleting="1"],[data-save-conflict="1"])');
+        }
+        async function finishSheet() {
+            if (leavingSheet || sheetBlocked() || sheetSession !== sheetIdentity()) {
+                setRegisterSaveStatus('error','Selesaikan proses atau konflik baris sebelum keluar');
+                return false;
+            }
+            leavingSheet = true;
+            try {
+                if (hasRegisterPendingChanges() && !await saveRegisterNow()) return false;
+                return !sheetBlocked() && !hasRegisterPendingChanges() && sheetSession === sheetIdentity();
+            } finally { leavingSheet = false; }
+        }
+        function validHistoryEntry(entry) {
+            if (!entry || historyBusy || leavingSheet || !registerPageIsActive() || sheetBlocked() ||
+                sheetSession !== sheetIdentity() || document.getElementById('registerFormStep').classList.contains('hidden')) return false;
+            if (registerAutoSaveInProgress) {
+                setRegisterSaveStatus('pending','Tunggu konfirmasi simpan lalu ulangi Undo/Redo');
+                return false;
+            }
+            if (Array.isArray(entry)) {
+                // Jangan jadikan pembaruan jarak jauh sebagai dasar untuk menyalin isi lama.
+                const known = new Set();
+                for (const tr of document.getElementById('registerSheetBody').children) {
+                    const key=tr.dataset.firebaseKey || tr.dataset.recordId;
+                    if (!key) continue;
+                    const stored=patientsByFirebaseKey.get(key);
+                    if (known.has(key) || (tr.dataset.originalRecord ?
+                        (!stored || !sameField(stored,JSON.parse(tr.dataset.originalRecord))) : stored)) {
+                        setRegisterSaveStatus('error','Rekaman berubah. Periksa data sebelum Undo/Redo.');
+                        return false;
+                    }
+                    known.add(key);
+                }
+                if (getRegisterSheetPeriodRecords().some(r=>!known.has(String(r._firebaseKey || r.id)))) return false;
+            }
+            const rows = Array.isArray(entry) ? entry : [entry.before,entry.after].filter(Boolean);
+            const ids = new Set();
+            for (const row of rows) {
+                const key = row.firebaseKey || row.id;
+                if (key && Array.isArray(entry) && ids.has(key)) return false;
+                if (key) ids.add(key);
+                const stored = key && patientsByFirebaseKey.get(String(key));
+                if (stored && (registerPatientPeriodKey(stored) !== currentSheetPeriod() ||
+                    String(stored.id ?? key) !== String(row.id || key))) return false;
+            }
+            return true;
+        }
+
         let registerUndoStack = [];
         let registerRedoStack = [];
         let registerUndoRestoring = false;
@@ -18154,21 +18329,20 @@
             if (tr.__pendingNumber !== undefined) return registerDeferredSnapshot(tr);
             const record = {};
             const rowCache = getRegisterRowCellCache(tr);
-            registerSheetFields.forEach(field => {
-                record[field.key] = rowCache.byField[field.key]?.value ?? '';
-            });
+            const fills = {};
+            for (const {key} of registerSheetFields) {
+                const cell = rowCache.byField[key];
+                record[key] = cell?.value ?? '';
+                const fill = cell?.dataset.fillColor || cell?.parentElement?.dataset.fillColor;
+                if (fill && /^#[0-9a-f]{6}$/i.test(fill)) fills[key] = fill;
+            }
             record.id = tr.dataset.recordId || '';
             record.firebaseKey = tr.dataset.firebaseKey || '';
             record.shiftLabel = tr.dataset.shiftLabel || '';
             record.shiftColor = tr.dataset.shiftColor || '';
             record.inputTime = tr.dataset.inputTime || '';
             record.inputBy = tr.dataset.inputBy || '';
-            record.cellFillColors = {};
-            rowCache.cells.forEach(cell => {
-                const td = cell.parentElement;
-                const fill = cell.dataset.fillColor || td?.dataset.fillColor || '';
-                if (fill && /^#[0-9a-f]{6}$/i.test(fill)) record.cellFillColors[cell.dataset.field] = fill;
-            });
+            record.cellFillColors = fills;
             const actionFill = rowCache.actionCell?.dataset.fillColor;
             const inputByFill = rowCache.inputByCell?.dataset.fillColor;
             if (actionFill && /^#[0-9a-f]{6}$/i.test(actionFill)) record.cellFillColors.__action = actionFill;
@@ -18384,7 +18558,8 @@
         function findRegisterBatchUndoRow(item) {
             const body = document.getElementById('registerSheetBody');
             if (!body || !item) return null;
-            if (item.rowElement?.isConnected && body.contains(item.rowElement)) return item.rowElement;
+            if (item.rowElement?.isConnected && body.contains(item.rowElement) &&
+                (!item.rowKey || String(item.rowElement.dataset.firebaseKey || item.rowElement.dataset.recordId || '') === String(item.rowKey))) return item.rowElement;
             if (item.rowKey) {
                 const found = Array.from(body.querySelectorAll('tr.register-data-row')).find(row =>
                     String(row.dataset.firebaseKey || row.dataset.recordId || '') === String(item.rowKey)
@@ -18609,6 +18784,9 @@
                 const id = String(target.id || row?.dataset?.recordId || item.rowKey || '');
                 const firebaseKey = String(target.firebaseKey || row?.dataset?.firebaseKey || id);
                 const serverRecord = id ? getPatientRecordById(id, firebaseKey) : null;
+                if (serverRecord && (registerPatientPeriodKey(serverRecord)!==currentSheetPeriod() ||
+                    String(serverRecord.id ?? firebaseKey)!==id || String(serverRecord._firebaseKey)!==firebaseKey))
+                    throw Error('Identitas atau lembar baris Paste berubah.');
                 if (direction === 'redo' && item.isNew && serverRecord && !item.wasRestoredByRedo) {
                     throw new Error(
                         `Data hasil Paste pada baris ${item.rowIndex + 1} sudah ada kembali di server. Redo dibatalkan agar data tidak tertimpa.`
@@ -18796,24 +18974,22 @@
         function findRegisterUndoActionRow(action, createIfMissing = false, snapshot = null) {
             const body = document.getElementById('registerSheetBody');
             if (!body) return null;
-            if (action.rowElement?.isConnected && body.contains(action.rowElement)) return action.rowElement;
+            if (action.rowElement?.isConnected && body.contains(action.rowElement) &&
+                (!action.rowKey || String(action.rowElement.dataset.firebaseKey || action.rowElement.dataset.recordId || '') === String(action.rowKey))) return action.rowElement;
             if (action.rowKey) {
                 const found = Array.from(body.querySelectorAll('tr.register-data-row')).find(row =>
                     String(row.dataset.firebaseKey || row.dataset.recordId || '') === String(action.rowKey)
                 );
                 if (found) return found;
-                if (!createIfMissing) return null;
-            } else if (action.rowElement && !action.rowElement.isConnected && createIfMissing) {
-                // The original row was removed by Undo; recreate at its former position below.
-            } else if (Number.isInteger(action.rowIndex) && action.rowIndex >= 0 && body.children[action
-                .rowIndex]) {
-                return body.children[action.rowIndex];
             }
+            if (!action.removedHere) return null;
             if (!createIfMissing || !snapshot || !registerSheetFields.some(field => String(snapshot[field.key] ??
                     '').trim() !== '')) return null;
+            if (action.rowKey && patientsByFirebaseKey.has(action.rowKey)) return null;
             const row = createRegisterSheetRow(snapshot);
-            const index = Math.max(0, Math.min(body.children.length, Number(action.rowIndex) || body.children
-                .length));
+            delete row.dataset.originalRecord;
+            if (snapshot.firebaseKey) row.dataset.firebaseKey = snapshot.firebaseKey;
+            const index = Math.max(0, Math.min(body.children.length, action.rowIndex ?? body.children.length));
             body.insertBefore(row, body.children[index] || null);
             return row;
         }
@@ -18826,6 +19002,11 @@
             const id = String(snapshot.id || currentRow.dataset.recordId || '');
             const firebaseKey = String(snapshot.firebaseKey || currentRow.dataset.firebaseKey || id);
             const serverRecord = id ? getPatientRecordById(id, firebaseKey) : null;
+            if ((snapshot.id && currentRow.dataset.recordId && String(snapshot.id)!==currentRow.dataset.recordId) ||
+                (snapshot.firebaseKey && currentRow.dataset.firebaseKey && String(snapshot.firebaseKey)!==currentRow.dataset.firebaseKey) ||
+                (currentRow.dataset.originalRecord && (!serverRecord ||
+                    stableFirebaseValue(JSON.parse(currentRow.dataset.originalRecord)) !== stableFirebaseValue(serverRecord))))
+                throw Error('Identitas atau isi rekaman sudah berubah. Periksa kembali lembar.');
             const snapshotHasData = registerSheetFields.some(field => String(snapshot[field.key] ?? '')
             .trim() !== '');
             const currentHasData = registerRowHasData(currentRow);
@@ -18863,6 +19044,7 @@
                     registerKeyboardEditMode = false;
                     setRegisterSaveStatus('saved', 'Penambahan baris dibatalkan melalui Undo');
                     action.rowElement = null;
+                    action.removedHere = true;
                     queueRegisterAutoSave();
                     return;
                 }
@@ -18898,6 +19080,10 @@
             replacement.dataset.registerHadData = registerRowHasData(replacement) ? '1' : '0';
             updateRegisterRowStatusUI(replacement);
             body.replaceChild(replacement, currentRow);
+            action.removedHere = false;
+            for (const step of [...registerUndoStack,...registerRedoStack]) {
+                if (step.rowElement === currentRow) step.rowElement = replacement;
+            }
             action.rowElement = replacement;
             action.rowIndex = currentIndex;
             action.rowKey = String(replacement.dataset.firebaseKey || replacement.dataset.recordId || action
@@ -19032,6 +19218,9 @@
         }
 
         async function undoRegisterChange() {
+            if (!validHistoryEntry(registerUndoStack.at(-1))) return;
+            historyBusy = true;
+            try {
             if (!registerUndoStack.length || registerUndoRestoring || registerUndoBatchInProgress) return;
             const previous = registerUndoStack.pop();
             if (previous?.type === 'batch') {
@@ -19068,9 +19257,13 @@
             const current = getRegisterUndoSnapshot();
             if (current) registerRedoStack.push(current);
             restoreRegisterSnapshot(previous);
+            } finally { historyBusy = false; }
         }
 
         async function redoRegisterChange() {
+            if (!validHistoryEntry(registerRedoStack.at(-1))) return;
+            historyBusy = true;
+            try {
             if (!registerRedoStack.length || registerUndoRestoring || registerUndoBatchInProgress) return;
             const next = registerRedoStack.pop();
             if (next?.type === 'batch') {
@@ -19106,6 +19299,7 @@
             const current = getRegisterUndoSnapshot();
             if (current) registerUndoStack.push(current);
             restoreRegisterSnapshot(next);
+            } finally { historyBusy = false; }
         }
 
         let registerUndoLastSnapshot = null;
@@ -19127,6 +19321,7 @@
         }
         document.addEventListener('keydown', event => {
             if (!(event.ctrlKey || event.metaKey) || !registerPageIsActive()) return;
+            if (!sheetSession || event.target.closest?.('input:not(.register-cell),textarea,select,[contenteditable=true]')) return;
             const key = String(event.key).toLowerCase();
             if (key === 'z') {
                 event.preventDefault();
@@ -19157,7 +19352,7 @@
         });
 
         window.addEventListener('beforeunload', event => {
-            if (!rekapPending.size && !hasRegisterPendingChanges()) return;
+            if (!writesPending && !historyBusy && !sheetBlocked() && !hbState.busy && !rekapPending.size && !hasRegisterPendingChanges()) return;
             event.preventDefault();
             event.returnValue = '';
         });
@@ -19287,7 +19482,7 @@
         function hasRegisterPendingChanges() {
             if (!registerPageIsActive()) return false;
             const body = document.getElementById('registerSheetBody');
-            const pendingRows = !!body && registerSaveCandidates(body, true).some(registerRowHasData);
+            const pendingRows = !!body && registerSaveCandidates(body, true).some(row=>registerRowHasData(row) || (row.dataset.originalRecord && row.dataset.dirty==='1'));
             return pendingRows || !!registerAutoSaveTimer || registerAutoSaveInProgress || registerSaveQueued || !!
                 registerLastSaveError;
         }
@@ -19313,10 +19508,24 @@
                     `Konflik data terdeteksi. Jika dimuat ulang, perubahan lokal pada baris ini akan diganti dengan data server.\n\n${detailText}\n\nLanjutkan muat ulang?`
                     )) return;
             try {
+                const localVersion=tr.dataset.editVersion;
                 const snapshot = await database.ref('rs_airan_raya/patients').child(firebaseKey).once('value');
+                if (!tr.isConnected || tr.dataset.editVersion!==localVersion) return alert('Isian lokal berubah. Silakan periksa kembali.');
                 if (!snapshot.exists()) {
-                    alert(
-                        'Rekaman tidak lagi tersedia di Firebase. Baris lokal dipertahankan agar dapat diperiksa; jangan mengekspor sebagai data final.');
+                    if (!confirm('Rekaman sudah tidak ada di server. Buang isian lokal pada baris ini? Batal untuk tetap memeriksanya.')) return;
+                    if (tr.isConnected) {
+                        tr.remove();
+                        clearSheetHistory(sheetSession);
+                        ensureRegisterTrailingRows();
+                        applyRegisterCapacityFill();
+                        updateRegisterDraftSummary();
+                        renderRegisterPatientSearch();
+                        if (!document.querySelector('#registerSheetBody [data-save-conflict="1"]')) {
+                            registerLastSaveError = null;
+                            document.getElementById('registerResolveConflictsButton')?.classList.add('hidden');
+                            queueRegisterAutoSave();
+                        }
+                    }
                     return;
                 }
                 const remoteRecord = snapshot.val();
@@ -19340,7 +19549,7 @@
                 applyRegisterCapacityFill();
                 updateRegisterDraftSummary();
                 renderRegisterPatientSearch();
-                syncRegisterUndoBaseline();
+                clearSheetHistory(sheetSession);
                 const body = document.getElementById('registerSheetBody');
                 const otherPendingRows = Array.from(body?.querySelectorAll('tr') || []).filter(row =>
                     registerRowHasData(row) && (row.dataset.saveConflict === '1' || row.dataset.dirty ===
@@ -19413,6 +19622,12 @@
             let conflictDetails = null;
             const result = await rowRef.transaction(current => {
                 if (!current || typeof current !== 'object') return;
+                if (job.baselineRecord && (registerPatientPeriodKey(current) !== registerPatientPeriodKey(job.baselineRecord) ||
+                    String(current.id ?? job.key) !== String(job.baselineRecord.id ?? job.key))) {
+                    conflictingField = 'identitas atau periode';
+                    conflictDetails = {field:conflictingField};
+                    return;
+                }
                 const nextRecord = {
                     ...current
                 };
@@ -19570,6 +19785,12 @@
                         tr.removeAttribute('data-dirty');
                     }
                 });
+                if (candidates.some(row=>row.dataset.originalRecord && row.dataset.dirty==='1' &&
+                    !registerRowHasData(row))) {
+                    registerLastSaveError = Error('Gunakan tombol hapus untuk menghapus baris tersimpan atau pulihkan isinya.');
+                    setRegisterSaveStatus('error',registerLastSaveError.message);
+                    return;
+                }
                 const rows = candidates.filter(tr => registerRowHasData(tr) && tr.dataset.deleting !== '1');
 
                 rows.forEach(tr => {
@@ -19593,8 +19814,12 @@
                         rowOriginal = tr.dataset.originalRecord ? JSON.parse(tr.dataset
                             .originalRecord) : null;
                     } catch (_) {}
+                    if (!rowOriginal && latestRecord) throw Error('Key baru sudah digunakan, perubahan ditahan.');
                     const oldRecord = latestRecord || rowOriginal;
                     const diffBase = rowOriginal || oldRecord;
+                    if (tr.dataset.originalRecord && !rowOriginal) throw Error('Data pembanding tidak tersedia.');
+                    if (sheetSession !== sheetIdentity() || (diffBase && (registerPatientPeriodKey(diffBase) !== currentSheetPeriod() ||
+                        String(diffBase.id ?? id) !== id))) throw Error('Identitas atau lembar berubah. Simpan dibatalkan.');
                     const isNew = !oldRecord;
                     const isDirty = tr.dataset.dirty === '1' || isNew;
                     if (!isDirty && oldRecord) return;
@@ -19868,7 +20093,7 @@
                     typeof navigator !== 'undefined' && navigator.onLine === false ?
                     'Offline - perubahan belum dikonfirmasi ke server' :
                     'Gagal menyimpan - perubahan belum terkonfirmasi');
-                alert(
+                alert(error.message || 
                     'Perubahan register belum berhasil disimpan. Periksa koneksi internet lalu coba kembali sebelum meninggalkan halaman atau mengekspor data.');
                 return false;
             }
@@ -21525,8 +21750,10 @@
             }
             const cells = getRegisterRowCellCache(tr)?.cells || [];
             const text = cells.map(cell => String(cell.value || '')).join(' ').toLowerCase();
-            const flag = (hasData === undefined ? registerRowHasData(tr) : hasData) ? '1' : '0';
-            if (tr.dataset.registerHadData !== flag) tr.dataset.registerHadData = flag;
+            if (hasData === undefined) {
+                const flag = registerRowHasData(tr) ? '1' : '0';
+                if (tr.dataset.registerHadData !== flag) tr.dataset.registerHadData = flag;
+            }
             return text;
         }
 
@@ -21556,6 +21783,7 @@
         }
 
         function renderRegisterPatientSearch() {
+            const started = registerPerfNow();
             if (registerPatientSearchTimer) {
                 clearTimeout(registerPatientSearchTimer);
                 registerPatientSearchTimer = null;
@@ -21565,22 +21793,22 @@
             const search = (input?.value || '').trim().toLowerCase();
             if (!body) return;
 
+            // v1.3.25 · Filter tidak menambah atau menghapus baris.
+            // Gunakan teks tertunda yang sudah ada, baca langsung untuk sel aktif.
             let visible = 0;
-            Array.from(body.children).forEach(tr => {
+            for (const tr of body.children) {
                 const hasData = registerRowHasData(tr);
                 const flag = hasData ? '1' : '0';
                 if (tr.dataset.registerHadData !== flag) tr.dataset.registerHadData = flag;
-                const isEmpty = !hasData;
                 const matches = !search || updateRegisterRowSearchText(tr, hasData).includes(search);
-                const shouldShow = (!search && isEmpty) || matches;
-                const display = shouldShow ? '' : 'none';
+                const display = matches ? '' : 'none';
                 if (tr.style.display !== display) tr.style.display = display;
-                const counted = !isEmpty && matches;
+                const counted = hasData && matches;
                 const countFlag = counted ? '1' : '0';
                 if (tr.dataset.registerSearchCounted !== countFlag) tr.dataset.registerSearchCounted =
                     countFlag;
                 if (counted) visible++;
-            });
+            }
 
             let counter = document.getElementById('registerSearchCount');
             if (!counter) {
@@ -21591,8 +21819,11 @@
             }
             if (counter) {
                 counter.dataset.visibleCount = String(visible);
-                counter.textContent = search ? `${visible} hasil ditemukan` : '';
+                const label = search ? `${visible} hasil ditemukan` : '';
+                if (counter.textContent !== label) counter.textContent = label;
             }
+            registerPerformanceMetrics.registerSearchCount++;
+            registerPerformanceMetrics.registerSearchTotalMs += registerPerfNow() - started;
         }
 
         async function savePasien(e) {
@@ -21731,10 +21962,20 @@
             }
         }
 
-        function saveJadwal(e) {
+        function scheduleFormState(id) {
+            return JSON.stringify(Array.from((typeof id==='string'?document.getElementById(id):id).elements,el=>el.value));
+        }
+        let editingSchedule, editingPeriod;
+        function unchangedFormRecord(item, start) {
+            if (item && start && item._firebaseKey === start.key && sameField(item,start.value)) return true;
+            alert('Data sudah berubah atau dihapus. Buka ulang formulir sebelum menyimpan.');
+            return false;
+        }
+        async function saveJadwal(e) {
             e.preventDefault();
+            if (writesPending) return alert('Tunggu penyimpanan sebelumnya selesai.');
             let jadwal = {
-                date: today,
+                date: dateWIB(),
                 mesin: document.getElementById('jdwMesin').value,
                 shift: document.getElementById('jdwShift').value,
                 perawatId: document.getElementById('jdwPerawat').value,
@@ -21754,9 +21995,10 @@
                     'Pasien tidak ditemukan atau ID ganda. Periksa pasien sebelum menyimpan jadwal.');
             }
             jadwal.id = Date.now().toString() + Math.floor(Math.random() * 1000);
+            const initialForm = scheduleFormState('formJadwal');
             db.schedules.push(jadwal);
-            resetFormJadwal();
-            saveData('schedules');
+            if (!await saveData('schedules')) return;
+            if (initialForm===scheduleFormState('formJadwal')) resetFormJadwal();
             alert('Plot Jadwal ditambahkan!');
         }
 
@@ -21786,6 +22028,7 @@
         function editJadwal(id) {
             let j = db.schedules.find(x => x.id === id);
             if (j) {
+                editingSchedule = {key:j._firebaseKey,value:{...j}};
                 document.getElementById('editJdwId').value = j.id;
                 document.getElementById('editJdwMesin').value = j.mesin;
                 toggleManualInputEdit();
@@ -21809,11 +22052,13 @@
             document.getElementById('modalEditJadwal').classList.add('hidden');
         }
 
-        function saveEditJadwalModal(e) {
+        async function saveEditJadwalModal(e) {
             e.preventDefault();
+            if (writesPending) return alert('Tunggu penyimpanan sebelumnya selesai.');
             let id = document.getElementById('editJdwId').value;
+            if (!unchangedFormRecord(db.schedules.find(x=>x.id===id),editingSchedule)) return;
             let jadwal = {
-                date: today,
+                date: editingSchedule.value.date,
                 mesin: document.getElementById('editJdwMesin').value,
                 shift: document.getElementById('editJdwShift').value,
                 perawatId: document.getElementById('editJdwPerawat').value,
@@ -21838,8 +22083,9 @@
                     ...db.schedules[index],
                     ...jadwal
                 };
-                saveData('schedules');
-                closeModalEditJadwal();
+                const initialForm = scheduleFormState(document.getElementById('editJdwMesin').form);
+                if (!await saveData('schedules')) return;
+                if (initialForm===scheduleFormState(document.getElementById('editJdwMesin').form)) closeModalEditJadwal();
                 alert("Data Jadwal Diperbarui!");
             }
         }
@@ -21892,22 +22138,27 @@
             if (availableSlots <= 0) return alert(
                 'Maksimal 20 foto sudah tercapai! Silakan hapus foto lama terlebih dahulu.');
 
-            let filesToProcess = Array.from(files).slice(0, availableSlots);
+            let filesToProcess = Array.from(files).filter(file=>file.type.startsWith("image/")).slice(0, availableSlots);
+            if (!filesToProcess.length) return alert('Pilih berkas gambar.');
             let processedCount = 0;
 
             document.getElementById('loading-data').style.display = 'flex';
             document.querySelector('#loading-data p').innerText = 'Mengompresi Foto...';
 
+            const stagedPhotos = [];
             filesToProcess.forEach(file => {
-                if (!file.type.startsWith('image/')) {
-                    processedCount++;
-                    return;
-                }
 
                 let reader = new FileReader();
+                const failed = () => {
+                    processedCount++;
+                    setServerSaveStatus('error','Gambar gagal dibaca');
+                    if (processedCount === filesToProcess.length) finishPhotos();
+                };
+                reader.onerror=failed;
                 reader.readAsDataURL(file);
                 reader.onload = function(event) {
                     let img = new Image();
+                    img.onerror=failed;
                     img.src = event.target.result;
                     img.onload = function() {
                         let canvas = document.createElement('canvas');
@@ -21933,23 +22184,26 @@
                         ctx.drawImage(img, 0, 0, width, height);
 
                         let dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                        db.photos.push({
+                        stagedPhotos.push({
                             id: 'img_' + Date.now() + Math.floor(Math.random() * 1000),
                             data: dataUrl,
                             name: file.name
                         });
 
                         processedCount++;
-                        if (processedCount === filesToProcess.length) {
-                            document.getElementById('loading-data').style.display = 'none';
-                            document.querySelector('#loading-data p').innerText =
-                                'Menyinkronkan Data...';
-                            document.getElementById('photoInput').value = '';
-                            saveData('photos');
-                        }
+                        if (processedCount===filesToProcess.length) finishPhotos();
                     }
                 }
             });
+            async function finishPhotos() {
+                document.getElementById('loading-data').style.display='none';
+                document.querySelector('#loading-data p').innerText='Menyinkronkan Data...';
+                if (!stagedPhotos.length) return alert('Gambar tidak dapat dibaca.');
+                if (db.photos.length+stagedPhotos.length>MAX_PHOTOS) return alert('Kapasitas galeri berubah. Pilih ulang foto.');
+                db.photos.push(...stagedPhotos);
+                if (await saveData('photos')) document.getElementById('photoInput').value='';
+                if (stagedPhotos.length !== filesToProcess.length) alert('Sebagian gambar tidak dapat dibaca.');
+            }
         }
 
         function editPhotoTitle(id) {
@@ -22040,8 +22294,7 @@
                 alert("Peringatan: Ukuran file lebih dari 5MB dapat memperlambat database Firebase RTDB.");
             }
 
-            reader.readAsDataURL(file);
-            reader.onload = function(event) {
+            reader.onload = async function(event) {
                 let base64Data = event.target.result;
                 db.berkas.push({
                     id: 'doc_' + Date.now(),
@@ -22053,13 +22306,13 @@
                 });
 
                 document.getElementById('loading-data').style.display = 'none';
-                document.getElementById('berkasInput').value = '';
-                saveData('berkas');
+                if (await saveData('berkas')) document.getElementById('berkasInput').value = '';
             };
             reader.onerror = function(error) {
                 alert("Gagal membaca file!");
                 document.getElementById('loading-data').style.display = 'none';
             };
+            reader.readAsDataURL(file);
         }
 
         function renderBerkas() {
@@ -22138,6 +22391,7 @@
         function editVerifikasi(id) {
             let v = db.lockedPeriods.find(x => x.id === id);
             if (v) {
+                editingPeriod = {key:v._firebaseKey,value:{...v}};
                 document.getElementById('verifId').value = v.id;
                 document.getElementById('verifStart').value = v.start;
                 document.getElementById('verifEnd').value = v.end;
@@ -22148,8 +22402,9 @@
             }
         }
 
-        function saveVerifikasi(e) {
+        async function saveVerifikasi(e) {
             e.preventDefault();
+            if (writesPending) return alert('Tunggu penyimpanan sebelumnya selesai.');
             let start = document.getElementById('verifStart').value;
             let end = document.getElementById('verifEnd').value;
             let id = document.getElementById('verifId').value;
@@ -22158,11 +22413,12 @@
 
             if (id) {
                 let index = db.lockedPeriods.findIndex(x => x.id === id);
+                if (!unchangedFormRecord(db.lockedPeriods[index],editingPeriod)) return;
                 if (index !== -1) {
                     db.lockedPeriods[index].start = start;
                     db.lockedPeriods[index].end = end;
                 }
-                alert("Periode verifikasi lembur berhasil diperbarui!");
+
             } else {
                 let newVerif = {
                     id: 'verif_' + Date.now(),
@@ -22170,21 +22426,23 @@
                     end: end
                 };
                 db.lockedPeriods.push(newVerif);
-                alert("Periode lembur berhasil diverifikasi dan dikunci!");
+
             }
 
-            saveData('lockedPeriods');
-            resetFormVerifikasi();
+            if (!await saveData('lockedPeriods')) return;
+            alert(id ? 'Periode verifikasi lembur berhasil diperbarui!' : 'Periode lembur berhasil diverifikasi dan dikunci!');
+            if (document.getElementById('verifId').value===id && document.getElementById('verifStart').value===start &&
+                document.getElementById('verifEnd').value===end) resetFormVerifikasi();
             renderListVerifikasi();
             refreshUI();
         }
 
-        function hapusVerifikasi(id) {
+        async function hapusVerifikasi(id) {
             if (confirm(
                     "Batalkan verifikasi periode ini? Seluruh data lembur pada tanggal tersebut akan dapat diedit/dihapus kembali."
                     )) {
                 db.lockedPeriods = db.lockedPeriods.filter(x => x.id !== id);
-                saveData('lockedPeriods');
+                if (!await saveData('lockedPeriods')) return;
                 renderListVerifikasi();
                 refreshUI();
             }
@@ -22212,7 +22470,7 @@
 
         // Hitung dashboard langsung dari tanggal pada setiap baris Buku Register.
         // Gunakan tanggal lokal perangkat agar tidak bergeser akibat konversi UTC.
-        function getRegisterLocalDateKey(date = new Date()) {
+        function getRegisterLocalDateKey(date = calendarWIB()) {
             return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         }
 
@@ -22220,7 +22478,7 @@
             if (!document.getElementById('dashboard')?.classList.contains('active')) return;
             const records = Array.isArray(db.patients) ? db.patients : [];
             const todayKey = getRegisterLocalDateKey();
-            const now = new Date();
+            const now = calendarWIB();
             const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
             const isValidRegisterVisit = p => {
                 const name = String(p?.nama || '').trim();
@@ -22331,8 +22589,36 @@
             }
         }
 
+        let masterFrame = 0;
+        function stopMasterRender() {
+            cancelAnimationFrame(masterFrame);
+            masterFrame = 0;
+            document.getElementById('listPasien')?.replaceChildren();
+        }
+        function renderMasterPatients(isAdminOrKaTim) {
+            stopMasterRender();
+            const body = document.getElementById('listPasien');
+            const items = db.patients.filter(isSelectablePatientRecord);
+            const markup = p => {
+                let btnAction = isAdminOrKaTim ?
+                    `<button data-id="${rekapEscapeHTML(p.id)}" data-key="${rekapEscapeHTML(p._firebaseKey)}" onclick="editPasien(this.dataset.id,this.dataset.key)" class="text-brand-blue bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mr-2 transition"><i class="fas fa-edit"></i></button><button data-id="${rekapEscapeHTML(p.id)}" data-key="${rekapEscapeHTML(p._firebaseKey)}" onclick="hapusPasien(this.dataset.id,this.dataset.key)" class="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition"><i class="fas fa-trash"></i></button>` :
+                    `<span class="text-gray-300">-</span>`;
+                return `<tr><td class="p-4 font-semibold text-brand-dark">${rekapEscapeHTML(p.rm)}</td><td class="p-4">${rekapEscapeHTML(p.nama)} <div class="text-[11px] text-gray-400 font-medium mt-0.5"><i class="fas fa-ruler-vertical"></i> ${rekapEscapeHTML(p.tinggi)||'-'} cm &nbsp;&nbsp;|&nbsp;&nbsp; <i class="fas fa-birthday-cake"></i> ${rekapEscapeHTML(p.umur)||'-'} Thn</div></td><td class="p-4 text-gray-600">${rekapEscapeHTML(p.diag)}</td><td class="p-4 font-medium text-blue-600">${rekapEscapeHTML(p.bb)} Kg</td><td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">${rekapEscapeHTML(p.jadwal)}</span></td><td class="p-4">${p.status === 'Aktif' ? '<span class="text-emerald-600 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> Aktif</span>' : '<span class="text-gray-400 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> '+rekapEscapeHTML(p.status)+'</span>'}</td><td class="p-4 text-center">${btnAction}</td></tr>`;
+            };
+            let i=0;
+            function appendChunk(){
+                if (!document.getElementById('pasien').classList.contains('active')) return;
+                const end = Math.min(items.length,i+60);
+                body.insertAdjacentHTML('beforeend',items.slice(i,end).map(markup).join('') ||
+                    '<tr><td colspan="7" class="p-8 text-center text-gray-400">Belum ada data</td></tr>');
+                i=end;
+                masterFrame=i<items.length ? requestAnimationFrame(appendChunk) : 0;
+            }
+            appendChunk();
+        }
         function refreshUI(activeOnly = false) {
             if (!currentUser || !db.users || !syncCoreReady()) return;
+            const today = dateWIB();
             const active = document.querySelector('.page-section.active')?.id;
             const wants = (...pages) => !activeOnly || pages.includes(active);
             const selectState = {};
@@ -22422,13 +22708,7 @@
             if (wants('perawat')) renderStaffDirectory();
 
             let isAdminOrKaTim = (currentUser.role === 'Admin' || currentUser.role === 'Ka Tim');
-            if (wants('pasien')) document.getElementById('listPasien').innerHTML = db.patients.filter(
-                isSelectablePatientRecord).map(p => {
-                let btnAction = isAdminOrKaTim ?
-                    `<button data-id="${rekapEscapeHTML(p.id)}" data-key="${rekapEscapeHTML(p._firebaseKey)}" onclick="editPasien(this.dataset.id,this.dataset.key)" class="text-brand-blue bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mr-2 transition"><i class="fas fa-edit"></i></button><button data-id="${rekapEscapeHTML(p.id)}" data-key="${rekapEscapeHTML(p._firebaseKey)}" onclick="hapusPasien(this.dataset.id,this.dataset.key)" class="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition"><i class="fas fa-trash"></i></button>` :
-                    `<span class="text-gray-300">-</span>`;
-                return `<tr><td class="p-4 font-semibold text-brand-dark">${p.rm}</td><td class="p-4">${p.nama} <div class="text-[11px] text-gray-400 font-medium mt-0.5"><i class="fas fa-ruler-vertical"></i> ${p.tinggi||'-'} cm &nbsp;&nbsp;|&nbsp;&nbsp; <i class="fas fa-birthday-cake"></i> ${p.umur||'-'} Thn</div></td><td class="p-4 text-gray-600">${p.diag}</td><td class="p-4 font-medium text-blue-600">${p.bb} Kg</td><td class="p-4"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">${p.jadwal}</span></td><td class="p-4">${p.status === 'Aktif' ? '<span class="text-emerald-600 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> Aktif</span>' : '<span class="text-gray-400 font-semibold text-xs"><i class="fas fa-circle text-[8px]"></i> '+p.status+'</span>'}</td><td class="p-4 text-center">${btnAction}</td></tr>`;
-            }).join('') || '<tr><td colspan="7" class="p-8 text-center text-gray-400">Belum ada data</td></tr>';
+            if (active === 'pasien') renderMasterPatients(isAdminOrKaTim);
 
             if (wants('jadwal')) document.getElementById('listJadwalHarian').innerHTML = db.schedules.filter(s => s
                     .date === today).map(s => {
@@ -22839,7 +23119,8 @@
                 writeLocalCache();
             }
 
-            function saveWidthForAllTables(key, width) {
+            let rawWidths;
+            function saveWidthForAllTables(key, width, expected) {
                 if (!isAdmin()) return;
                 const numericWidth = Math.round(Number(width));
                 if (!(numericWidth >= 38 && numericWidth <= 600)) return;
@@ -22857,7 +23138,8 @@
                     return;
                 }
 
-                database.ref(FIREBASE_PATH + '/' + key).set(numericWidth).then(() => {
+                confirmedWrite(database.ref(FIREBASE_PATH + '/' + key).transaction(value =>
+                    sameField(value,expected) || value===numericWidth ? numericWidth : undefined,undefined,false)).then(() => {
                     const pending = pendingWidths.get(key);
                     if (pending && pending.sequence === sequence) {
                         pendingWidths.delete(key);
@@ -22905,6 +23187,8 @@
                         if (!isAdmin()) return;
                         event.preventDefault();
                         event.stopPropagation();
+                    if (!rawWidths || pendingWidths.has(key)) return setServerSaveStatus('error','Tunggu sinkronisasi lebar kolom');
+                    const expected = rawWidths[key];
                         const startX = event.clientX;
                         const startWidth = th.getBoundingClientRect().width;
                         window.registerColumnResizeInProgress = true;
@@ -22919,12 +23203,13 @@
                             });
                         };
 
-                        const up = () => {
+                        const up = end => {
                             document.removeEventListener('pointermove', move);
                             document.removeEventListener('pointerup', up);
                             document.removeEventListener('pointercancel', up);
                             window.registerColumnResizeInProgress = false;
-                            saveWidthForAllTables(key, th.getBoundingClientRect().width);
+                        if (end.type==='pointercancel') {applySharedWidthsToAllTables(); return;}
+                            saveWidthForAllTables(key, th.getBoundingClientRect().width,expected);
                         };
                         document.addEventListener('pointermove', move);
                         document.addEventListener('pointerup', up, {
@@ -22945,6 +23230,7 @@
 
                 database.ref(FIREBASE_PATH).on('value', snapshot => {
                     const remote = snapshot.val();
+                    rawWidths = remote || {};
                     serverWidths = remote && typeof remote === 'object' && !Array.isArray(remote) ?
                         Object.fromEntries(Object.entries(remote)
                             .filter(([key, value]) => key && Number(value) >= 38 && Number(value) <=
@@ -23014,9 +23300,9 @@
 
             function collectAddedRegisterRows(node, rowsByTable) {
                 if (!node || node.nodeType !== 1 || node.tagName === 'TD') return;
-                const rows = [];
-                if (node.matches?.('tr.register-data-row')) rows.push(node);
-                node.querySelectorAll?.('tr.register-data-row').forEach(row => rows.push(row));
+                // v1.3.27 · Baris lembar tidak memiliki tabel register bersarang.
+                const rows = node.matches('tr.register-data-row') ?
+                    [node] : node.querySelectorAll('tr.register-data-row');
                 rows.forEach(row => {
                     const table = row.closest('table.register-sheet');
                     if (!table) return;
@@ -23150,12 +23436,15 @@
                             .clientY - startY));
                         applyHeight(Math.round(latestHeight));
                     };
-                    const up = () => {
+                    const up = end => {
                         document.removeEventListener('pointermove', move);
                         document.removeEventListener('pointerup', up);
+                        document.removeEventListener('pointercancel',up);
+                        if (end.type==='pointercancel') { applyHeight(current); return; }
                         saveHeight(Math.round(latestHeight));
                     };
                     document.addEventListener('pointermove', move);
+                    document.addEventListener('pointercancel',up,{once:true});
                     document.addEventListener('pointerup', up, {
                         once: true
                     });
@@ -23185,9 +23474,9 @@
 
             function collectAddedRegisterRows(node) {
                 if (!node || node.nodeType !== 1 || node.tagName === 'TD') return;
-                const rows = [];
-                if (node.matches?.('tr.register-data-row')) rows.push(node);
-                node.querySelectorAll?.('tr.register-data-row').forEach(row => rows.push(row));
+                // v1.3.27 · Baris lembar tidak memiliki tabel register bersarang.
+                const rows = node.matches('tr.register-data-row') ?
+                    [node] : node.querySelectorAll('tr.register-data-row');
                 rows.forEach(row => {
                     const table = row.closest('table.register-sheet');
                     if (!table) return;
@@ -24965,8 +25254,8 @@
         // Pengumuman pada halaman login
 
         (function() {
-            const UPDATE_START = new Date(2026, 11, 1, 0, 0, 0);
-            const UPDATE_END = new Date(2026, 11, 8, 23, 59, 59);
+            const UPDATE_START = new Date('2026-12-01T00:00:00+07:00');
+            const UPDATE_END = new Date('2026-12-08T23:59:59+07:00');
 
             function isLoginVisible() {
                 const loginForm = document.getElementById('formLogin');
@@ -26966,6 +27255,111 @@
         @media screen and (pointer:coarse) and (min-width:760px) and (max-height:500px) {
             #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:6}
         }
+
+        /* v1.3.22 · Lembar Register. Pertahankan satu tabel, ukuran data bersama,
+           serta pengguliran internal untuk header dan baris virtual. */
+        @media screen and (pointer:coarse) {
+            body.r9-register:has(#registerPasien.active .r9-sheet-open)>main>.overflow-y-auto {
+                padding:6px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
+            }
+            #registerPasien.active .register-workspace.r9-sheet-open {
+                grid-template-columns:minmax(0,1fr);
+                grid-template-rows:auto minmax(min-content,1fr);
+                min-height:min-content;
+            }
+            #registerPasien.active .r9-sheet-open .r9-heading {margin-bottom:6px;min-height:44px}
+            #registerPasien.active .r9-sheet-open .register-guide-open-btn {min-height:44px;top:0;transform:none}
+            #registerPasien.active #registerFormStep:not(.hidden) {
+                grid-template-columns:minmax(0,1fr);
+                grid-template-rows:auto minmax(min-content,1fr);
+                gap:8px;
+            }
+            #registerPasien.active .r9-period {gap:5px 12px;padding:5px 9px}
+            #registerPasien.active .r9-period button {min-height:44px;padding:6px 10px}
+            #registerPasien.active .r9-path {gap:4px 8px}
+            #registerPasien.active .r9-path span+span:before {margin-right:8px}
+            #registerPasien.active #formRegisterPasien {padding:0 10px 10px;min-height:min-content}
+            #registerPasien.active .r9-summary {padding:8px 0;margin:0;gap:6px 10px}
+            #registerPasien.active #registerDraftSummary {flex-wrap:wrap;gap:5px}
+            #registerPasien.active #registerSaveStatus {min-width:0;max-width:100%;line-height:1.35}
+            #registerPasien.active #registerResolveConflictsButton {min-height:44px}
+            #registerPasien.active .r9-actions {padding:8px 0;gap:8px}
+            #registerPasien.active :is(.r9-edit,.r9-export) {gap:6px}
+            #registerPasien.active .r9-actions :is(.r9-edit,.r9-export)>button,
+            #registerPasien.active .r9-actions>button,#registerPasien.active #registerFillToggle,
+            #registerPasien.active #registerPatientSearch {
+                height:44px!important;min-width:44px;padding-inline:10px!important;
+            }
+            #registerPasien.active #registerPatientSearch {font-size:16px!important;padding-left:34px!important}
+            #registerPasien.active .r9-search {min-width:0;margin:0;gap:5px;flex-wrap:wrap}
+            #registerPasien.active .r9-search>i {top:15px}
+            #registerPasien.active #registerSearchCount:not(:empty) {position:static;margin:0;font-size:12px;white-space:normal}
+            #registerPasien.active #registerFormStep .register-sheet-wrap {
+                overflow:auto;min-width:0;max-width:100%;min-height:clamp(275px,37dvh,410px);
+                flex:1 1 0;scroll-padding-top:42px;
+            }
+            #registerPasien.active #formRegisterPasien .register-sheet thead th:first-child,
+            #registerPasien.active #formRegisterPasien .register-sheet tbody td.register-action-cell {
+                width:48px!important;min-width:48px!important;max-width:48px!important;
+            }
+            #registerPasien.active #formRegisterPasien .register-action-cell .register-row-actions,
+            #registerPasien.active #formRegisterPasien .register-row-menu-trigger {
+                width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;
+            }
+            #registerPasien.active #formRegisterPasien :is(.register-row-actions-menu,.register-row-insert-menu) {
+                left:0!important;top:44px!important;transform:none!important;min-width:190px!important;
+            }
+            #registerPasien.active .register-action-cell :is(.register-row-actions-menu,.register-row-insert-menu) button {min-height:44px!important}
+            #registerPasien.active .register-row-actions-menu .register-row-reload:not(.is-visible) {display:none!important}
+            #registerPasien.active #registerFillPopup {max-height:60dvh;overflow:auto}
+            #registerPatientPicker .rp-tabs button,#registerPatientPicker .rp-close,
+            #registerPatientPicker #registerPatientPickerSearch {min-height:44px}
+            #registerPatientPicker #registerPatientPickerSearch {font-size:16px;min-width:0}
+        }
+        @media screen and (pointer:coarse) and (max-width:950px) {
+            #registerPasien.active .r9-actions {grid-template-columns:minmax(0,1fr) auto auto}
+            #registerPasien.active .r9-search {grid-column:1/-1}
+            #registerPasien.active .r9-edit {justify-self:start}
+            #registerPasien.active .r9-export {justify-self:end}
+            #registerPasien.active .r9-actions>button {grid-column:auto}
+            #registerPasien.active .r9-period {font-size:14px}
+            #registerPasien.active .r9-actions {position:relative}
+            #registerPasien.active .register-fill-control {position:static!important}
+            #registerPasien.active #registerFillPopup {left:0!important;right:auto!important;top:100%!important}
+        }
+        @media screen and (pointer:coarse) and (max-width:549px) {
+            #registerPasien.active .r9-sheet-open .r9-heading h2 {font-size:clamp(15px,4.8vw,20px);line-height:1.2}
+            #registerPasien.active .r9-period {font-size:12px;gap:5px;padding:5px 7px}
+            #registerPasien.active .r9-path {gap:4px}
+            #registerPasien.active .r9-path span+span:before {margin-right:4px}
+            #registerPasien.active .r9-summary {gap:5px}
+            #registerPasien.active #registerDraftSummary span {padding:3px 5px}
+            #registerPasien.active #registerSaveStatus {margin:0;font-size:12px}
+            #registerPasien.active .r9-actions {grid-template-columns:minmax(0,1fr) auto;gap:6px}
+            #registerPasien.active .r9-search {grid-column:1;align-self:start}
+            #registerPasien.active .r9-actions>button {grid-area:1/2;align-self:start}
+            #registerPasien.active .r9-actions :is(.r9-edit,.r9-export)>button,
+            #registerPasien.active .r9-actions>button,#registerPasien.active #registerFillToggle {padding-inline:6px!important;gap:3px!important}
+            #registerPasien.active :is(.r9-edit,.r9-export) {gap:4px}
+        }
+        @media screen and (pointer:coarse) and (max-height:550px) {
+            #registerPasien.active #registerFormStep .register-sheet-wrap {min-height:max(275px,75dvh)}
+            #registerPatientPicker[open] {max-height:96dvh;overflow:auto}
+            #registerPatientPicker[open]>header {padding-block:5px}
+            #registerPatientPicker[open] #registerPatientPickerResults {min-height:92px}
+        }
+        @media screen and (pointer:coarse) and (min-width:720px) and (max-width:950px) {
+            #registerPasien.active .r9-actions {grid-template-columns:minmax(0,1fr) auto auto auto}
+            #registerPasien.active .r9-search {grid-column:1}
+            #registerPasien.active .register-fill-control {position:relative!important}
+        }
+        @media screen and (pointer:coarse) and (max-width:399px) {
+            #registerPasien.active #registerPatientSearch::placeholder {font-size:12px}
+            #registerPasien.active #registerPatientSearch {padding-right:2px!important;padding-left:27px!important}
+            #registerPasien.active .r9-search>i {left:8px}
+            #registerPasien.active .r9-actions>button {padding-inline:5px!important}
+            #registerPasien.active .r9-sheet-open .r9-heading {margin-bottom:3px}
+        }
     </style>
 
     <style>
@@ -28374,6 +28768,165 @@
             #lembur .ot-card { scroll-margin-top:100px }
         }
 
+        /* v1.3.30 · Login adaptif. Pertahankan gulir sentuh, roda dan keyboard. */
+        #auth-overlay {
+            height:100vh;
+            height:100dvh;
+            overflow-y:auto;
+            overflow-x:hidden;
+            scrollbar-width:none;
+            scroll-padding-block:12px;
+            --login-gap:clamp(10px,calc(4vh - 20px),22px);
+            --login-logo:clamp(62px,calc(10vh - 10px),94px);
+        }
+        #auth-overlay::-webkit-scrollbar {display:none;width:0;height:0}
+        #auth-overlay > div {flex-shrink:0;min-width:0}
+        #auth-overlay > div:nth-child(2) {
+            flex:1 0 auto;
+            flex-wrap:nowrap;
+            margin:0!important;
+            padding:var(--login-gap) 0!important;
+            gap:var(--login-gap);
+        }
+        #auth-overlay > div:nth-child(2) > div:first-child {padding-inline:clamp(12px,2vw,24px)}
+        #auth-overlay .wkd-login-countdown {
+            width:min(1086px,100%);
+            height:auto;
+            min-height:0;
+            padding:clamp(8px,calc(2vh - 6px),15px) clamp(12px,2vw,26px);
+            gap:clamp(10px,1.5vw,22px);
+            margin-bottom:calc(var(--login-logo) / 2 + var(--login-gap))!important;
+        }
+        #auth-overlay .wkd-login-logo-wrap {flex-basis:auto}
+        #auth-overlay .wkd-login-campaign-logo {width:clamp(48px,7vh,72px);height:clamp(48px,7vh,72px)}
+        #auth-overlay .wkd-login-countdown + div {
+            margin-top:0; width:min(420px,100%);
+            max-width:100%;
+            padding:calc(var(--login-logo) / 2 + 6px) clamp(16px,4vw,32px) clamp(14px,calc(5vh - 22px),32px);
+        }
+        #auth-overlay .wkd-login-countdown + div > div:first-child {
+            top:calc(var(--login-logo) / -2);
+            width:var(--login-logo);
+            height:var(--login-logo);
+            padding:5px;
+        }
+        #auth-overlay .wkd-login-countdown + div object {width:100%;height:100%}
+        #auth-overlay .wkd-login-countdown + div h2 {margin-top:0;font-size:clamp(15px,4.9vw,20px);line-height:1.3}
+        #auth-overlay .wkd-login-countdown + div h3 {margin-bottom:var(--login-gap);font-size:clamp(17px,5.5vw,24px);line-height:1.25}
+        #auth-overlay #formLogin > * + * {margin-top:clamp(10px,calc(4vh - 20px),20px)}
+        #auth-overlay > div:nth-child(2) > div:last-child {
+            margin-top:0;
+            width:min(420px,calc(100% - 24px));
+            padding-block:clamp(6px,calc(2vh - 9px),12px);
+        }
+        #auth-overlay > div:nth-child(3) {
+            margin-top:0;
+            padding-bottom:max(10px,env(safe-area-inset-bottom))!important;
+        }
+        #auth-overlay > div:nth-child(3) > .grid {margin-bottom:var(--login-gap);gap:clamp(12px,1.6vw,24px)}
+        #auth-overlay > div:nth-child(3) > .grid > div {padding:clamp(12px,calc(5vh - 38px),24px)}
+        #auth-overlay .grid h4 {margin-bottom:5px;font-size:clamp(15px,1.8vh,18px)}
+        #auth-overlay .grid p {margin-bottom:var(--login-gap)}
+        #auth-overlay .grid > div > div > div {margin-bottom:8px;font-size:clamp(24px,3.2vh,36px);line-height:1.1}
+        @media (max-height:960px), (max-width:1023px) {
+            #auth-overlay > div:first-child {padding-top:0}
+            #auth-overlay > div:first-child > div:first-child {padding-block:5px}
+            #auth-overlay > div:first-child > div:last-child {padding-block:7px}
+            #auth-overlay .wkd-count-unit {padding-block:5px}
+            #auth-overlay .wkd-count-number {font-size:20px}
+            #auth-overlay #formLogin button[type=submit] {padding-block:9px}
+            #auth-overlay #loginPassword {height:46px}
+            #auth-overlay #formLogin .select2-selection--single {height:46px!important}
+            #auth-overlay .grid > div > div {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;text-align:left}
+            #auth-overlay .grid > div > div > div {grid-row:1/3;margin:0}
+            #auth-overlay .grid h4 {margin:0}
+            #auth-overlay .grid p {padding:0;margin:3px 0 0;font-size:12px;line-height:1.35}
+            #auth-overlay .grid button {margin-top:9px;padding-block:8px}
+        }
+        @media (max-width:1023px) {
+            #auth-overlay > div:nth-child(3) {padding:0 12px max(14px,env(safe-area-inset-bottom))!important}
+            #auth-overlay .wkd-login-countdown .wkd-countdown {width:43%;gap:5px}
+            #auth-overlay .wkd-login-copy h2 {font-size:15px!important}
+        }
+        @media (max-width:767px) {
+            #auth-overlay {--login-gap:12px;--login-logo:64px}
+            #auth-overlay > div:first-child > div:last-child {margin-inline:12px;padding-inline:14px}
+            #auth-overlay .wkd-login-countdown {
+                display:grid;
+                grid-template-columns:auto minmax(0,1fr);
+                max-width:520px!important;
+                padding:10px!important;
+                gap:8px!important;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-countdown {grid-column:1/-1;width:100%!important}
+            #auth-overlay .wkd-login-countdown .wkd-count-unit {padding-block:5px!important}
+            #auth-overlay .wkd-login-copy > div {letter-spacing:.06em!important}
+            #auth-overlay .wkd-login-copy h2 {font-size:14px!important}
+            #auth-overlay .wkd-login-copy {text-align:left!important}
+            #auth-overlay .grid {max-width:520px;margin-inline:auto}
+            #auth-overlay .grid > div {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+            #auth-overlay .grid button {margin:0;padding-inline:12px;min-height:44px;font-size:11px}
+            #auth-overlay #loginPassword {font-size:16px}
+        }
+        @media (max-width:359px) {
+            #auth-overlay .grid > div {grid-template-columns:1fr}
+            #auth-overlay .grid button {justify-self:center}
+        }
+        @media (min-width:768px) and (max-height:780px) {
+            #auth-overlay {--login-gap:clamp(7px,calc(5vh - 29px),10px)}
+            #auth-overlay .grid > div {padding-block:9px}
+            #auth-overlay .grid button {margin-top:6px}
+            #auth-overlay .wkd-login-countdown + div {padding-bottom:12px}
+            #auth-overlay .wkd-login-countdown + div h3 {font-size:21px}
+        }
+        @media (max-width:767px) and (max-height:680px) {
+            #auth-overlay {--login-gap:8px;--login-logo:56px}
+            #auth-overlay .wkd-login-countdown {padding:7px 10px!important;gap:5px!important}
+            #auth-overlay .wkd-login-countdown .wkd-count-unit {padding-block:3px!important}
+            #auth-overlay #formLogin > * + * {margin-top:7px}
+            #auth-overlay .wkd-login-countdown + div {padding-bottom:12px}
+        }
+        @media (min-width:640px) and (max-height:510px) {
+            #auth-overlay > div:nth-child(2) > div:first-child {
+                display:grid;
+                grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+                gap:20px;
+                max-width:900px;
+                padding-top:calc(var(--login-logo) / 2);
+            }
+            #auth-overlay .wkd-login-countdown {
+                display:grid;
+                grid-template-columns:1fr;
+                justify-items:center;
+                padding:12px!important;
+                text-align:center;
+                margin-bottom:0!important;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-countdown {grid-column:1;width:100%!important}
+            #auth-overlay .wkd-login-countdown .wkd-login-copy {text-align:center!important}
+            #auth-overlay .wkd-login-countdown + div {padding-inline:14px}
+            #auth-overlay .wkd-login-countdown + div h2 {font-size:16px!important}
+            #auth-overlay .wkd-login-countdown + div h3 {font-size:18px}
+        }
+        /* Layar pendek: logo sejajar judul agar bidang login tetap mudah disentuh. */
+        @media (max-width:639px) and (max-height:600px), (min-width:640px) and (max-height:510px) {
+            #auth-overlay {--login-logo:40px;--login-gap:8px}
+            #auth-overlay > div:nth-child(2) > div:first-child {padding-top:0}
+            #auth-overlay .wkd-login-countdown {margin-bottom:var(--login-gap)!important}
+            #auth-overlay .wkd-login-countdown + div {padding:12px 14px 14px}
+            #auth-overlay .wkd-login-countdown + div > div:first-child {
+                top:12px;
+                left:14px;
+                transform:none;
+                padding:3px;
+            }
+            #auth-overlay .wkd-login-countdown + div :is(h2,h3) {margin-left:48px;text-align:left}
+            #auth-overlay .wkd-login-countdown + div h2 {font-size:14px!important}
+            #auth-overlay .wkd-login-countdown + div h3 {font-size:16px;margin-bottom:10px}
+            #auth-overlay > div:first-child > div:first-child {padding-block:4px!important}
+            #auth-overlay > div:first-child > div:last-child {padding-block:5px}
+            #auth-overlay .wkd-login-countdown + div #formLogin > * + * {margin-top:7px}
+        }
     </style>
 </body>
 </html>
