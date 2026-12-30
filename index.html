@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v1.3.30 | Adaptive Login Screen | CSS login responsif dengan gulir tanpa scrollbar. -->
+<!-- v1.3.32 | Perbaikan proporsi seluruh halaman login; basis v1.3.31 -->
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -27182,7 +27182,7 @@
 
         /* v1.3.21 · Register adaptif khusus empat langkah pemilihan di layar sentuh.
            Pertahankan urutan, tombol asli, dan tata letak lembar register. */
-        @media screen and (pointer:coarse) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) {
             #registerPasien.active .register-workspace:not(.r9-sheet-open) {padding-top:0}
             #registerPasien.active .register-workspace:not(.r9-sheet-open) .r9-heading {margin-bottom:10px}
             #registerPasien.active .register-workspace:not(.r9-sheet-open) .r9-heading .register-guide-open-btn {min-height:44px}
@@ -27218,14 +27218,14 @@
             #registerPasien.active .r9-options .register-period-legend {flex-wrap:wrap;gap:5px 12px;margin-top:10px}
             #registerPasien.active .r9-options .register-step-back {min-height:44px;margin-top:12px}
         }
-        @media screen and (pointer:coarse) and (max-width:950px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:950px) {
             #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:4}
             #registerPasien.active .r9-rail li {flex-direction:column;text-align:center;gap:4px;padding:5px 1px}
             #registerPasien.active .r9-cards .register-care-icon {width:44px;height:44px;font-size:22px}
             #registerPasien.active .r9-cards small {font-size:12px;white-space:normal}
         }
-        @media screen and (pointer:coarse) and (max-width:599px),
-               screen and (pointer:coarse) and (max-height:600px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:599px),
+               screen and ((pointer:coarse) or (max-width:950px)) and (max-height:600px) {
             body.r9-register:has(#registerPasien.active #registerSelectionStep:not(.hidden))>main>.overflow-y-auto {
                 padding:8px max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important;
             }
@@ -27240,25 +27240,25 @@
             #registerPasien.active .r9-cards .register-machine-icon {width:27%;height:clamp(70px,12dvh,106px)}
             #registerPasien.active .r9-cards strong {font-size:17px}
         }
-        @media screen and (pointer:coarse) and (max-width:549px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:549px) {
             #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:3}
             #registerPasien.active .r9-cards {grid-template-columns:minmax(0,1fr)}
             #registerPasien.active .r9-options .register-month-btn {font-size:clamp(12px,3.5vw,15px)}
         }
-        @media screen and (pointer:coarse) and (min-width:550px) and (max-height:500px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (min-width:550px) and (max-height:500px) {
             #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-space:9px}
             #registerPasien.active .r9-options .register-section-heading {grid-template-columns:auto 1fr;align-items:center;gap:12px}
             #registerPasien.active .r9-options .register-section-heading h4 {margin:0}
             #registerPasien.active .r9-rail li {flex-direction:row;gap:6px}
             #registerPasien.active .r9-options :is(.register-month-btn,.register-year-btn) {min-height:50px;flex-flow:row wrap;gap:4px}
         }
-        @media screen and (pointer:coarse) and (min-width:760px) and (max-height:500px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (min-width:760px) and (max-height:500px) {
             #registerPasien.active #registerSelectionStep:not(.hidden) {--reg-months:6}
         }
 
         /* v1.3.22 · Lembar Register. Pertahankan satu tabel, ukuran data bersama,
            serta pengguliran internal untuk header dan baris virtual. */
-        @media screen and (pointer:coarse) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) {
             body.r9-register:has(#registerPasien.active .r9-sheet-open)>main>.overflow-y-auto {
                 padding:6px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
             }
@@ -27316,7 +27316,7 @@
             #registerPatientPicker #registerPatientPickerSearch {min-height:44px}
             #registerPatientPicker #registerPatientPickerSearch {font-size:16px;min-width:0}
         }
-        @media screen and (pointer:coarse) and (max-width:950px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:950px) {
             #registerPasien.active .r9-actions {grid-template-columns:minmax(0,1fr) auto auto}
             #registerPasien.active .r9-search {grid-column:1/-1}
             #registerPasien.active .r9-edit {justify-self:start}
@@ -27327,7 +27327,7 @@
             #registerPasien.active .register-fill-control {position:static!important}
             #registerPasien.active #registerFillPopup {left:0!important;right:auto!important;top:100%!important}
         }
-        @media screen and (pointer:coarse) and (max-width:549px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:549px) {
             #registerPasien.active .r9-sheet-open .r9-heading h2 {font-size:clamp(15px,4.8vw,20px);line-height:1.2}
             #registerPasien.active .r9-period {font-size:12px;gap:5px;padding:5px 7px}
             #registerPasien.active .r9-path {gap:4px}
@@ -27342,18 +27342,18 @@
             #registerPasien.active .r9-actions>button,#registerPasien.active #registerFillToggle {padding-inline:6px!important;gap:3px!important}
             #registerPasien.active :is(.r9-edit,.r9-export) {gap:4px}
         }
-        @media screen and (pointer:coarse) and (max-height:550px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-height:550px) {
             #registerPasien.active #registerFormStep .register-sheet-wrap {min-height:max(275px,75dvh)}
             #registerPatientPicker[open] {max-height:96dvh;overflow:auto}
             #registerPatientPicker[open]>header {padding-block:5px}
             #registerPatientPicker[open] #registerPatientPickerResults {min-height:92px}
         }
-        @media screen and (pointer:coarse) and (min-width:720px) and (max-width:950px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (min-width:720px) and (max-width:950px) {
             #registerPasien.active .r9-actions {grid-template-columns:minmax(0,1fr) auto auto auto}
             #registerPasien.active .r9-search {grid-column:1}
             #registerPasien.active .register-fill-control {position:relative!important}
         }
-        @media screen and (pointer:coarse) and (max-width:399px) {
+        @media screen and ((pointer:coarse) or (max-width:950px)) and (max-width:399px) {
             #registerPasien.active #registerPatientSearch::placeholder {font-size:12px}
             #registerPasien.active #registerPatientSearch {padding-right:2px!important;padding-left:27px!important}
             #registerPasien.active .r9-search>i {left:8px}
@@ -28768,165 +28768,370 @@
             #lembur .ot-card { scroll-margin-top:100px }
         }
 
-        /* v1.3.30 · Login adaptif. Pertahankan gulir sentuh, roda dan keyboard. */
+        /* v1.3.32 · Login proportion correction.
+           Replaces viewport-height compression rules. Natural component sizes
+           are preserved; short screens scroll without flattening the layout. */
         #auth-overlay {
-            height:100vh;
-            height:100dvh;
-            overflow-y:auto;
-            overflow-x:hidden;
-            scrollbar-width:none;
-            scroll-padding-block:12px;
-            --login-gap:clamp(10px,calc(4vh - 20px),22px);
-            --login-logo:clamp(62px,calc(10vh - 10px),94px);
+            height:100vh; height:100dvh; min-height:100dvh;
+            overflow-x:hidden; overflow-y:auto;
+            scrollbar-width:none; -ms-overflow-style:none;
+            overscroll-behavior-y:contain;
+            --login-gap:14px; --login-logo:72px;
         }
         #auth-overlay::-webkit-scrollbar {display:none;width:0;height:0}
-        #auth-overlay > div {flex-shrink:0;min-width:0}
-        #auth-overlay > div:nth-child(2) {
-            flex:1 0 auto;
-            flex-wrap:nowrap;
-            margin:0!important;
-            padding:var(--login-gap) 0!important;
-            gap:var(--login-gap);
+        #auth-overlay>div {flex-shrink:0;min-width:0}
+        #auth-overlay>div:first-child {width:100%;padding-top:4px}
+        #auth-overlay>div:nth-child(2) {
+            flex:1 0 auto;min-height:0;justify-content:center;gap:0;
+            margin:0!important;padding:8px 0 10px!important;
         }
-        #auth-overlay > div:nth-child(2) > div:first-child {padding-inline:clamp(12px,2vw,24px)}
+        #auth-overlay>div:nth-child(2)>div:first-child {
+            display:flex;flex-direction:column;align-items:center;justify-content:center;
+            width:100%;max-width:1152px;min-width:0;
+            padding-inline:clamp(16px,2vw,28px);
+        }
         #auth-overlay .wkd-login-countdown {
-            width:min(1086px,100%);
-            height:auto;
-            min-height:0;
-            padding:clamp(8px,calc(2vh - 6px),15px) clamp(12px,2vw,26px);
-            gap:clamp(10px,1.5vw,22px);
-            margin-bottom:calc(var(--login-logo) / 2 + var(--login-gap))!important;
+            display:flex;align-items:center;width:min(1086px,100%);
+            min-height:92px;height:auto;flex:0 0 auto;gap:16px;
+            margin:0 auto 30px!important;padding:10px 22px;border-radius:20px;
         }
-        #auth-overlay .wkd-login-logo-wrap {flex-basis:auto}
-        #auth-overlay .wkd-login-campaign-logo {width:clamp(48px,7vh,72px);height:clamp(48px,7vh,72px)}
-        #auth-overlay .wkd-login-countdown + div {
-            margin-top:0; width:min(420px,100%);
-            max-width:100%;
-            padding:calc(var(--login-logo) / 2 + 6px) clamp(16px,4vw,32px) clamp(14px,calc(5vh - 22px),32px);
+        #auth-overlay .wkd-login-countdown .wkd-login-logo-wrap {flex:0 0 64px;width:64px}
+        #auth-overlay .wkd-login-countdown .wkd-login-campaign-logo {width:58px;height:58px}
+        #auth-overlay .wkd-login-countdown .wkd-login-copy {flex:1 1 auto;min-width:0;text-align:left}
+        #auth-overlay .wkd-login-countdown .wkd-login-copy>div {
+            font-size:9px!important;letter-spacing:.12em!important;line-height:1.4;
         }
-        #auth-overlay .wkd-login-countdown + div > div:first-child {
-            top:calc(var(--login-logo) / -2);
-            width:var(--login-logo);
-            height:var(--login-logo);
-            padding:5px;
+        #auth-overlay .wkd-login-countdown .wkd-login-copy h2 {font-size:17px!important;line-height:1.3}
+        #auth-overlay .wkd-login-countdown .wkd-login-copy p {font-size:10px!important;line-height:1.4}
+        #auth-overlay .wkd-login-countdown .wkd-countdown {
+            flex:0 0 min(440px,46%);width:min(440px,46%);max-width:440px;gap:7px;
         }
-        #auth-overlay .wkd-login-countdown + div object {width:100%;height:100%}
-        #auth-overlay .wkd-login-countdown + div h2 {margin-top:0;font-size:clamp(15px,4.9vw,20px);line-height:1.3}
-        #auth-overlay .wkd-login-countdown + div h3 {margin-bottom:var(--login-gap);font-size:clamp(17px,5.5vw,24px);line-height:1.25}
-        #auth-overlay #formLogin > * + * {margin-top:clamp(10px,calc(4vh - 20px),20px)}
-        #auth-overlay > div:nth-child(2) > div:last-child {
-            margin-top:0;
-            width:min(420px,calc(100% - 24px));
-            padding-block:clamp(6px,calc(2vh - 9px),12px);
+        #auth-overlay .wkd-login-countdown .wkd-count-unit {min-width:0;padding:7px 5px}
+        #auth-overlay .wkd-login-countdown .wkd-count-number {font-size:22px!important;line-height:1.15}
+        #auth-overlay .wkd-login-countdown .wkd-count-label {font-size:8px!important;line-height:1.3}
+
+        #auth-overlay .wkd-login-countdown+div {
+            position:relative;flex:0 0 auto;width:min(420px,calc(100% - 24px));
+            max-width:420px;min-width:0;margin:0;padding:46px 28px 18px;border-radius:30px;
         }
-        #auth-overlay > div:nth-child(3) {
-            margin-top:0;
-            padding-bottom:max(10px,env(safe-area-inset-bottom))!important;
+        #auth-overlay .wkd-login-countdown+div>div:first-child {
+            position:absolute;top:-36px;left:50%;transform:translateX(-50%);
+            display:grid;place-items:center;width:var(--login-logo);height:var(--login-logo);padding:5px;
         }
-        #auth-overlay > div:nth-child(3) > .grid {margin-bottom:var(--login-gap);gap:clamp(12px,1.6vw,24px)}
-        #auth-overlay > div:nth-child(3) > .grid > div {padding:clamp(12px,calc(5vh - 38px),24px)}
-        #auth-overlay .grid h4 {margin-bottom:5px;font-size:clamp(15px,1.8vh,18px)}
-        #auth-overlay .grid p {margin-bottom:var(--login-gap)}
-        #auth-overlay .grid > div > div > div {margin-bottom:8px;font-size:clamp(24px,3.2vh,36px);line-height:1.1}
-        @media (max-height:960px), (max-width:1023px) {
-            #auth-overlay > div:first-child {padding-top:0}
-            #auth-overlay > div:first-child > div:first-child {padding-block:5px}
-            #auth-overlay > div:first-child > div:last-child {padding-block:7px}
-            #auth-overlay .wkd-count-unit {padding-block:5px}
-            #auth-overlay .wkd-count-number {font-size:20px}
-            #auth-overlay #formLogin button[type=submit] {padding-block:9px}
-            #auth-overlay #loginPassword {height:46px}
-            #auth-overlay #formLogin .select2-selection--single {height:46px!important}
-            #auth-overlay .grid > div > div {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;text-align:left}
-            #auth-overlay .grid > div > div > div {grid-row:1/3;margin:0}
-            #auth-overlay .grid h4 {margin:0}
-            #auth-overlay .grid p {padding:0;margin:3px 0 0;font-size:12px;line-height:1.35}
-            #auth-overlay .grid button {margin-top:9px;padding-block:8px}
+        #auth-overlay .wkd-login-countdown+div object {display:block;width:100%;height:100%}
+        #auth-overlay .wkd-login-countdown+div h2 {
+            margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere;
         }
-        @media (max-width:1023px) {
-            #auth-overlay > div:nth-child(3) {padding:0 12px max(14px,env(safe-area-inset-bottom))!important}
-            #auth-overlay .wkd-login-countdown .wkd-countdown {width:43%;gap:5px}
-            #auth-overlay .wkd-login-copy h2 {font-size:15px!important}
+        #auth-overlay .wkd-login-countdown+div h3 {
+            margin:5px 0 12px;font-size:22px;line-height:1.25;overflow-wrap:anywhere;
         }
-        @media (max-width:767px) {
-            #auth-overlay {--login-gap:12px;--login-logo:64px}
-            #auth-overlay > div:first-child > div:last-child {margin-inline:12px;padding-inline:14px}
+        #auth-overlay #formLogin {display:flex;flex-direction:column;gap:12px;width:100%}
+        #auth-overlay #formLogin>* {margin:0!important;min-width:0}
+        #auth-overlay #formLogin label {margin-bottom:6px;font-size:12px;line-height:1.35}
+        #auth-overlay #loginPassword {height:48px;min-height:48px;font-size:16px}
+        #auth-overlay #formLogin .select2-container--default .select2-selection--single {
+            height:48px!important;min-height:48px;
+        }
+        #auth-overlay #formLogin button[type=submit] {
+            min-height:48px;padding-block:10px!important;margin:0!important;font-size:16px;
+        }
+        #auth-overlay>div:nth-child(2)>div:last-child {
+            flex:0 0 auto;width:min(420px,calc(100% - 24px));max-width:420px;
+            min-height:40px;margin:10px auto 0;padding:8px 16px;justify-content:center;
+        }
+        #auth-overlay>div:nth-child(3) {
+            flex:0 0 auto;width:100%;max-width:960px;margin:0 auto;
+            padding:0 clamp(16px,2vw,24px) max(12px,env(safe-area-inset-bottom))!important;
+        }
+        #auth-overlay>div:nth-child(3)>.grid {
+            grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+            gap:16px;margin:0 auto 12px;
+        }
+        #auth-overlay>div:nth-child(3)>.grid>div {
+            display:flex;flex-direction:column;justify-content:space-between;
+            min-width:0;min-height:116px;padding:14px 13px;border-radius:16px;
+        }
+        #auth-overlay>div:nth-child(3) .grid h4 {margin:0 0 5px;font-size:15px;line-height:1.3}
+        #auth-overlay>div:nth-child(3) .grid p {
+            margin:0 0 10px;font-size:11px;line-height:1.4;overflow-wrap:anywhere;
+        }
+        #auth-overlay>div:nth-child(3) .grid>div>div>div {
+            margin:0 0 7px;font-size:29px;line-height:1.15;
+        }
+        #auth-overlay>div:nth-child(3) .grid button {
+            min-height:34px;margin-top:auto;padding:8px 18px;font-size:11px;
+        }
+        #auth-overlay>div:nth-child(3)>div:last-child {padding-block:2px;font-size:11px;line-height:1.4}
+
+        @media(min-width:640px) and (max-width:1023px) {
+            #auth-overlay>div:nth-child(2) {padding-block:18px 14px!important}
             #auth-overlay .wkd-login-countdown {
-                display:grid;
-                grid-template-columns:auto minmax(0,1fr);
-                max-width:520px!important;
-                padding:10px!important;
-                gap:8px!important;
+                display:grid;grid-template-columns:58px minmax(0,1fr);
+                gap:8px 12px;max-width:760px;min-height:0;padding:14px;
+                margin-bottom:34px!important;
             }
-            #auth-overlay .wkd-login-countdown .wkd-countdown {grid-column:1/-1;width:100%!important}
-            #auth-overlay .wkd-login-countdown .wkd-count-unit {padding-block:5px!important}
-            #auth-overlay .wkd-login-copy > div {letter-spacing:.06em!important}
-            #auth-overlay .wkd-login-copy h2 {font-size:14px!important}
-            #auth-overlay .wkd-login-copy {text-align:left!important}
-            #auth-overlay .grid {max-width:520px;margin-inline:auto}
-            #auth-overlay .grid > div {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
-            #auth-overlay .grid button {margin:0;padding-inline:12px;min-height:44px;font-size:11px}
-            #auth-overlay #loginPassword {font-size:16px}
+            #auth-overlay .wkd-login-countdown .wkd-login-logo-wrap {
+                grid-column:1;grid-row:1;width:54px;flex:0 0 54px;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-campaign-logo {width:52px;height:52px}
+            #auth-overlay .wkd-login-countdown .wkd-login-copy {grid-column:2;grid-row:1}
+            #auth-overlay .wkd-login-countdown .wkd-countdown {
+                grid-column:1/-1;width:100%;max-width:440px;justify-self:center;
+            }
+            #auth-overlay>div:nth-child(3) {max-width:900px}
         }
-        @media (max-width:359px) {
-            #auth-overlay .grid > div {grid-template-columns:1fr}
-            #auth-overlay .grid button {justify-self:center}
+        @media(max-width:639px) {
+            #auth-overlay>div:first-child>div:first-child {
+                align-items:flex-start;gap:8px;padding:5px 14px;font-size:10px;line-height:1.45;
+            }
+            #auth-overlay>div:first-child>div:first-child>div:first-child {overflow-wrap:anywhere}
+            #auth-overlay>div:first-child>div:last-child {margin-inline:12px;padding:8px 14px}
+            #auth-overlay>div:nth-child(2) {padding:18px 0 16px!important}
+            #auth-overlay>div:nth-child(2)>div:first-child {padding-inline:14px}
+            #auth-overlay .wkd-login-countdown {
+                display:grid;grid-template-columns:48px minmax(0,1fr);
+                width:100%;max-width:520px;min-height:0;gap:10px;
+                padding:12px;margin-bottom:38px!important;border-radius:17px;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-logo-wrap {
+                grid-column:1;grid-row:1;width:46px;flex:0 0 46px;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-campaign-logo {
+                width:44px;height:44px;border-radius:12px;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-copy {
+                grid-column:2;grid-row:1;text-align:left;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-copy>div {
+                font-size:8px!important;letter-spacing:.06em!important;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-login-copy h2 {font-size:14px!important}
+            #auth-overlay .wkd-login-countdown .wkd-login-copy p {font-size:9px!important}
+            #auth-overlay .wkd-login-countdown .wkd-countdown {
+                grid-column:1/-1;width:100%;max-width:440px;justify-self:center;gap:6px;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-count-unit {padding:7px 3px}
+            #auth-overlay .wkd-login-countdown .wkd-count-number {font-size:19px!important}
+            #auth-overlay .wkd-login-countdown .wkd-count-label {font-size:8px!important}
+            #auth-overlay .wkd-login-countdown+div {
+                width:min(420px,calc(100% - 12px));padding:43px 20px 18px;border-radius:25px;
+            }
+            #auth-overlay {--login-logo:66px}
+            #auth-overlay .wkd-login-countdown+div h2 {font-size:18px}
+            #auth-overlay .wkd-login-countdown+div h3 {font-size:20px;margin-bottom:11px}
+            #auth-overlay #formLogin {gap:11px}
+            #auth-overlay #formLogin button[type=submit] {min-height:48px;font-size:15px}
+            #auth-overlay>div:nth-child(2)>div:last-child {
+                width:calc(100% - 28px);margin-top:12px;font-size:12px;
+            }
+            #auth-overlay>div:nth-child(3) {
+                max-width:520px;padding:0 14px max(16px,env(safe-area-inset-bottom))!important;
+            }
+            #auth-overlay>div:nth-child(3)>.grid {
+                grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:12px;
+            }
+            #auth-overlay>div:nth-child(3)>.grid>div {
+                display:grid;grid-template-columns:42px minmax(0,1fr);
+                align-items:center;column-gap:11px;min-height:0;padding:13px 14px;text-align:left;
+            }
+            #auth-overlay>div:nth-child(3) .grid>div>div>div {
+                grid-column:1;grid-row:1/3;margin:0;font-size:27px;text-align:center;
+            }
+            #auth-overlay>div:nth-child(3) .grid h4 {margin:0;font-size:14px}
+            #auth-overlay>div:nth-child(3) .grid p {margin:3px 0 0;padding:0;font-size:11px;line-height:1.35}
+            #auth-overlay>div:nth-child(3) .grid button {
+                grid-column:2;justify-self:start;min-height:38px;margin-top:8px;padding:8px 16px;
+            }
         }
-        @media (min-width:768px) and (max-height:780px) {
-            #auth-overlay {--login-gap:clamp(7px,calc(5vh - 29px),10px)}
-            #auth-overlay .grid > div {padding-block:9px}
-            #auth-overlay .grid button {margin-top:6px}
-            #auth-overlay .wkd-login-countdown + div {padding-bottom:12px}
-            #auth-overlay .wkd-login-countdown + div h3 {font-size:21px}
+        @media(max-width:359px) {
+            #auth-overlay .wkd-login-countdown+div {padding-inline:15px}
+            #auth-overlay>div:nth-child(3)>.grid>div {
+                grid-template-columns:34px minmax(0,1fr);column-gap:8px;
+            }
+            #auth-overlay>div:nth-child(3) .grid>div>div>div {font-size:23px}
         }
-        @media (max-width:767px) and (max-height:680px) {
-            #auth-overlay {--login-gap:8px;--login-logo:56px}
-            #auth-overlay .wkd-login-countdown {padding:7px 10px!important;gap:5px!important}
-            #auth-overlay .wkd-login-countdown .wkd-count-unit {padding-block:3px!important}
-            #auth-overlay #formLogin > * + * {margin-top:7px}
-            #auth-overlay .wkd-login-countdown + div {padding-bottom:12px}
-        }
-        @media (min-width:640px) and (max-height:510px) {
-            #auth-overlay > div:nth-child(2) > div:first-child {
-                display:grid;
-                grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
-                gap:20px;
-                max-width:900px;
-                padding-top:calc(var(--login-logo) / 2);
+        @media(min-width:640px) and (max-height:620px) {
+            #auth-overlay>div:nth-child(2) {padding-block:14px 10px!important}
+            #auth-overlay>div:nth-child(2)>div:first-child {
+                display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);
+                align-items:center;gap:18px;max-width:1100px;
             }
             #auth-overlay .wkd-login-countdown {
-                display:grid;
-                grid-template-columns:1fr;
-                justify-items:center;
-                padding:12px!important;
-                text-align:center;
-                margin-bottom:0!important;
+                display:grid;grid-template-columns:1fr;justify-items:center;
+                min-height:0;margin:0!important;padding:12px;text-align:center;
             }
-            #auth-overlay .wkd-login-countdown .wkd-countdown {grid-column:1;width:100%!important}
-            #auth-overlay .wkd-login-countdown .wkd-login-copy {text-align:center!important}
-            #auth-overlay .wkd-login-countdown + div {padding-inline:14px}
-            #auth-overlay .wkd-login-countdown + div h2 {font-size:16px!important}
-            #auth-overlay .wkd-login-countdown + div h3 {font-size:18px}
-        }
-        /* Layar pendek: logo sejajar judul agar bidang login tetap mudah disentuh. */
-        @media (max-width:639px) and (max-height:600px), (min-width:640px) and (max-height:510px) {
-            #auth-overlay {--login-logo:40px;--login-gap:8px}
-            #auth-overlay > div:nth-child(2) > div:first-child {padding-top:0}
-            #auth-overlay .wkd-login-countdown {margin-bottom:var(--login-gap)!important}
-            #auth-overlay .wkd-login-countdown + div {padding:12px 14px 14px}
-            #auth-overlay .wkd-login-countdown + div > div:first-child {
-                top:12px;
-                left:14px;
-                transform:none;
-                padding:3px;
+            #auth-overlay .wkd-login-countdown .wkd-login-logo-wrap {
+                grid-column:1;grid-row:auto;width:52px;flex:0 0 52px;
             }
-            #auth-overlay .wkd-login-countdown + div :is(h2,h3) {margin-left:48px;text-align:left}
-            #auth-overlay .wkd-login-countdown + div h2 {font-size:14px!important}
-            #auth-overlay .wkd-login-countdown + div h3 {font-size:16px;margin-bottom:10px}
-            #auth-overlay > div:first-child > div:first-child {padding-block:4px!important}
-            #auth-overlay > div:first-child > div:last-child {padding-block:5px}
-            #auth-overlay .wkd-login-countdown + div #formLogin > * + * {margin-top:7px}
+            #auth-overlay .wkd-login-countdown .wkd-login-campaign-logo {width:48px;height:48px}
+            #auth-overlay .wkd-login-countdown .wkd-login-copy {
+                grid-column:1;grid-row:auto;text-align:center;
+            }
+            #auth-overlay .wkd-login-countdown .wkd-countdown {
+                grid-column:1;grid-row:auto;width:100%;max-width:380px;gap:5px;
+            }
+            #auth-overlay .wkd-login-countdown+div {
+                grid-column:2;grid-row:1;width:100%;padding:42px 20px 16px;
+            }
+            #auth-overlay>div:nth-child(2)>div:last-child {margin-top:8px}
+            #auth-overlay>div:nth-child(3)>.grid>div {min-height:96px;padding:10px}
         }
+        @media(prefers-reduced-motion:reduce) {
+            #auth-overlay .wkd-login-campaign-logo {animation:none!important}
+        }
+
+        /* v1.3.31 — Tata letak berdasarkan ruang kerja yang tersedia. */
+@media screen {
+  body>main:has(.page-section.active:not(#dashboard,#registerPasien))>.overflow-y-auto {
+    min-height:0; min-width:0; scroll-padding-block:16px 80px;
+    padding:clamp(10px,2vh,24px) clamp(10px,2.2vw,42px) max(82px,env(safe-area-inset-bottom)) !important;
+  }
+  main .page-section.active:not(#dashboard,#registerPasien) {
+    --pad31:clamp(12px,1.65vw,28px);
+    --gap31:clamp(10px,1.15vw,20px);
+    min-width:0; width:100%; max-width:1680px; margin-inline:auto;
+    overflow-wrap:anywhere;
+  }
+  :is(#pasien,#jadwal,#akun,#statusMesin,#galeri,#berkas) {container-type:inline-size}
+  :is(#pasien,#jadwal,#akun,#statusMesin,#galeri,#berkas)>.bg-white {
+    padding:var(--pad31)!important; margin-bottom:var(--gap31)!important;
+  }
+  :is(#formPasien,#formJadwal,#formTambahAkun) {
+    gap:var(--gap31)!important; grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+  :is(#formPasien,#formJadwal,#formTambahAkun)>[class*="col-span-"] {grid-column:1/-1!important}
+  :is(#formPasien,#formJadwal,#formTambahAkun)>div {min-width:0}
+  :is(#formPasien,#formJadwal,#formTambahAkun)>.flex {flex-wrap:wrap;margin-top:4px;padding-top:12px}
+  #dropZone {padding:clamp(16px,4vw,48px)!important}
+  #dropZone .w-max {max-width:100%;white-space:normal}
+  #photoGallery.grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,224px),1fr))!important;gap:var(--gap31)}
+  #photoGallery>[class*="col-span"] {grid-column:1/-1!important}
+  #statusMesin .grid.grid-cols-2 {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,214px),1fr))!important; gap:var(--gap31);
+  }
+  #statusMesin .grid.grid-cols-3 {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #statusMesin label>div {display:grid;place-items:center;min-height:40px;font-size:11px;line-height:1.25}
+  :is(#rekapLayanan,#rekapAudit,#rekapRiwayat,#rekapHD,#rekapHb,#perawatChoice,#perawat,#lembur)
+  :is(.rl-head,.auHead,.ph-top,.rm-banner,.hb-banner,.staff-banner,.ot-hero) {
+    padding:clamp(15px,2cqi,32px); gap:var(--gap31);min-width:0;
+  }
+  :is(.rl-filter,.ph-tools,.hb-tools,.staff-tools,.ot-fields,.auTools,.hb-controls)>* {min-width:0;max-width:100%}
+  :is(.rl-scroll,.auScroll,.hb-table-wrap,.staff-scroll,.ph-session,.register-sheet-wrap) {
+    max-width:100%; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;
+  }
+  body :is(#modalEditAkun,#modalEditJadwal,#modalEditPasien,#modalGantiPassword,#modalMotivasi,#modalVerifikasiLembur,#modalPeringkatLembur,#passwordMandatoryOverlay,#layananModal)>div:first-child,
+  body dialog:is(.ot-dialog,.staff-dialog,.hb-dialog) {
+    max-height:calc(100dvh - 24px)!important;max-width:calc(100vw - 24px)!important;
+    overflow-y:auto; overscroll-behavior:contain;scroll-padding-block:60px;
+  }
+  :is(.page-section:not(#dashboard,#registerPasien),dialog,[id^="modalEdit"]) .select2-container {width:100%!important;min-width:0}
+  @container (min-width:840px) {
+    #formPasien {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  }
+  @container (max-width:559px) {
+    :is(#formPasien,#formJadwal,#formTambahAkun) {grid-template-columns:minmax(0,1fr)!important}
+    :is(#pasien,#akun,#jadwal,#galeri)>.bg-white>.flex.justify-between {flex-wrap:wrap;gap:10px}
+    :is(#formPasien,#formJadwal,#formTambahAkun)>.flex>button {flex:1 1 auto;padding-inline:12px}
+    #statusMesin .rounded-2xl>div:has(>.grid.grid-cols-2) {padding:10px!important}
+  }
+  /* Judul kolom tetap tersedia bagi pembaca layar. */
+  @container (max-width:799px) {
+    #listPasien td:not([colspan]):nth-child(1)::before {content:"No. RM"}
+    #listPasien td:not([colspan]):nth-child(2)::before {content:"Nama & fisik"}
+    #listPasien td:not([colspan]):nth-child(3)::before {content:"Diagnosis"}
+    #listPasien td:not([colspan]):nth-child(4)::before {content:"BB kering"}
+    #listPasien td:not([colspan]):nth-child(5)::before {content:"Jadwal"}
+    #listPasien td:not([colspan]):nth-child(6)::before {content:"Status"}
+    #listPasien td:not([colspan]):nth-child(7)::before {content:"Aksi"}
+    #listAkun td:not([colspan]):nth-child(1)::before {content:"Username / NIK"}
+    #listAkun td:not([colspan]):nth-child(2)::before {content:"Nama pengguna"}
+    #listAkun td:not([colspan]):nth-child(3)::before {content:"Password"}
+    #listAkun td:not([colspan]):nth-child(4)::before {content:"Role"}
+    #listAkun td:not([colspan]):nth-child(5)::before {content:"Status & login"}
+    #listAkun td:not([colspan]):nth-child(6)::before {content:"Aksi"}
+    #listBerkas td:not([colspan]):nth-child(1)::before {content:"Nama dokumen"}
+    #listBerkas td:not([colspan]):nth-child(2)::before {content:"Tipe"}
+    #listBerkas td:not([colspan]):nth-child(3)::before {content:"Ukuran"}
+    #listBerkas td:not([colspan]):nth-child(4)::before {content:"Aksi"}
+    #listJadwalHarian td:not([colspan]):nth-child(1)::before {content:"Mesin / kategori"}
+    #listJadwalHarian td:not([colspan]):nth-child(2)::before {content:"Nama pasien"}
+    #listJadwalHarian td:not([colspan]):nth-child(3)::before {content:"No. RM"}
+    #listJadwalHarian td:not([colspan]):nth-child(4)::before {content:"Shift & pegawai PJ"}
+    #listJadwalHarian td:not([colspan]):nth-child(5)::before {content:"Status"}
+    #listJadwalHarian td:not([colspan]):nth-child(6)::before {content:"Aksi"}
+    :is(#akun,#pasien,#jadwal,#berkas) .overflow-x-auto:has(>table) {border:0;overflow:visible!important}
+    :is(#akun,#pasien,#jadwal,#berkas) table {display:block;min-width:0!important;width:100%;font-size:14px}
+    :is(#akun,#pasien,#jadwal,#berkas) thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas) {
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,324px),1fr));gap:12px
+    }
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas)>tr {
+      display:block;min-width:0;background:#fff;border:1px solid #d4e5e6;border-radius:14px;overflow:hidden
+    }
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas)>tr>td {
+      display:block;white-space:normal!important;text-align:left;padding:9px 13px!important;
+      overflow-wrap:anywhere;line-height:1.45;
+    }
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas) td:first-child {background:#ecfaf6;color:#075e55;font-weight:700}
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas) td:not([colspan])::before {
+      display:block;font-size:11px;font-weight:650;color:#486775;letter-spacing:.03em;margin-bottom:2px
+    }
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas) td:last-child button {min-height:42px;min-width:42px}
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas) td:last-child:empty {display:none}
+  }
+}
+@media screen and (max-width:950px), screen and (pointer:coarse) {
+  main .page-section.active:not(#dashboard,#registerPasien) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file]),select,textarea),
+  body :is(dialog,[id^="modalEdit"]) :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+    min-height:44px;font-size:16px!important;max-width:100%;min-width:0;
+  }
+  :is(#rekapHD,#rekapAudit,#rekapLayanan,#rekapRiwayat,#rekapHb,#perawat,#perawatChoice,#lembur,#akun,#jadwal,#pasien,#berkas,#galeri) button:not(table button),
+  :is(.staff-dialog,.ot-dialog,.hb-dialog) button {min-height:42px;white-space:normal}
+}
+@media screen and (max-height:500px) {
+  body:not(.r9-register)>main:has(.page-section.active:not(#dashboard))>header {padding-block:4px!important;row-gap:4px!important}
+  body:not(.r9-register)>main:has(.page-section.active:not(#dashboard))>.overflow-y-auto {padding-top:6px!important}
+}
+@media screen {
+  /* Satu area gulir saat fokus berpindah ke bidang di bagian bawah. */
+  body>main:has(.page-section.active:not(#dashboard)) {overflow:clip!important;min-width:0}
+  #registerPasien.active .register-sheet-toolbar .r9-summary {margin-inline:0;padding-inline:0}
+  @container (max-width:799px) {
+    #listPasien td:not([colspan]):nth-child(1)::before {content:"No. RM"}
+    #listPasien td:not([colspan]):nth-child(2)::before {content:"Nama & fisik"}
+    #listPasien td:not([colspan]):nth-child(3)::before {content:"Diagnosis"}
+    #listPasien td:not([colspan]):nth-child(4)::before {content:"BB kering"}
+    #listPasien td:not([colspan]):nth-child(5)::before {content:"Jadwal"}
+    #listPasien td:not([colspan]):nth-child(6)::before {content:"Status"}
+    #listPasien td:not([colspan]):nth-child(7)::before {content:"Aksi"}
+    #listAkun td:not([colspan]):nth-child(1)::before {content:"Username / NIK"}
+    #listAkun td:not([colspan]):nth-child(2)::before {content:"Nama pengguna"}
+    #listAkun td:not([colspan]):nth-child(3)::before {content:"Password"}
+    #listAkun td:not([colspan]):nth-child(4)::before {content:"Role"}
+    #listAkun td:not([colspan]):nth-child(5)::before {content:"Status & login"}
+    #listAkun td:not([colspan]):nth-child(6)::before {content:"Aksi"}
+    #listBerkas td:not([colspan]):nth-child(1)::before {content:"Nama dokumen"}
+    #listBerkas td:not([colspan]):nth-child(2)::before {content:"Tipe"}
+    #listBerkas td:not([colspan]):nth-child(3)::before {content:"Ukuran"}
+    #listBerkas td:not([colspan]):nth-child(4)::before {content:"Aksi"}
+    #listJadwalHarian td:not([colspan]):nth-child(1)::before {content:"Mesin / kategori"}
+    #listJadwalHarian td:not([colspan]):nth-child(2)::before {content:"Nama pasien"}
+    #listJadwalHarian td:not([colspan]):nth-child(3)::before {content:"No. RM"}
+    #listJadwalHarian td:not([colspan]):nth-child(4)::before {content:"Shift & pegawai PJ"}
+    #listJadwalHarian td:not([colspan]):nth-child(5)::before {content:"Status"}
+    #listJadwalHarian td:not([colspan]):nth-child(6)::before {content:"Aksi"}
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas)>tr {
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start
+    }
+    :is(#listAkun,#listPasien,#listJadwalHarian,#listBerkas)>tr>td {grid-column:1/-1;min-width:0}
+    #listPasien>tr>td:is(:nth-child(4),:nth-child(5)),
+    #listAkun>tr>td:is(:nth-child(3),:nth-child(4)),
+    #listBerkas>tr>td:is(:nth-child(2),:nth-child(3)) {grid-column:auto}
+  }
+}
+@media screen and (max-width:359px) and (pointer:fine) {
+  #dashboard .lg-dock .dash-menu-card:not(.hidden) {min-width:0;padding-inline:4px;overflow-wrap:anywhere}
+}
     </style>
 </body>
 </html>
